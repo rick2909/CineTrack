@@ -1,0 +1,4 @@
+home-assistant-frontend==20250702.3
+pytest-homeassistant-custom-component==0.13.264
+pycares==4.11.0
+ruff==0.12.12

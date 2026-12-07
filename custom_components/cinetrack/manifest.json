@@ -1,0 +1,12 @@
+{
+  "domain": "cinetrack",
+  "name": "CineTrack",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["frontend", "panel_custom"],
+  "documentation": "https://www.home-assistant.io/",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "single_config_entry": true,
+  "version": "0.0.1"
+}

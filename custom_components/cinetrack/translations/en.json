@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up CineTrack",
+        "description": "Enter your TMDB API key. The key is stored locally and is not validated in this scaffold.",
+        "data": {
+          "tmdb_api_key": "TMDB API key"
+        }
+      }
+    },
+    "error": {
+      "required": "Enter a non-empty API key."
+    },
+    "abort": {
+      "already_configured": "CineTrack is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "CineTrack options",
+        "description": "Enter a replacement TMDB API key, or leave this field empty to keep the current key.",
+        "data": {
+          "tmdb_api_key": "New TMDB API key"
+        }
+      }
+    },
+    "error": {
+      "required": "Enter a non-empty API key or leave the field out."
+    }
+  }
+}

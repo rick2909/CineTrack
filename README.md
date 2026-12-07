@@ -1,0 +1,71 @@
+# CineTrack
+
+CineTrack is an early Home Assistant custom integration for tracking films and
+TV. M0 provides configuration and an admin-only sidebar panel. M1 adds a
+versioned local storage foundation with one default profile. It does not
+contact TMDB or implement tracking, requests, cards, or Letterboxd
+functionality. See [the architecture](docs/architecture.md).
+
+## Local data
+
+CineTrack stores its local library separately from config-entry credentials in
+Home Assistant's `.storage/cinetrack.library`. Reloading, removing, and
+reinstalling the integration retain the data, and a new entry opens the same
+library. Keep the HA configuration directory, including `.storage`, in your
+HA backups; removing or replacing that directory can remove the library.
+Storage is not encrypted by CineTrack. If data is corrupt or from an
+unsupported version, setup fails rather than overwriting it. For corruption,
+restore a backup; for a newer version, use a compatible CineTrack version or
+restore an appropriate backup.
+The profile name/revision repository API is internal and has no UI yet.
+
+## Local development
+
+Use Node.js 22.12+ (or 24+) and Python 3.13. The provisional Home Assistant baseline is
+2025.7.4; test on a Linux Home Assistant development environment because HA's
+test dependencies are platform-specific.
+
+```shell
+python -m venv .venv
+```
+
+Activate the virtual environment (`.venv/Scripts/activate` on Windows or
+`source .venv/bin/activate` on Linux), then:
+
+```shell
+python -m pip install -r requirements-dev.txt
+ruff check .
+ruff format --check .
+pytest
+cd frontend
+npm ci
+npm test
+npm run build
+```
+
+The Vite build writes the production module to
+`custom_components/cinetrack/frontend/`. Commit the generated module together
+with frontend changes: HACS installs the integration directory, not the
+frontend source. CI rebuilds and checks that the committed module is current.
+Do not put credentials or other private files in that public asset directory.
+
+For a manual smoke test, copy `custom_components/cinetrack` into a test Home
+Assistant configuration's `custom_components/` directory, restart HA, then add
+CineTrack under **Settings > Devices & services**. Enter a TMDB key; M0 stores
+but does not validate or use it. Open the CineTrack sidebar as an administrator,
+switch light/dark/custom themes, and check a narrow viewport and the sidebar
+menu button. Reload or disable the config entry to check panel lifecycle.
+Rebuild and recopy the integration after changing frontend code, then hard
+refresh the browser. The Configure button can replace the key; leave it blank
+to retain the current key. Keys stay in HA configuration, not the bundle.
+
+## Publishing
+
+`hacs.json` and the integration layout are prepared for HACS, but publication
+is not ready: the repository has no configured remote. Replace the manifest's
+temporary documentation URL with the project's real HTTPS documentation URL,
+add its real `issue_tracker` and code owners, and supply the required brand
+assets before publishing. HACS validation is available as a manually
+triggered workflow until those publication requirements are in place.
+Until then validation may fail. Update the provisional minimum HA version after
+testing the supported version matrix.
