@@ -165,9 +165,10 @@ verified against official documentation and real fixtures.
   snapshot, validate, construct the new snapshot, persist it, then expose it
   and emit invalidations. Use `async_save` for personal mutations and report
   success only after it completes; delayed cache writes may be coalesced.
-  M1 enables atomic writes, checks the file before loading, and reads back
-  each save: HA 2025.7's `Store` can otherwise log a write failure without
-  raising or replace corrupt JSON with an empty state. A failed or uncertain
+  M1 enables atomic writes, checks the file before loading, compares a Store
+  read with the validated disk snapshot, and reads back each save: HA 2025.7's
+  `Store` can otherwise use stale cached data, log a write failure without
+  raising, or replace corrupt JSON with an empty state. A failed or uncertain
   write disables the repository until the integration reloads; the next load
   reconciles from disk. The design assumes one HA process and one active
   repository, not cross-process transactions.
@@ -177,13 +178,24 @@ verified against official documentation and real fixtures.
   create operation needs a reviewed retry/idempotency design; M1 does not
   implement an operation ledger.
 - Version Store data independently of HA ConfigFlow `VERSION` and
-  `MINOR_VERSION`. Schema 2.1 explicitly validates and migrates the
-  profile-only 1.1 schema, preserving its profile and revision and adding
-  empty tracking collections. The migrated document is atomically saved and
-  verified; unsupported versions and malformed/corrupt data fail closed.
-  Back up HA before upgrading: older code cannot read schema 2.1, and no
-  separate migration backup is created. Store does not provide cross-file
-  transactions.
+  `MINOR_VERSION`, using the HA Store envelope's `version` and
+  `minor_version` (an absent minor version means 1). The current schema is
+  2.1. Its required data fields are `revision`, `default_profile`, `media`,
+  `collections`, `viewings`, `ratings`, and `tv_progress`. Records require
+  their identity, relationship, and timestamp fields; `external_ids` on
+  media and `notes`, `season`, and `episode` on viewings may be omitted and
+  default to empty or null. Unknown fields, invalid records, and missing
+  required fields fail closed rather than being discarded.
+- The only supported migration is 1.1 → 2.1: validate the profile-only
+  document, preserve its profile and revision, and add empty tracking
+  collections. Registered version transitions run in order in memory; the
+  complete validated result is saved once, atomically, and verified. Current
+  documents are not migrated or rewritten on load. A migration failure before
+  replacement leaves the original intact; a failed verification after a
+  replacement may leave the complete new document in place. Reload and inspect
+  or restore from backup when the outcome is uncertain. Back up HA before
+  upgrading: older code cannot read schema 2.1, and no separate migration
+  backup is created. Store does not provide cross-file transactions.
 - HA backups are the primary disaster recovery path; document how the config
   and `.storage` are backed up and restored together. A future portable export
   must include stable IDs, relationships, provenance, and version, exclude

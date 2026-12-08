@@ -7,3 +7,4 @@ PANEL_COMPONENT = "cinetrack-panel"
 STATIC_URL = "/cinetrack_static"
 STORAGE_KEY = "cinetrack.library"
 STORAGE_VERSION = 2
+STORAGE_MINOR_VERSION = 1

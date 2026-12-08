@@ -13,7 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.util import json as json_util
 
-from .const import STORAGE_KEY, STORAGE_VERSION
+from .const import STORAGE_KEY, STORAGE_MINOR_VERSION, STORAGE_VERSION
 from .models import (
     CollectionEntry,
     CollectionKind,
@@ -55,18 +55,25 @@ def _decode_legacy(data: Any) -> Library:
         raise StorageError("Invalid CineTrack storage data; restore a backup")
     try:
         UUID(profile["id"])
-    except ValueError as err:
-        raise StorageError("Invalid CineTrack profile ID; restore a backup") from err
+    except ValueError:
+        raise StorageError("Invalid CineTrack profile ID; restore a backup") from None
     library = Library(revision, Profile(profile["id"], profile["name"]))
     try:
         validate_library(library)
-    except ValueError as err:
-        raise StorageError("Invalid CineTrack storage data; restore a backup") from err
+    except ValueError:
+        raise StorageError("Invalid CineTrack storage data; restore a backup") from None
     return library
 
 
-def _record(data: Any, keys: set[str]) -> dict[str, Any]:
-    if not isinstance(data, dict) or set(data) != keys:
+def _record(
+    data: Any, keys: set[str], optional: set[str] | None = None
+) -> dict[str, Any]:
+    optional = optional or set()
+    if (
+        not isinstance(data, dict)
+        or not keys <= data.keys()
+        or data.keys() - keys - optional
+    ):
         raise ValueError("Invalid record fields")
     return data
 
@@ -99,12 +106,13 @@ def _decode(data: Any) -> Library:
                 raise ValueError("Expected record list")
         media = []
         for item in root["media"]:
-            item = _record(item, {"id", "media_type", "title", "external_ids"})
-            if not isinstance(item["external_ids"], list):
+            item = _record(item, {"id", "media_type", "title"}, {"external_ids"})
+            external_ids = item.get("external_ids", [])
+            if not isinstance(external_ids, list):
                 raise ValueError("Expected external identifier list")
             refs = tuple(
                 ExternalIdentifier(**_record(ref, {"namespace", "value"}))
-                for ref in item["external_ids"]
+                for ref in external_ids
             )
             media.append(
                 Media(item["id"], MediaType(item["media_type"]), item["title"], refs)
@@ -132,10 +140,8 @@ def _decode(data: Any) -> Library:
                     "watched_at",
                     "created_at",
                     "updated_at",
-                    "notes",
-                    "season",
-                    "episode",
                 },
+                {"notes", "season", "episode"},
             )
             viewings.append(
                 Viewing(
@@ -145,9 +151,9 @@ def _decode(data: Any) -> Library:
                     _timestamp(item["watched_at"]),
                     _timestamp(item["created_at"]),
                     _timestamp(item["updated_at"]),
-                    item["notes"],
-                    item["season"],
-                    item["episode"],
+                    item.get("notes"),
+                    item.get("season"),
+                    item.get("episode"),
                 )
             )
         ratings = []
@@ -186,8 +192,8 @@ def _decode(data: Any) -> Library:
         )
         validate_library(library)
         return library
-    except (ValueError, TypeError, KeyError) as err:
-        raise StorageError("Invalid CineTrack storage data; restore a backup") from err
+    except (ValueError, TypeError, KeyError):
+        raise StorageError("Invalid CineTrack storage data; restore a backup") from None
 
 
 def _encode(library: Library) -> dict[str, Any]:
@@ -203,28 +209,71 @@ def _encode(library: Library) -> dict[str, Any]:
     return convert(asdict(library))
 
 
-def _check_file(path: str) -> tuple[int | None, Library | None]:
+type SchemaVersion = tuple[int, int]
+_CURRENT_SCHEMA: SchemaVersion = (STORAGE_VERSION, STORAGE_MINOR_VERSION)
+
+
+def _migrate_1_1_to_2_1(data: Any) -> dict[str, Any]:
+    """Convert the validated profile-only schema to tracking schema 2.1."""
+    return _encode(_decode_legacy(data))
+
+
+_MIGRATIONS: dict[
+    SchemaVersion, tuple[SchemaVersion, Callable[[Any], dict[str, Any]]]
+] = {(1, 1): ((2, 1), _migrate_1_1_to_2_1)}
+
+
+def _migrate(version: SchemaVersion, data: Any) -> Library:
+    """Apply each defined transition in memory before any Store write."""
+    seen: set[SchemaVersion] = set()
+    while version != _CURRENT_SCHEMA:
+        if version in seen or version not in _MIGRATIONS:
+            raise StorageError("Unsupported CineTrack storage migration")
+        seen.add(version)
+        next_version, migrate = _MIGRATIONS[version]
+        try:
+            data = migrate(data)
+        except (StorageError, ValueError, TypeError, KeyError):
+            raise StorageError(
+                "CineTrack storage migration failed; restore a backup"
+            ) from None
+        version = next_version
+    try:
+        return _decode(data)
+    except StorageError:
+        if seen:
+            raise StorageError(
+                "CineTrack storage migration failed; restore a backup"
+            ) from None
+        raise
+
+
+def _check_file(path: str) -> tuple[SchemaVersion | None, Library | None]:
     """Reject corrupt or unsupported envelopes before Store can replace them."""
     if not Path(path).exists():
         return None, None
     envelope = json_util.load_json(path)
     if not isinstance(envelope, dict) or not envelope:
         raise StorageError("Invalid CineTrack storage file; restore a backup")
-    if (
-        type(envelope.get("version")) is not int
-        or envelope["version"] not in (1, STORAGE_VERSION)
-        or type(envelope.get("minor_version", 1)) is not int
-        or envelope.get("minor_version", 1) != 1
-    ):
+    major, minor = envelope.get("version"), envelope.get("minor_version", 1)
+    if type(major) is not int or type(minor) is not int:
         raise StorageError(
             "Unsupported CineTrack storage version; use a compatible version "
             "or restore a backup"
         )
-    if "data" not in envelope:
+    version = (major, minor)
+    if version != _CURRENT_SCHEMA and version not in _MIGRATIONS:
+        raise StorageError(
+            "Unsupported CineTrack storage version; use a compatible version "
+            "or restore a backup"
+        )
+    if (
+        "data" not in envelope
+        or envelope.keys() - {"version", "minor_version", "key", "data"}
+        or ("key" in envelope and envelope["key"] != STORAGE_KEY)
+    ):
         raise StorageError("Invalid CineTrack storage file; restore a backup")
-    if envelope["version"] == 1:
-        return 1, _decode_legacy(envelope["data"])
-    return STORAGE_VERSION, _decode(envelope["data"])
+    return version, _migrate(version, envelope["data"])
 
 
 class _LibraryStore(Store[dict[str, Any]]):
@@ -263,18 +312,24 @@ class LibraryRepository:
             STORAGE_KEY,
             private=True,
             atomic_writes=True,
+            minor_version=STORAGE_MINOR_VERSION,
         )
 
     async def _read(self, store: Store[dict[str, Any]]) -> Library | None:
-        version, _ = await self._hass.async_add_executor_job(_check_file, store.path)
-        if version == 1:
+        version, disk_library = await self._hass.async_add_executor_job(
+            _check_file, store.path
+        )
+        if version is not None and version != _CURRENT_SCHEMA:
             raise StorageError("CineTrack storage migration could not be verified")
         data = await store.async_load()
         if version is not None and data is None:
             raise StorageError(
                 "CineTrack storage could not be loaded; restore a backup"
             )
-        return None if data is None else _decode(data)
+        library = None if data is None else _decode(data)
+        if version is not None and library != disk_library:
+            raise StorageError("CineTrack storage cache does not match disk; reload")
+        return library
 
     async def _persist(self, library: Library) -> None:
         if self._hass.state is CoreState.stopping:
@@ -295,14 +350,14 @@ class LibraryRepository:
                 raise StorageError("CineTrack storage requires a reload")
             if self._library is not None:
                 return self._library
-            version, legacy = await self._hass.async_add_executor_job(
+            version, migrated = await self._hass.async_add_executor_job(
                 _check_file, self._store.path
             )
-            if version == 1:
-                if legacy is None:
+            if version is not None and version != _CURRENT_SCHEMA:
+                if migrated is None:
                     raise StorageError("CineTrack storage migration is invalid")
-                await self._persist(legacy)
-                return legacy
+                await self._persist(migrated)
+                return migrated
             library = await self._read(self._store)
             if library is None:
                 library = Library(0, Profile(str(uuid4()), "Default"))

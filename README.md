@@ -21,6 +21,12 @@ restore an appropriate backup.
 The version 1.1 profile-only Store is migrated to version 2.1 when loaded.
 Make an HA backup before upgrading: older CineTrack versions cannot read the
 new schema, and CineTrack does not create a separate migration backup.
+The migration validates the old data, preserves the profile and revision,
+and writes the complete new document atomically. Missing optional viewing and
+external-ID fields are accepted; missing required fields, unknown fields,
+invalid records, and unsupported versions fail without resetting the library.
+If a write cannot be verified, reload the integration and inspect or restore
+the Store from an HA backup before retrying.
 
 The internal tracking service registers movies and TV shows using local UUIDs;
 manages independent library and watchlist membership, viewings, ratings, and

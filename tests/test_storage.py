@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import traceback
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,13 +22,16 @@ from custom_components.cinetrack.const import (
     CONF_TMDB_API_KEY,
     DOMAIN,
     STORAGE_KEY,
+    STORAGE_MINOR_VERSION,
     STORAGE_VERSION,
 )
 from custom_components.cinetrack.models import ExternalIdentifier, MediaType
 from custom_components.cinetrack.storage import (
     LibraryRepository,
     RevisionConflict,
+    SchemaVersion,
     StorageError,
+    _migrate_1_1_to_2_1,
 )
 from custom_components.cinetrack.tracking import TrackingService
 
@@ -40,6 +44,23 @@ async def real_hass(tmp_path: Path) -> AsyncGenerator[HomeAssistant]:
             yield hass
         finally:
             await hass.async_stop(force=True)
+
+
+@pytest.fixture
+def legacy_store() -> dict:
+    """A real profile-only 1.1 Store document."""
+    return {
+        "version": 1,
+        "minor_version": 1,
+        "key": STORAGE_KEY,
+        "data": {
+            "revision": 7,
+            "default_profile": {
+                "id": "73025e90-caa8-456a-a2c9-7cdd39799c2e",
+                "name": "Home",
+            },
+        },
+    }
 
 
 async def test_storage_persists_revision_and_default_profile(
@@ -60,7 +81,11 @@ async def test_storage_persists_revision_and_default_profile(
     assert updated.default_profile.id == initial.default_profile.id
     assert await LibraryRepository(real_hass).async_load() == updated
     contents = (tmp_path / ".storage" / STORAGE_KEY).read_text(encoding="utf-8")
-    assert json.loads(contents)["version"] == STORAGE_VERSION
+    envelope = json.loads(contents)
+    assert (envelope["version"], envelope["minor_version"]) == (
+        STORAGE_VERSION,
+        STORAGE_MINOR_VERSION,
+    )
     assert "tmdb_api_key" not in contents
 
 
@@ -142,46 +167,277 @@ async def test_tracking_persists_across_repository_reload(
     )
 
 
+@pytest.mark.parametrize("with_minor_version", [True, False])
 async def test_version_one_store_is_migrated_without_losing_profile(
-    real_hass: HomeAssistant, tmp_path: Path
+    real_hass: HomeAssistant,
+    tmp_path: Path,
+    legacy_store: dict,
+    with_minor_version: bool,
 ) -> None:
-    profile_id = "73025e90-caa8-456a-a2c9-7cdd39799c2e"
-    old = {
-        "version": 1,
-        "minor_version": 1,
-        "key": STORAGE_KEY,
-        "data": {"revision": 7, "default_profile": {"id": profile_id, "name": "Home"}},
-    }
     path = tmp_path / ".storage" / STORAGE_KEY
     path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(old), encoding="utf-8")
-    library = await LibraryRepository(real_hass).async_load()
+    if not with_minor_version:
+        del legacy_store["minor_version"]
+    path.write_text(json.dumps(legacy_store), encoding="utf-8")
+    with patch(
+        "homeassistant.helpers.json.write_utf8_file_atomic",
+        wraps=write_utf8_file_atomic,
+    ) as writer:
+        library = await LibraryRepository(real_hass).async_load()
+        assert await LibraryRepository(real_hass).async_load() == library
+        assert writer.call_count == 1
     assert library.revision == 7
-    assert library.default_profile.id == profile_id
+    assert library.default_profile.id == legacy_store["data"]["default_profile"]["id"]
     assert library.default_profile.name == "Home"
-    assert library.media == ()
-    assert json.loads(path.read_text(encoding="utf-8"))["version"] == STORAGE_VERSION
+    assert not any(
+        (
+            library.media,
+            library.collections,
+            library.viewings,
+            library.ratings,
+            library.tv_progress,
+        )
+    )
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert (saved["version"], saved["minor_version"]) == (
+        STORAGE_VERSION,
+        STORAGE_MINOR_VERSION,
+    )
+    assert saved["data"]["default_profile"] == legacy_store["data"]["default_profile"]
+    assert saved["data"]["revision"] == legacy_store["data"]["revision"]
 
 
 async def test_failed_migration_preserves_original_store(
-    real_hass: HomeAssistant, tmp_path: Path
+    real_hass: HomeAssistant, tmp_path: Path, legacy_store: dict
 ) -> None:
-    profile_id = "73025e90-caa8-456a-a2c9-7cdd39799c2e"
-    old = {
-        "version": 1,
-        "minor_version": 1,
-        "key": STORAGE_KEY,
-        "data": {"revision": 7, "default_profile": {"id": profile_id, "name": "Home"}},
-    }
     path = tmp_path / ".storage" / STORAGE_KEY
     path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(old), encoding="utf-8")
+    path.write_text(json.dumps(legacy_store), encoding="utf-8")
+    existing_files = set(path.parent.iterdir())
     with patch(
-        "homeassistant.helpers.json.save_json", side_effect=WriteError("disk failure")
-    ):
+        "homeassistant.util.file.AtomicWriter.commit",
+        side_effect=OSError("disk failure"),
+    ) as commit:
         with pytest.raises(StorageError, match="migration"):
             await LibraryRepository(real_hass).async_load()
-    assert json.loads(path.read_text(encoding="utf-8")) == old
+    commit.assert_called_once()
+    assert json.loads(path.read_text(encoding="utf-8")) == legacy_store
+    assert set(path.parent.iterdir()) == existing_files
+    migrated = await LibraryRepository(real_hass).async_load()
+    assert migrated.revision == legacy_store["data"]["revision"]
+
+
+async def test_migration_step_failure_does_not_write_or_expose_data(
+    real_hass: HomeAssistant, tmp_path: Path, legacy_store: dict
+) -> None:
+    path = tmp_path / ".storage" / STORAGE_KEY
+    path.parent.mkdir(exist_ok=True)
+    original = json.dumps(legacy_store)
+    path.write_text(original, encoding="utf-8")
+
+    def fail(_data: object) -> dict:
+        raise ValueError("private migration data")
+
+    transition: tuple[SchemaVersion, object] = ((2, 1), fail)
+    with patch.dict(
+        "custom_components.cinetrack.storage._MIGRATIONS", {(1, 1): transition}
+    ):
+        with pytest.raises(StorageError, match="migration failed") as error:
+            await LibraryRepository(real_hass).async_load()
+    assert "private migration data" not in str(error.value)
+    assert error.value.__suppress_context__
+    assert path.read_text(encoding="utf-8") == original
+
+
+async def test_migration_steps_run_in_order_before_a_single_save(
+    real_hass: HomeAssistant, tmp_path: Path, legacy_store: dict
+) -> None:
+    path = tmp_path / ".storage" / STORAGE_KEY
+    path.parent.mkdir(exist_ok=True)
+    legacy_store["version"] = 0
+    path.write_text(json.dumps(legacy_store), encoding="utf-8")
+    steps = []
+
+    def first(data: dict) -> dict:
+        steps.append("first")
+        return data
+
+    def second(data: dict) -> dict:
+        steps.append("second")
+        return _migrate_1_1_to_2_1(data)
+
+    with (
+        patch.dict(
+            "custom_components.cinetrack.storage._MIGRATIONS",
+            {(0, 1): ((1, 1), first), (1, 1): ((2, 1), second)},
+        ),
+        patch(
+            "homeassistant.helpers.json.write_utf8_file_atomic",
+            wraps=write_utf8_file_atomic,
+        ) as writer,
+    ):
+        library = await LibraryRepository(real_hass).async_load()
+        assert await LibraryRepository(real_hass).async_load() == library
+    assert steps == ["first", "second"]
+    assert writer.call_count == 1
+    assert library.revision == 7
+
+
+async def test_store_cache_mismatch_does_not_replace_disk_data(
+    real_hass: HomeAssistant, tmp_path: Path
+) -> None:
+    await LibraryRepository(real_hass).async_load()
+    path = tmp_path / ".storage" / STORAGE_KEY
+    original = path.read_text(encoding="utf-8")
+    cached = json.loads(original)["data"]
+    cached["default_profile"]["name"] = "Stale cache"
+    with patch(
+        "homeassistant.helpers.storage.Store.async_load",
+        new_callable=AsyncMock,
+        return_value=cached,
+    ):
+        with pytest.raises(StorageError, match="cache does not match"):
+            await LibraryRepository(real_hass).async_load()
+    assert path.read_text(encoding="utf-8") == original
+
+
+async def test_cache_cannot_mask_failed_write(
+    real_hass: HomeAssistant, tmp_path: Path
+) -> None:
+    repository = LibraryRepository(real_hass)
+    await repository.async_load()
+    path = tmp_path / ".storage" / STORAGE_KEY
+    original = path.read_text(encoding="utf-8")
+    cached = json.loads(original)["data"]
+    cached["default_profile"]["name"] = "Changed"
+    cached["revision"] = 1
+    with (
+        patch("homeassistant.helpers.json.save_json", side_effect=WriteError("failed")),
+        patch(
+            "homeassistant.helpers.storage.Store.async_load",
+            new_callable=AsyncMock,
+            return_value=cached,
+        ),
+    ):
+        with pytest.raises(StorageError, match="cache does not match"):
+            await repository.async_set_profile_name("Changed", expected_revision=0)
+    assert path.read_text(encoding="utf-8") == original
+    assert (await LibraryRepository(real_hass).async_load()).revision == 0
+
+
+async def test_data_survives_home_assistant_restart(tmp_path: Path) -> None:
+    async with async_test_home_assistant(config_dir=str(tmp_path)) as hass:
+        repository = LibraryRepository(hass)
+        profile = (await repository.async_load()).default_profile.id
+        service = TrackingService(repository)
+        media = await service.async_create_media(
+            MediaType.MOVIE, "Film", expected_revision=0
+        )
+        await service.async_record_viewing(
+            profile,
+            media.value.id,
+            datetime(2025, 1, 2, tzinfo=UTC),
+            expected_revision=1,
+        )
+        saved = await repository.async_load()
+        await hass.async_stop(force=True)
+
+    async with async_test_home_assistant(config_dir=str(tmp_path)) as hass:
+        assert await LibraryRepository(hass).async_load() == saved
+        await hass.async_stop(force=True)
+
+
+async def test_missing_optional_fields_load_without_resetting_records(
+    real_hass: HomeAssistant, tmp_path: Path
+) -> None:
+    repository = LibraryRepository(real_hass)
+    profile = (await repository.async_load()).default_profile.id
+    service = TrackingService(repository)
+    media = await service.async_create_media(
+        MediaType.TV, "Series", expected_revision=0
+    )
+    await service.async_record_viewing(
+        profile, media.value.id, datetime(2025, 1, 2, tzinfo=UTC), expected_revision=1
+    )
+    path = tmp_path / ".storage" / STORAGE_KEY
+    envelope = json.loads(path.read_text(encoding="utf-8"))
+    del envelope["data"]["media"][0]["external_ids"]
+    for key in ("notes", "season", "episode"):
+        del envelope["data"]["viewings"][0][key]
+    original = json.dumps(envelope)
+    path.write_text(original, encoding="utf-8")
+    loaded = await LibraryRepository(real_hass).async_load()
+    assert loaded.media[0].external_ids == ()
+    assert (
+        loaded.viewings[0].notes,
+        loaded.viewings[0].season,
+        loaded.viewings[0].episode,
+    ) == (
+        None,
+        None,
+        None,
+    )
+    assert path.read_text(encoding="utf-8") == original
+
+
+@pytest.mark.parametrize(
+    "modify",
+    [
+        lambda data: data.pop("viewings"),
+        lambda data: data["media"][0].pop("id"),
+        lambda data: data["media"][0].update({"unknown": "do not discard"}),
+        lambda data: data["viewings"][0].update({"episode": 1}),
+        lambda data: data["viewings"][0].update({"media_id": "missing"}),
+        lambda data: data["ratings"].append(
+            {
+                "profile_id": "invalid",
+                "media_id": "invalid",
+                "value": 20,
+                "updated_at": "bad",
+            }
+        ),
+    ],
+)
+async def test_incomplete_or_invalid_records_fail_without_rewriting(
+    real_hass: HomeAssistant, tmp_path: Path, modify
+) -> None:
+    repository = LibraryRepository(real_hass)
+    profile = (await repository.async_load()).default_profile.id
+    service = TrackingService(repository)
+    media = await service.async_create_media(
+        MediaType.TV, "Series", expected_revision=0
+    )
+    await service.async_record_viewing(
+        profile, media.value.id, datetime(2025, 1, 2, tzinfo=UTC), expected_revision=1
+    )
+    path = tmp_path / ".storage" / STORAGE_KEY
+    envelope = json.loads(path.read_text(encoding="utf-8"))
+    modify(envelope["data"])
+    original = json.dumps(envelope)
+    path.write_text(original, encoding="utf-8")
+    with pytest.raises(StorageError, match="Invalid CineTrack storage"):
+        await LibraryRepository(real_hass).async_load()
+    assert path.read_text(encoding="utf-8") == original
+
+
+async def test_invalid_values_are_not_exposed_in_storage_errors(
+    real_hass: HomeAssistant, tmp_path: Path
+) -> None:
+    repository = LibraryRepository(real_hass)
+    await repository.async_load()
+    await TrackingService(repository).async_create_media(
+        MediaType.MOVIE, "Film", expected_revision=0
+    )
+    path = tmp_path / ".storage" / STORAGE_KEY
+    envelope = json.loads(path.read_text(encoding="utf-8"))
+    envelope["data"]["media"][0]["media_type"] = "private invalid value"
+    original = json.dumps(envelope)
+    path.write_text(original, encoding="utf-8")
+    with pytest.raises(StorageError) as error:
+        await LibraryRepository(real_hass).async_load()
+    formatted = "".join(traceback.format_exception(error.value))
+    assert "private invalid value" not in formatted
+    assert path.read_text(encoding="utf-8") == original
 
 
 async def test_concurrent_updates_reject_stale_revision(
@@ -239,7 +495,11 @@ async def test_existing_file_is_not_replaced_on_empty_store_read(
         "{invalid",
         "{}",
         '{"version": 3, "data": {}}',
+        '{"version": 2, "minor_version": 2, "data": {}}',
         '{"version": 1, "minor_version": 2, "data": {}}',
+        '{"version": true, "data": {}}',
+        '{"version": 2, "key": "other.library", "data": {}}',
+        '{"version": 2, "extra": "keep", "data": {}}',
         '{"version": 1, "data": {"revision": -1, "default_profile": {}}}',
     ],
 )
