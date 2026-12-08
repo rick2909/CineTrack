@@ -1,0 +1,468 @@
+"""Local application operations for CineTrack tracking."""
+
+from dataclasses import replace
+from datetime import UTC, datetime
+from enum import Enum
+from uuid import uuid4
+
+from .models import (
+    CollectionEntry,
+    CollectionKind,
+    ExternalIdentifier,
+    Library,
+    Media,
+    MediaType,
+    Rating,
+    TVProgress,
+    Viewing,
+    validate_position,
+    validate_timestamp,
+    validate_uuid,
+)
+from .storage import LibraryRepository, MutationResult
+
+
+class _Unset(Enum):
+    VALUE = 0
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _utc(value: datetime) -> datetime:
+    validate_timestamp(value)
+    return value.astimezone(UTC)
+
+
+def _profile(library: Library, profile_id: str) -> None:
+    validate_uuid(profile_id)
+    if profile_id != library.default_profile.id:
+        raise LookupError("Profile not found")
+
+
+def _media(library: Library, media_id: str) -> Media:
+    validate_uuid(media_id)
+    for media in library.media:
+        if media.id == media_id:
+            return media
+    raise LookupError("Media not found")
+
+
+def _viewing(library: Library, profile_id: str, viewing_id: str) -> Viewing:
+    validate_uuid(viewing_id)
+    for viewing in library.viewings:
+        if viewing.id == viewing_id and viewing.profile_id == profile_id:
+            return viewing
+    raise LookupError("Viewing not found")
+
+
+class TrackingService:
+    """Apply validated local tracking operations to the existing repository."""
+
+    def __init__(self, repository: LibraryRepository) -> None:
+        self._repository = repository
+
+    async def async_create_media(
+        self,
+        media_type: MediaType,
+        title: str,
+        *,
+        external_ids: tuple[ExternalIdentifier, ...] = (),
+        expected_revision: int,
+    ) -> MutationResult[Media]:
+        """Register a local media identity, without creating personal records."""
+        if not isinstance(media_type, MediaType):
+            raise ValueError("Invalid media type")
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError("Media title must not be empty")
+        if not isinstance(external_ids, tuple):
+            raise ValueError("External identifiers must be a tuple")
+        media = Media(str(uuid4()), media_type, title.strip(), external_ids)
+
+        def change(library: Library) -> tuple[Library, Media]:
+            return replace(library, media=(*library.media, media)), media
+
+        return await self._repository.async_apply(
+            change, expected_revision=expected_revision
+        )
+
+    async def async_get_media(self, media_id: str) -> Media:
+        """Look up media by its local ID."""
+        return _media(await self._repository.async_load(), media_id)
+
+    async def _set_membership(
+        self,
+        profile_id: str,
+        media_id: str,
+        kind: CollectionKind,
+        present: bool,
+        expected_revision: int,
+    ) -> MutationResult[CollectionEntry | None]:
+        def change(library: Library) -> tuple[Library, CollectionEntry | None]:
+            _profile(library, profile_id)
+            _media(library, media_id)
+            existing = next(
+                (
+                    entry
+                    for entry in library.collections
+                    if entry.profile_id == profile_id
+                    and entry.media_id == media_id
+                    and entry.kind is kind
+                ),
+                None,
+            )
+            if present and existing is None:
+                entry = CollectionEntry(
+                    str(uuid4()), profile_id, media_id, kind, _now()
+                )
+                return replace(
+                    library, collections=(*library.collections, entry)
+                ), entry
+            if not present and existing is not None:
+                return replace(
+                    library,
+                    collections=tuple(
+                        entry
+                        for entry in library.collections
+                        if entry.id != existing.id
+                    ),
+                ), None
+            return library, existing if present else None
+
+        return await self._repository.async_apply(
+            change, expected_revision=expected_revision
+        )
+
+    async def async_add_to_library(
+        self, profile_id: str, media_id: str, *, expected_revision: int
+    ) -> MutationResult[CollectionEntry | None]:
+        return await self._set_membership(
+            profile_id, media_id, CollectionKind.LIBRARY, True, expected_revision
+        )
+
+    async def async_remove_from_library(
+        self, profile_id: str, media_id: str, *, expected_revision: int
+    ) -> MutationResult[CollectionEntry | None]:
+        return await self._set_membership(
+            profile_id, media_id, CollectionKind.LIBRARY, False, expected_revision
+        )
+
+    async def async_add_to_watchlist(
+        self, profile_id: str, media_id: str, *, expected_revision: int
+    ) -> MutationResult[CollectionEntry | None]:
+        return await self._set_membership(
+            profile_id, media_id, CollectionKind.WATCHLIST, True, expected_revision
+        )
+
+    async def async_remove_from_watchlist(
+        self, profile_id: str, media_id: str, *, expected_revision: int
+    ) -> MutationResult[CollectionEntry | None]:
+        return await self._set_membership(
+            profile_id, media_id, CollectionKind.WATCHLIST, False, expected_revision
+        )
+
+    async def async_record_viewing(
+        self,
+        profile_id: str,
+        media_id: str,
+        watched_at: datetime,
+        *,
+        notes: str | None = None,
+        season: int | None = None,
+        episode: int | None = None,
+        expected_revision: int,
+    ) -> MutationResult[Viewing]:
+        watched_at = _utc(watched_at)
+
+        def change(library: Library) -> tuple[Library, Viewing]:
+            _profile(library, profile_id)
+            _media(library, media_id)
+            now = _now()
+            viewing = Viewing(
+                str(uuid4()),
+                profile_id,
+                media_id,
+                watched_at,
+                now,
+                now,
+                notes,
+                season,
+                episode,
+            )
+            return replace(library, viewings=(*library.viewings, viewing)), viewing
+
+        return await self._repository.async_apply(
+            change, expected_revision=expected_revision
+        )
+
+    async def async_mark_movie_watched(
+        self,
+        profile_id: str,
+        media_id: str,
+        watched_at: datetime,
+        *,
+        expected_revision: int,
+    ) -> MutationResult[Viewing]:
+        """Create a first viewing only; use record_viewing for rewatches."""
+        watched_at = _utc(watched_at)
+
+        def change(library: Library) -> tuple[Library, Viewing]:
+            _profile(library, profile_id)
+            if _media(library, media_id).media_type is not MediaType.MOVIE:
+                raise ValueError("Mark movie watched requires a movie")
+            existing = next(
+                (
+                    v
+                    for v in library.viewings
+                    if v.profile_id == profile_id and v.media_id == media_id
+                ),
+                None,
+            )
+            if existing is not None:
+                return library, existing
+            now = _now()
+            viewing = Viewing(str(uuid4()), profile_id, media_id, watched_at, now, now)
+            return replace(library, viewings=(*library.viewings, viewing)), viewing
+
+        return await self._repository.async_apply(
+            change, expected_revision=expected_revision
+        )
+
+    async def async_update_viewing(
+        self,
+        profile_id: str,
+        viewing_id: str,
+        watched_at: datetime,
+        *,
+        notes: str | None | _Unset = _Unset.VALUE,
+        season: int | None | _Unset = _Unset.VALUE,
+        episode: int | None | _Unset = _Unset.VALUE,
+        expected_revision: int,
+    ) -> MutationResult[Viewing]:
+        """Change supplied fields, preserving omitted optional fields."""
+        watched_at = _utc(watched_at)
+
+        def change(library: Library) -> tuple[Library, Viewing]:
+            _profile(library, profile_id)
+            old = _viewing(library, profile_id, viewing_id)
+            new_notes = old.notes if notes is _Unset.VALUE else notes
+            new_season = old.season if season is _Unset.VALUE else season
+            new_episode = old.episode if episode is _Unset.VALUE else episode
+            if (old.watched_at, old.notes, old.season, old.episode) == (
+                watched_at,
+                new_notes,
+                new_season,
+                new_episode,
+            ):
+                return library, old
+            updated = replace(
+                old,
+                watched_at=watched_at,
+                notes=new_notes,
+                season=new_season,
+                episode=new_episode,
+                updated_at=_now(),
+            )
+            return replace(
+                library,
+                viewings=tuple(
+                    updated if v.id == viewing_id else v for v in library.viewings
+                ),
+            ), updated
+
+        return await self._repository.async_apply(
+            change, expected_revision=expected_revision
+        )
+
+    async def async_remove_viewing(
+        self, profile_id: str, viewing_id: str, *, expected_revision: int
+    ) -> MutationResult[None]:
+        def change(library: Library) -> tuple[Library, None]:
+            _profile(library, profile_id)
+            _viewing(library, profile_id, viewing_id)
+            return replace(
+                library,
+                viewings=tuple(v for v in library.viewings if v.id != viewing_id),
+            ), None
+
+        return await self._repository.async_apply(
+            change, expected_revision=expected_revision
+        )
+
+    async def _write_rating(
+        self,
+        profile_id: str,
+        media_id: str,
+        value: int,
+        update: bool,
+        expected_revision: int,
+    ) -> MutationResult[Rating]:
+        if type(value) is not int or not 1 <= value <= 10:
+            raise ValueError("Rating must be an integer from 1 to 10")
+
+        def change(library: Library) -> tuple[Library, Rating]:
+            _profile(library, profile_id)
+            _media(library, media_id)
+            old = next(
+                (
+                    r
+                    for r in library.ratings
+                    if r.profile_id == profile_id and r.media_id == media_id
+                ),
+                None,
+            )
+            if old is not None and not update and old.value != value:
+                raise ValueError("Rating already exists; use update_rating")
+            if old is None and update:
+                raise LookupError("Rating not found")
+            if old is not None and old.value == value:
+                return library, old
+            rating = Rating(profile_id, media_id, value, _now())
+            return replace(
+                library,
+                ratings=tuple(r for r in library.ratings if r != old) + (rating,),
+            ), rating
+
+        return await self._repository.async_apply(
+            change, expected_revision=expected_revision
+        )
+
+    async def async_set_rating(
+        self, profile_id: str, media_id: str, value: int, *, expected_revision: int
+    ) -> MutationResult[Rating]:
+        return await self._write_rating(
+            profile_id, media_id, value, False, expected_revision
+        )
+
+    async def async_update_rating(
+        self, profile_id: str, media_id: str, value: int, *, expected_revision: int
+    ) -> MutationResult[Rating]:
+        return await self._write_rating(
+            profile_id, media_id, value, True, expected_revision
+        )
+
+    async def async_remove_rating(
+        self, profile_id: str, media_id: str, *, expected_revision: int
+    ) -> MutationResult[None]:
+        def change(library: Library) -> tuple[Library, None]:
+            _profile(library, profile_id)
+            _media(library, media_id)
+            return replace(
+                library,
+                ratings=tuple(
+                    r
+                    for r in library.ratings
+                    if (r.profile_id, r.media_id) != (profile_id, media_id)
+                ),
+            ), None
+
+        return await self._repository.async_apply(
+            change, expected_revision=expected_revision
+        )
+
+    async def async_set_tv_progress(
+        self,
+        profile_id: str,
+        media_id: str,
+        season: int,
+        episode: int,
+        *,
+        expected_revision: int,
+    ) -> MutationResult[TVProgress]:
+        validate_position(season, episode)
+
+        def change(library: Library) -> tuple[Library, TVProgress]:
+            _profile(library, profile_id)
+            if _media(library, media_id).media_type is not MediaType.TV:
+                raise ValueError("TV progress requires a TV show")
+            old = next(
+                (
+                    p
+                    for p in library.tv_progress
+                    if p.profile_id == profile_id and p.media_id == media_id
+                ),
+                None,
+            )
+            if old is not None and (old.season, old.episode) == (season, episode):
+                return library, old
+            progress = TVProgress(profile_id, media_id, season, episode, _now())
+            return replace(
+                library,
+                tv_progress=tuple(p for p in library.tv_progress if p != old)
+                + (progress,),
+            ), progress
+
+        return await self._repository.async_apply(
+            change, expected_revision=expected_revision
+        )
+
+    async def _list_membership(
+        self, profile_id: str, kind: CollectionKind
+    ) -> tuple[Media, ...]:
+        library = await self._repository.async_load()
+        _profile(library, profile_id)
+        ids = {
+            e.media_id
+            for e in library.collections
+            if e.profile_id == profile_id and e.kind is kind
+        }
+        return tuple(media for media in library.media if media.id in ids)
+
+    async def async_get_library(self, profile_id: str) -> tuple[Media, ...]:
+        return await self._list_membership(profile_id, CollectionKind.LIBRARY)
+
+    async def async_get_watchlist(self, profile_id: str) -> tuple[Media, ...]:
+        return await self._list_membership(profile_id, CollectionKind.WATCHLIST)
+
+    async def async_get_viewing_history(self, profile_id: str) -> tuple[Viewing, ...]:
+        library = await self._repository.async_load()
+        _profile(library, profile_id)
+        return tuple(
+            sorted(
+                (v for v in library.viewings if v.profile_id == profile_id),
+                key=lambda v: (v.watched_at, v.id),
+                reverse=True,
+            )
+        )
+
+    async def _watched(self, profile_id: str, watched: bool) -> tuple[Media, ...]:
+        library = await self._repository.async_load()
+        _profile(library, profile_id)
+        ids = {v.media_id for v in library.viewings if v.profile_id == profile_id}
+        return tuple(media for media in library.media if (media.id in ids) == watched)
+
+    async def async_get_watched(self, profile_id: str) -> tuple[Media, ...]:
+        return await self._watched(profile_id, True)
+
+    async def async_get_unwatched(self, profile_id: str) -> tuple[Media, ...]:
+        return await self._watched(profile_id, False)
+
+    async def async_get_rating(self, profile_id: str, media_id: str) -> Rating | None:
+        library = await self._repository.async_load()
+        _profile(library, profile_id)
+        _media(library, media_id)
+        return next(
+            (
+                r
+                for r in library.ratings
+                if r.profile_id == profile_id and r.media_id == media_id
+            ),
+            None,
+        )
+
+    async def async_get_tv_progress(
+        self, profile_id: str, media_id: str
+    ) -> TVProgress | None:
+        library = await self._repository.async_load()
+        _profile(library, profile_id)
+        if _media(library, media_id).media_type is not MediaType.TV:
+            raise ValueError("TV progress requires a TV show")
+        return next(
+            (
+                p
+                for p in library.tv_progress
+                if p.profile_id == profile_id and p.media_id == media_id
+            ),
+            None,
+        )

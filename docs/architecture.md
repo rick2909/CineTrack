@@ -1,9 +1,8 @@
 # CineTrack technical architecture
 
-Status: M0 and the M1 storage foundation are implemented. Research checked
-2026-12-07. Tracking models and operations, provider behavior, and API
-contracts below remain proposals, not existing capabilities. See the
-[README](../README.md) for the current scaffold.
+Status: M0 and M1 local tracking are implemented. Research checked 2026-12-07.
+Provider behavior, external API contracts, and additional models below remain
+proposals, not existing capabilities. See the [README](../README.md).
 
 ## 1. System architecture
 
@@ -99,45 +98,53 @@ more than this sketch. Avoid importing frontend or HA code into the domain.
 
 ## 2. Domain models and relationships
 
-IDs below are locally generated opaque UUIDs, serialized as strings. Persist
-UTC timestamps as ISO 8601 strings; preserve date-only viewing dates as dates
-without converting time zones. Define an explicit schema for each public DTO.
+Local media, profile, collection entry, and viewing IDs are generated UUIDs,
+serialized as strings. M1 accepts timezone-aware timestamps and persists them
+in UTC as ISO 8601 strings. Date-only viewing support and public DTO schemas
+remain future design work.
 
 | Model | Key fields and relationships | Rules |
 | --- | --- | --- |
-| `Profile` | `id`, display name, timestamps; future optional HA user bindings | One default profile initially; ID on every personal record from day one. A profile is not automatically an HA user or security boundary. |
-| `MediaItem` | `id`, `kind` (`movie` or `tv`), local display snapshot, provider references | Local identity survives changing or removing a provider. A snapshot is not the personal record. |
-| `ProviderReference` | provider, external ID, media kind, last verified time | Unique per `(provider, kind, external_id)` within an installation. Mapping may be absent, stale, or ambiguous. Never merge by title alone. |
-| `MetadataSnapshot` | media ID, title, year, synopsis, artwork references, provenance, fetched time | Replaceable provider-derived cache; may be stale. Retain minimal display snapshot for offline use subject to provider terms. |
-| `WatchlistEntry` | ID, profile ID, media ID, added time | At most one active entry per profile and media item. Add/remove is independent of watched state. |
-| `CollectionEntry` | ID, profile ID, media ID, added time, optional local notes | At most one active entry per profile and media item; this is a personal collection, not a provider collection. |
-| `Viewing` | ID, profile ID, media ID, watched date, created/updated times, optional notes | Multiple viewings and rewatches are valid, including on the same date; user deletes by viewing ID. Film/show-level initially; episode/season granularity is unresolved. |
-| `Rating` | profile ID, media ID, value, updated time | At most one current rating per profile/media. Proposed integer half-star units 1–10; no rating is represented by absence, not zero. Independent of a viewing. |
-| `RequestObservation` | local ID, media ID, provider reference, external request ID if known, normalized status, observed time | Provider owns remote status; local intent and observed status are not a watchlist or viewing. Never imply success when outcome is unknown. |
-| `ImportJob` / `ImportCandidate` | local job ID, source, item evidence, proposed match, state | User confirms matches and commits; record per-item result and provenance. Never infer identity from ambiguous titles. |
+| `Profile` | ID, name | One default profile; every personal record references it. A profile is not an HA user or security boundary. |
+| `Media` | ID, type (`movie` or `tv`), locally supplied title, optional `ExternalIdentifier` values | References are provider-neutral and unique per `(type, namespace, value)`; they are never primary IDs. No provider metadata cache is implemented. |
+| `CollectionEntry` | ID, profile ID, media ID, kind (`library` or `watchlist`), added time | At most one entry per profile/media/kind; memberships are independent. |
+| `Viewing` | ID, profile ID, media ID, watched/created/updated timestamps, optional notes and TV season/episode | Multiple distinct viewings and rewatches are valid, including on the same date. A TV episode requires both season and episode. |
+| `Rating` | profile ID, media ID, value, updated time | At most one per profile/media; integer half-star units 1–10. Absence means unrated. Independent of viewings. |
+| `TVProgress` | profile ID, media ID, season, episode, updated time | Latest user-selected position for a show; season is non-negative, episode is positive. It does not create a viewing. |
+| Future `MetadataSnapshot` | media ID, metadata, provenance, fetched time | Replaceable provider-derived cache, separate from personal records. |
+| Future `RequestObservation`, `ImportJob` / `ImportCandidate` | provider request observation or staged import evidence | Observations are not personal tracking records; import matching requires user confirmation. |
 
-One media item can have many provider references and many profiles' personal
-records; one profile has many entries, viewings, and ratings. Removing an
-entry must not delete the `MediaItem` while any personal record references
-it. Explicit media deletion, merge/split semantics, and data retention need
-the decisions in section 11. No provider refresh can alter personal fields.
+One media item can have multiple external references and personal records;
+only the default profile is currently supported. Removing an entry does not
+delete media, viewings, ratings, or progress. Explicit media deletion,
+merge/split semantics, and retention need the decisions in section 11. No
+provider refresh can alter personal fields.
 
 ## 3. Application services
 
-Every command accepts an authenticated principal or an explicitly trusted
+Future exposed commands must accept an authenticated principal or explicitly trusted
 automation context; authorization is enforced server-side, not in Lit.
 Initially the personal API and mutation actions are administrator-only, and
-there is exactly one default profile. This conservative policy avoids implying
-that future profile isolation already exists.
+there is exactly one default profile. The M1 service is internal and does not
+implement authorization or expose an API; profile validation is not user
+authorization.
 
 | Service | Responsibilities |
 | --- | --- |
 | Catalog | Search and resolve metadata through provider ports; map explicit references to local IDs; return cached/stale snapshots with provenance. Search results are transient until selected. |
-| Tracking | Add/remove watchlist and collection entries, add/delete viewings, set/clear ratings. Validate ownership and invariants; commit local records without provider calls. |
+| Tracking (implemented internally) | Create/read media; manage library/watchlist membership, viewing sessions, ratings and TV progress; query memberships, history and watched/unwatched media. Validate invariants and commit without provider calls. |
 | Profiles | Create initial default profile, resolve it explicitly, and reserve profile-scoped repository operations; later enforce a reviewed membership policy. |
 | Requests | Check provider capability, require an explicit user action, send a request and reconcile remote status. Do not mutate personal tracking on provider success/failure. |
 | Import/export | Stage a user-provided export, validate and preview matches; commit only confirmed records, with deduplication and per-item errors. Export local personal data in a versioned portable format. |
 | Query/subscription | Read projections with bounded pagination; publish invalidations only after successful commits. |
+
+Tracking mutations require the current revision and return a value, resulting
+revision, and changed flag. Duplicate membership and identical values are
+no-ops. Setting a different existing rating fails; explicit update is required.
+Marking a movie watched is idempotent when any viewing exists; record a
+viewing explicitly for a rewatch. Viewing updates preserve omitted optional
+fields; explicit `None` clears them. Watched and unwatched queries cover all
+registered local media and are determined only by viewing records.
 
 The Letterboxd-assisted baseline is manual: display enough local information
 for a user to open Letterboxd and log a film themselves; offer user-initiated
@@ -150,8 +157,7 @@ verified against official documentation and real fixtures.
 ## 4. Storage and migrations
 
 - Use one installation-wide HA `Store` key, independent of config-entry IDs.
-  M1 stores a single default profile and a revision. The intended future
-  authoritative document will contain local media identities and personal
+  M1 stores the default profile, revision, media identities, and personal
   tracking records. Provider snapshots must remain separate from personal
   records; credentials stay in config-entry data. Store files are internal,
   not a public editing interface.
@@ -166,15 +172,18 @@ verified against official documentation and real fixtures.
   reconciles from disk. The design assumes one HA process and one active
   repository, not cross-process transactions.
 - Include a monotonically increasing library `revision` in the authoritative
-  document. M1 rejects a stale `expected_revision` when updating the default
-  profile. A future client-facing create operation needs a separate reviewed
-  retry/idempotency design; M1 does not implement an operation ledger.
+  document. M1 rejects a stale `expected_revision` for all mutations and does
+  not increment the revision or write for a no-op. A future client-facing
+  create operation needs a reviewed retry/idempotency design; M1 does not
+  implement an operation ledger.
 - Version Store data independently of HA ConfigFlow `VERSION` and
-  `MINOR_VERSION`. M1 is the first schema, version 1.1, so there are no older
-  schemas to migrate. Unsupported versions and malformed/corrupt data fail
-  closed without replacement. Future schema changes need ordered migrations,
-  integrity checks and recoverable backups before an incompatible migration.
-  Store does not provide cross-file transactions.
+  `MINOR_VERSION`. Schema 2.1 explicitly validates and migrates the
+  profile-only 1.1 schema, preserving its profile and revision and adding
+  empty tracking collections. The migrated document is atomically saved and
+  verified; unsupported versions and malformed/corrupt data fail closed.
+  Back up HA before upgrading: older code cannot read schema 2.1, and no
+  separate migration backup is created. Store does not provide cross-file
+  transactions.
 - HA backups are the primary disaster recovery path; document how the config
   and `.storage` are backed up and restored together. A future portable export
   must include stable IDs, relationships, provenance, and version, exclude
@@ -408,8 +417,9 @@ commits or a shared provider coordinator as applicable.
 
 ## 10. Testing strategy
 
-The M1 tests cover the storage foundation and integration lifecycle. Future
-implementation should also provide:
+M1 tests cover local domain operations, validation, profile scoping,
+concurrency, real Store persistence and migration, failures, and integration
+lifecycle. Future implementation should also provide:
 
 1. **Domain/unit:** duplicate membership, rating bounds/clear, rewatch
    multiplicity, profile scoping, identity uniqueness, ambiguous matches,
@@ -448,7 +458,7 @@ implementation should also provide:
 | Minimum HA version and supported matrix | Select and verify a release before coding; current documentation and APIs can be newer than the eventual minimum. Do not assume latest config-entry signatures or schema helpers exist in older versions. |
 | Profiles, sharing, and automation authorization | One admin-only default profile initially; define HA user bindings, household sharing, explicit service principals and exposure of entities before multi-profile release. |
 | Removal, recovery and purge | Retain and reopen the installation-wide Store on reinstallation; specify any future user-confirmed purge, cache cleanup and backup implications. |
-| Media granularity and rating policy | Decide show versus season/episode tracking, rewatch semantics and whether half-star ratings are sufficient before committing the schema. |
+| Media granularity and rating policy | M1 records optional episode positions, explicit rewatches and half-star ratings; decide future season/episode entities, completion semantics and rating extensions. |
 | Identity reconciliation | Specify user-confirmed merge/split, provider ID changes, collision handling, orphan cleanup and how they preserve personal record IDs. |
 | TMDB rights and availability | Confirm exact terms, attribution, eligible availability data, retention and artwork proxy/cache policy; establish region and freshness behavior. |
 | Jellyseerr/Seerr compatibility | Choose supported server versions, capabilities, request options, status mapping and how uncertain requests are reconciled. |

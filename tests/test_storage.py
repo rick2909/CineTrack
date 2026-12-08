@@ -3,6 +3,7 @@
 import asyncio
 import json
 from collections.abc import AsyncGenerator
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -16,12 +17,19 @@ from pytest_homeassistant_custom_component.common import (
     async_test_home_assistant,
 )
 
-from custom_components.cinetrack.const import CONF_TMDB_API_KEY, DOMAIN, STORAGE_KEY
+from custom_components.cinetrack.const import (
+    CONF_TMDB_API_KEY,
+    DOMAIN,
+    STORAGE_KEY,
+    STORAGE_VERSION,
+)
+from custom_components.cinetrack.models import ExternalIdentifier, MediaType
 from custom_components.cinetrack.storage import (
     LibraryRepository,
     RevisionConflict,
     StorageError,
 )
+from custom_components.cinetrack.tracking import TrackingService
 
 
 @pytest.fixture
@@ -52,7 +60,7 @@ async def test_storage_persists_revision_and_default_profile(
     assert updated.default_profile.id == initial.default_profile.id
     assert await LibraryRepository(real_hass).async_load() == updated
     contents = (tmp_path / ".storage" / STORAGE_KEY).read_text(encoding="utf-8")
-    assert json.loads(contents)["version"] == 1
+    assert json.loads(contents)["version"] == STORAGE_VERSION
     assert "tmdb_api_key" not in contents
 
 
@@ -68,9 +76,20 @@ async def test_real_store_survives_entry_removal(
         new_callable=AsyncMock,
     ):
         assert await real_hass.config_entries.async_setup(entry.entry_id)
-        saved = await entry.runtime_data.async_set_profile_name(
+        profile = await entry.runtime_data.async_set_profile_name(
             "Home", expected_revision=0
         )
+        service = TrackingService(entry.runtime_data)
+        media = await service.async_create_media(
+            MediaType.MOVIE, "Film", expected_revision=1
+        )
+        await service.async_record_viewing(
+            profile.default_profile.id,
+            media.value.id,
+            datetime(2025, 1, 2, tzinfo=UTC),
+            expected_revision=2,
+        )
+        saved = await entry.runtime_data.async_load()
         await real_hass.config_entries.async_remove(entry.entry_id)
 
         replacement = MockConfigEntry(
@@ -83,6 +102,86 @@ async def test_real_store_survives_entry_removal(
         assert "first-key" not in contents
         assert "second-key" not in contents
         await real_hass.config_entries.async_unload(replacement.entry_id)
+
+
+async def test_tracking_persists_across_repository_reload(
+    real_hass: HomeAssistant,
+) -> None:
+    repository = LibraryRepository(real_hass)
+    profile = (await repository.async_load()).default_profile.id
+    service = TrackingService(repository)
+    media = (
+        await service.async_create_media(
+            MediaType.TV,
+            "Series",
+            external_ids=(ExternalIdentifier("example", "123"),),
+            expected_revision=0,
+        )
+    ).value
+    await service.async_add_to_library(profile, media.id, expected_revision=1)
+    await service.async_record_viewing(
+        profile,
+        media.id,
+        datetime(2025, 1, 2, tzinfo=UTC),
+        notes="First",
+        season=1,
+        episode=2,
+        expected_revision=2,
+    )
+    await service.async_set_rating(profile, media.id, 8, expected_revision=3)
+    await service.async_set_tv_progress(profile, media.id, 1, 2, expected_revision=4)
+    snapshot = await repository.async_load()
+    reloaded = TrackingService(LibraryRepository(real_hass))
+    assert await reloaded.async_get_library(profile) == (media,)
+    assert await reloaded.async_get_media(media.id) == media
+    assert await reloaded.async_get_viewing_history(profile) == snapshot.viewings
+    assert await reloaded.async_get_rating(profile, media.id) == snapshot.ratings[0]
+    assert (
+        await reloaded.async_get_tv_progress(profile, media.id)
+        == snapshot.tv_progress[0]
+    )
+
+
+async def test_version_one_store_is_migrated_without_losing_profile(
+    real_hass: HomeAssistant, tmp_path: Path
+) -> None:
+    profile_id = "73025e90-caa8-456a-a2c9-7cdd39799c2e"
+    old = {
+        "version": 1,
+        "minor_version": 1,
+        "key": STORAGE_KEY,
+        "data": {"revision": 7, "default_profile": {"id": profile_id, "name": "Home"}},
+    }
+    path = tmp_path / ".storage" / STORAGE_KEY
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(old), encoding="utf-8")
+    library = await LibraryRepository(real_hass).async_load()
+    assert library.revision == 7
+    assert library.default_profile.id == profile_id
+    assert library.default_profile.name == "Home"
+    assert library.media == ()
+    assert json.loads(path.read_text(encoding="utf-8"))["version"] == STORAGE_VERSION
+
+
+async def test_failed_migration_preserves_original_store(
+    real_hass: HomeAssistant, tmp_path: Path
+) -> None:
+    profile_id = "73025e90-caa8-456a-a2c9-7cdd39799c2e"
+    old = {
+        "version": 1,
+        "minor_version": 1,
+        "key": STORAGE_KEY,
+        "data": {"revision": 7, "default_profile": {"id": profile_id, "name": "Home"}},
+    }
+    path = tmp_path / ".storage" / STORAGE_KEY
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(old), encoding="utf-8")
+    with patch(
+        "homeassistant.helpers.json.save_json", side_effect=WriteError("disk failure")
+    ):
+        with pytest.raises(StorageError, match="migration"):
+            await LibraryRepository(real_hass).async_load()
+    assert json.loads(path.read_text(encoding="utf-8")) == old
 
 
 async def test_concurrent_updates_reject_stale_revision(
@@ -139,7 +238,7 @@ async def test_existing_file_is_not_replaced_on_empty_store_read(
     [
         "{invalid",
         "{}",
-        '{"version": 2, "data": {}}',
+        '{"version": 3, "data": {}}',
         '{"version": 1, "minor_version": 2, "data": {}}',
         '{"version": 1, "data": {"revision": -1, "default_profile": {}}}',
     ],

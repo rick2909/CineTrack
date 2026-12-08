@@ -1,10 +1,11 @@
 # CineTrack
 
 CineTrack is an early Home Assistant custom integration for tracking films and
-TV. M0 provides configuration and an admin-only sidebar panel. M1 adds a
-versioned local storage foundation with one default profile. It does not
-contact TMDB or implement tracking, requests, cards, or Letterboxd
-functionality. See [the architecture](docs/architecture.md).
+TV. M0 provides configuration and an admin-only sidebar panel. M1 implements
+local tracking models and operations for one default profile. These operations
+are internal: the panel does not yet expose them. CineTrack does not contact
+TMDB or implement requests, cards, or Letterboxd functionality. See
+[the architecture](docs/architecture.md).
 
 ## Local data
 
@@ -17,7 +18,16 @@ Storage is not encrypted by CineTrack. If data is corrupt or from an
 unsupported version, setup fails rather than overwriting it. For corruption,
 restore a backup; for a newer version, use a compatible CineTrack version or
 restore an appropriate backup.
-The profile name/revision repository API is internal and has no UI yet.
+The version 1.1 profile-only Store is migrated to version 2.1 when loaded.
+Make an HA backup before upgrading: older CineTrack versions cannot read the
+new schema, and CineTrack does not create a separate migration backup.
+
+The internal tracking service registers movies and TV shows using local UUIDs;
+manages independent library and watchlist membership, viewings, ratings, and
+TV progress; and retrieves history and watched/unwatched titles. Ratings use
+half-star units from 1 to 10. Only viewings mark titles watched; a TV progress
+position alone does not. Removing membership leaves viewings and ratings intact.
+None of these operations require a provider or network access.
 
 ## Local development
 
