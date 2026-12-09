@@ -37,7 +37,8 @@ IDs. Provider metadata, identifiers, requests, and statuses are references or
 observations, never the identity or source of truth of a user's watchlist,
 history, collection, or ratings. Refreshes, outages, switching credentials, or
 removing a provider must not delete or overwrite personal records. Local
-tracking works with last-known metadata when providers are unavailable.
+tracking and locally stored titles remain available when providers are offline;
+expired provider metadata is not served.
 
 ### Proposed layout
 
@@ -106,12 +107,12 @@ remain future design work.
 | Model | Key fields and relationships | Rules |
 | --- | --- | --- |
 | `Profile` | ID, name | One default profile; every personal record references it. A profile is not an HA user or security boundary. |
-| `Media` | ID, type (`movie` or `tv`), locally supplied title, optional `ExternalIdentifier` values | References are provider-neutral and unique per `(type, namespace, value)`; they are never primary IDs. No provider metadata cache is implemented. |
+| `Media` | ID, type (`movie` or `tv`), locally supplied title, optional `ExternalIdentifier` values | References are provider-neutral and unique per `(type, namespace, value)`; they are never primary IDs. The provider metadata cache is separate and in-memory. |
 | `CollectionEntry` | ID, profile ID, media ID, kind (`library` or `watchlist`), added time | At most one entry per profile/media/kind; memberships are independent. |
 | `Viewing` | ID, profile ID, media ID, watched/created/updated timestamps, optional notes and TV season/episode | Multiple distinct viewings and rewatches are valid, including on the same date. A TV episode requires both season and episode. |
 | `Rating` | profile ID, media ID, value, updated time | At most one per profile/media; integer half-star units 1–10. Absence means unrated. Independent of viewings. |
 | `TVProgress` | profile ID, media ID, season, episode, updated time | Latest user-selected position for a show; season is non-negative, episode is positive. It does not create a viewing. |
-| Future `MetadataSnapshot` | media ID, metadata, provenance, fetched time | Replaceable provider-derived cache, separate from personal records. |
+| Metadata details | provider reference, metadata, fetched time and language | Replaceable in-memory provider cache, separate from personal records. |
 | Future `RequestObservation`, `ImportJob` / `ImportCandidate` | provider request observation or staged import evidence | Observations are not personal tracking records; import matching requires user confirmation. |
 
 One media item can have multiple external references and personal records;
@@ -130,7 +131,7 @@ administrator-only HA interfaces; profile validation is not user authorization.
 
 | Service | Responsibilities |
 | --- | --- |
-| Catalog | Search and resolve metadata through provider ports; map explicit references to local IDs; return cached/stale snapshots with provenance. Search results are transient until selected. |
+| Catalog | Search and resolve metadata through provider ports; selected references can be attached to a new local media ID. Search results are transient; stale fallback is not implemented. |
 | Tracking (implemented internally) | Create/read media; manage library/watchlist membership, viewing sessions, ratings and TV progress; query memberships, history and watched/unwatched media. Validate invariants and commit without provider calls. |
 | Profiles | Create initial default profile, resolve it explicitly, and reserve profile-scoped repository operations; later enforce a reviewed membership policy. |
 | Requests | Check provider capability, require an explicit user action, send a request and reconcile remote status. Do not mutate personal tracking on provider success/failure. |
@@ -212,22 +213,27 @@ verified against official documentation and real fixtures.
 
 ## 5. Provider interfaces
 
-Python protocols in the application layer return typed normalized values and
-typed failures, not raw HTTP responses. The adapter owns provider-specific
+The metadata protocol returns typed normalized values and typed failures, not
+raw HTTP responses. The adapter owns provider-specific
 schemas, authentication, rate limiting, and error mapping.
 
 | Port | Proposed operations | Semantics |
 | --- | --- | --- |
-| `MetadataProvider` | `search(query, kind, locale, page)`, `get(reference, locale)` | Results include provider reference, fetch time and provenance; no personal fields. |
+| `MetadataProvider` | search, details, genres | Typed references, metadata and errors; no personal fields. Details include fetch time and language. |
 | `AvailabilityProvider` | `get_availability(reference, region)` | Optional, advisory region-specific snapshot with source/time; not proof of playability or collection ownership. Verify coverage and licensing. |
 | `RequestProvider` | `create_request(reference, selection)`, `get_request(reference)` | Explicitly distinguish accepted, rejected and unknown outcomes; normalize remote status without inventing a mapping. |
 | `ImportSource` | `parse` and `match_candidates` for a verified format | Only stages candidates; no automatic commit or provider-controlled changes to records. |
 
-TMDB provides metadata and potentially availability subject to its applicable
-terms. Require the user's key on configuration, keep it server-side, enforce
-attribution and approved branding in an About/Credits area, and confirm data,
-image and availability licensing before distribution. Provider references are
-typed by media kind because IDs alone are not globally unique.
+TMDB supplies search, details, genres, credits, artwork paths and recommendations
+through its v3 API. TV credits are latest-season credits. Key validation occurs
+on setup and replacement, not each startup. The key stays in the HA config
+entry and is not encrypted by CineTrack. Metadata uses a separate bounded
+in-memory cache: search 15 minutes, details six hours, genres 24 hours; refresh
+bypasses it. Unload, restart and key replacement discard the cache. Errors do
+not return stale data. No images are downloaded or proxied. Provider references
+are typed by media kind; local UUIDs remain primary identifiers. Attribution
+and approved branding in an About/Credits area remain required before release
+or display of TMDB data, as does review of data and image licensing.
 
 Jellyseerr is optional; the adapter accepts a configured base URL and API key.
 Current Seerr documentation describes `X-Api-Key`; compatibility with
@@ -245,16 +251,16 @@ to another origin; never accept arbitrary provider URLs from ordinary API
 calls.
 
 Provider errors are categorized as authentication, unavailable/timeout,
-rate-limited, unsupported, invalid response, and not found. Propagate
-actionable, sanitized errors; retain stale metadata with an explicit stale
-indicator. Never substitute empty personal records for an error.
+rate-limited, invalid response, and not found. Propagate sanitized errors;
+stale fallback is not implemented. Never substitute empty personal records
+for an error.
 
 ## 6. WebSocket API contracts
 
 The implemented local API uses HA's authenticated WebSocket envelopes and
 the `cinetrack/v1/` command prefix. Commands require an administrator; a
 profile ID is not authorization. Every command requires `config_entry_id`.
-All except `overview` also require the default `profile_id` (canonical UUID).
+Local commands except `overview` also require the default `profile_id` (canonical UUID).
 Mutations require `expected_revision`, a non-negative integer. Unknown fields
 are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 
@@ -264,7 +270,7 @@ are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 | `search` | `query` | `{revision, items}`; case-insensitive local title search |
 | `library`, `watchlist`, `history` | — | `{revision, items}` |
 | `details` | `media_id` | `{revision, media, rating, progress}`; absent rating/progress is null |
-| `media/create` | `title`, `media_type` (`movie` or `tv`) | Mutation result with new local media |
+| `media/create` | `title`, `media_type` (`movie` or `tv`), optional `external_ids` list of `{namespace, value}` | Mutation result with new local media |
 | `library/add`, `watchlist/add` | `media_id` | Mutation result with collection entry |
 | `collection/remove` | `media_id`, `kind` (`library` or `watchlist`) | Mutation result |
 | `viewing/record` | `media_id`, `watched_at`, optional `notes`, `season`, `episode` | Mutation result with viewing |
@@ -274,6 +280,17 @@ are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 | `rating/set`, `rating/update` | `media_id`, `value` (integer 1–10) | Mutation result; a different existing rating requires update |
 | `rating/remove` | `media_id` | Mutation result |
 | `progress/set` | `media_id`, `season`, `episode` | Mutation result; season >= 0 and episode >= 1 |
+
+Metadata commands do not require a profile or revision and return `{metadata: ...}`.
+Each requires `config_entry_id`, `media_type` (`movie` or `tv`) and optional
+`language` (default `en-US`). `metadata/search` takes `query` and optional
+`page` (1–500, default 1), returning `items`, `page` and `total_pages`.
+`metadata/details` takes a decimal TMDB `external_id` and optional boolean
+`refresh`, returning a summary, genres, cast, crew, recommendations,
+`fetched_at` and language. `metadata/genres` returns a genre list. Summaries
+include a provider reference, title, overview, release date and artwork paths.
+Provider references contain `media_type` and an `external_id` object, not a local
+media UUID.
 
 Mutation results are `{revision, changed, value}`. The value is the affected
 record or null. Media fields are `id`, `media_type`, `title`, and
@@ -285,8 +302,9 @@ Collection entries contain `id`, `profile_id`, `media_id`, `kind`, and
 `added_at`. Query results and revisions come from one snapshot.
 
 HA supplies `invalid_format` and `unauthorized` errors; CineTrack uses
-`not_found`, `conflict`, and `storage_error`. No operation ledger,
-pagination, provider search, subscriptions, or retry guarantee is implemented.
+`not_found`, `conflict`, `storage_error`, `provider_auth`, `rate_limited`,
+`provider_unavailable`, and `provider_error`. No operation ledger,
+local pagination, subscriptions, or retry guarantee is implemented.
 Explicit viewing creation is not idempotent: if a response is lost, refetch
 and reconcile before retrying. This differs from the earlier proposed
 operation-ID contract and must be revisited before a retrying frontend ships.
@@ -298,8 +316,9 @@ HA actions `cinetrack.add_media`, `add_to_library`, `add_to_watchlist`,
 and `update_rating` map to the respective WebSocket mutations above and accept
 the same fields. Actions optionally return the mutation result. They require
 an administrator context, reject user-less calls, and remain registered when
-an entry is unloaded; a missing entry fails explicitly. Metadata refresh and
-request actions are not implemented.
+an entry is unloaded; a missing entry fails explicitly. `cinetrack.refresh_metadata`
+accepts the metadata details fields and forces a refresh without changing local
+records. Request actions are not implemented.
 
 After a changed successful commit the HA events `cinetrack_media_added`,
 `cinetrack_collection_removed`, `cinetrack_media_watched`,

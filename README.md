@@ -3,9 +3,9 @@
 CineTrack is an early Home Assistant custom integration for tracking films and
 TV. M0 provides configuration and an admin-only sidebar panel. M1 implements
 local tracking for one default profile. M2 exposes it through admin-only HA
-WebSocket commands and actions, plus aggregate sensors. The sidebar does not
-yet expose tracking. CineTrack does not contact
-TMDB or implement requests, cards, or Letterboxd functionality. See
+WebSocket commands and actions, plus aggregate sensors. M3 adds TMDB metadata.
+The sidebar does not yet expose tracking or metadata. CineTrack does not
+implement requests, cards, or Letterboxd functionality. See
 [the architecture](docs/architecture.md).
 
 ## Local data
@@ -35,6 +35,27 @@ TV progress; and retrieves history and watched/unwatched titles. Ratings use
 half-star units from 1 to 10. Only viewings mark titles watched; a TV progress
 position alone does not. Removing membership leaves viewings and ratings intact.
 None of these operations require a provider or network access.
+
+## TMDB metadata
+
+Supply a TMDB v3 API key in the configuration flow. CineTrack validates it
+against TMDB and stores it in the HA config entry; this is not encrypted by
+CineTrack. The options flow validates a replacement before updating it. Startup
+and local tracking remain available when TMDB is offline. Credentials are not
+included in metadata responses or diagnostics.
+
+The backend supports movie and TV search, details, genres, cast, crew, artwork
+paths and recommendations. TV credits reflect TMDB's latest-season credits.
+Provider IDs are external references, not local UUIDs; personal ratings,
+history and collection membership are never overwritten by metadata. The
+in-memory cache holds up to 256 entries: searches expire after 15 minutes,
+details after six hours and genres after 24 hours. An explicit refresh bypasses
+the cache. Restart, unload or credential replacement clears it; expired data
+is not served if TMDB is unavailable. Artwork is not downloaded or proxied.
+
+Before displaying TMDB data in a release, add the required TMDB logo and the
+notice: “This product uses the TMDB API but is not endorsed or certified by
+TMDB.” An About/Credits UI is not implemented.
 
 The [HA API and action contract](docs/architecture.md#6-websocket-api-contracts)
 lists the commands, fields, events, and sensors. Actions require an admin user
@@ -74,8 +95,8 @@ Do not put credentials or other private files in that public asset directory.
 
 For a manual smoke test, copy `custom_components/cinetrack` into a test Home
 Assistant configuration's `custom_components/` directory, restart HA, then add
-CineTrack under **Settings > Devices & services**. Enter a TMDB key; M0 stores
-but does not validate or use it. Open the CineTrack sidebar as an administrator,
+CineTrack under **Settings > Devices & services**. Enter a valid TMDB v3 API key.
+Open the CineTrack sidebar as an administrator,
 switch light/dark/custom themes, and check a narrow viewport and the sidebar
 menu button. Reload or disable the config entry to check panel lifecycle.
 Rebuild and recopy the integration after changing frontend code, then hard

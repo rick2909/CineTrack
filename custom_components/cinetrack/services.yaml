@@ -33,6 +33,11 @@ add_media:
           options:
             - movie
             - tv
+    external_ids:
+      name: External identifiers
+      description: Optional list of namespace and value objects.
+      selector:
+        object:
 add_to_library:
   name: Add to library
   fields:
@@ -128,3 +133,25 @@ update_rating:
     expected_revision: *revision
     media_id: *media
     value: *rating
+refresh_metadata:
+  name: Refresh metadata
+  description: Refresh a provider title without changing personal records.
+  fields:
+    config_entry_id: *entry
+    media_type:
+      name: Media type
+      required: true
+      selector:
+        select:
+          options:
+            - movie
+            - tv
+    external_id:
+      name: TMDB ID
+      required: true
+      selector:
+        text:
+    language:
+      name: Language
+      selector:
+        text:

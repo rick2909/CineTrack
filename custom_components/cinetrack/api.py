@@ -9,6 +9,14 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
+from .metadata import (
+    Credit,
+    Genre,
+    MetadataDetails,
+    MetadataPage,
+    MetadataReference,
+    MetadataSummary,
+)
 from .models import (
     CollectionEntry,
     ExternalIdentifier,
@@ -20,6 +28,7 @@ from .models import (
     Viewing,
     validate_uuid,
 )
+from .provider_runtime import get_provider
 from .storage import LibraryRepository, MutationResult
 from .tracking import TrackingService
 
@@ -69,6 +78,22 @@ VIEW_FIELDS: dict[Any, Any] = {
     vol.Optional("notes"): vol.Any(None, vol.All(str, vol.Length(max=5000))),
     **POSITION,
 }
+EXTERNAL_IDS = vol.All(
+    [
+        {
+            vol.Required("namespace"): vol.All(
+                str, vol.Match(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
+            ),
+            vol.Required("value"): vol.All(str, vol.Length(min=1, max=200)),
+        }
+    ],
+    vol.Length(max=16),
+)
+METADATA_COMMON = {
+    vol.Required("config_entry_id"): TEXT,
+    vol.Required("media_type"): vol.In(["movie", "tv"]),
+    vol.Optional("language", default="en-US"): vol.All(str, vol.Length(min=2, max=35)),
+}
 
 # Each command schema excludes unknown fields.
 COMMANDS: dict[str, dict] = {
@@ -82,6 +107,7 @@ COMMANDS: dict[str, dict] = {
         **MUTATION,
         vol.Required("title"): TEXT,
         vol.Required("media_type"): vol.In(["movie", "tv"]),
+        vol.Optional("external_ids"): EXTERNAL_IDS,
     },
     "library/add": {**MUTATION, **MEDIA},
     "watchlist/add": {**MUTATION, **MEDIA},
@@ -103,6 +129,17 @@ COMMANDS: dict[str, dict] = {
         vol.Required("episode"): EPISODE,
     },
     "movie/watched": {**MUTATION, **MEDIA, vol.Required("watched_at"): aware_datetime},
+    "metadata/search": {
+        **METADATA_COMMON,
+        vol.Required("query"): TEXT,
+        vol.Optional("page", default=1): vol.All(strict_int, vol.Range(min=1, max=500)),
+    },
+    "metadata/details": {
+        **METADATA_COMMON,
+        vol.Required("external_id"): vol.All(str, vol.Length(min=1, max=12)),
+        vol.Optional("refresh", default=False): bool,
+    },
+    "metadata/genres": METADATA_COMMON,
 }
 
 
@@ -124,6 +161,27 @@ _DTO_FIELDS = {
     ),
     Rating: ("profile_id", "media_id", "value", "updated_at"),
     TVProgress: ("profile_id", "media_id", "season", "episode", "updated_at"),
+    MetadataReference: ("media_type", "external_id"),
+    Genre: ("id", "name"),
+    Credit: ("name", "role"),
+    MetadataSummary: (
+        "reference",
+        "title",
+        "overview",
+        "release_date",
+        "poster_path",
+        "backdrop_path",
+    ),
+    MetadataPage: ("items", "page", "total_pages"),
+    MetadataDetails: (
+        "summary",
+        "genres",
+        "cast",
+        "crew",
+        "recommendations",
+        "fetched_at",
+        "language",
+    ),
 }
 
 
@@ -156,6 +214,24 @@ async def execute(
 ) -> dict[str, Any]:
     """Execute a validated request and emit events only after a changed commit."""
     service = TrackingService(repository_for(hass, data["config_entry_id"]))
+    if command.startswith("metadata/"):
+        provider = get_provider(hass, data["config_entry_id"])
+        kind = MediaType(data["media_type"])
+        language = data["language"]
+        metadata_value: MetadataPage | MetadataDetails | tuple[Genre, ...]
+        if command == "metadata/search":
+            metadata_value = await provider.async_search(
+                kind, data["query"], language, data["page"]
+            )
+        elif command == "metadata/details":
+            metadata_value = await provider.async_get(
+                kind, data["external_id"], language, refresh=data["refresh"]
+            )
+        elif command == "metadata/genres":
+            metadata_value = await provider.async_genres(kind, language)
+        else:
+            raise HomeAssistantError("Unsupported CineTrack metadata operation")
+        return {"metadata": serialize(metadata_value)}
     if command in {"overview", "search", "library", "watchlist", "history", "details"}:
         revision, value = await service.async_query(
             command, data.get("profile_id"), data.get("query", data.get("media_id", ""))
@@ -173,7 +249,12 @@ async def execute(
     if command == "media/create":
         await service.async_snapshot(profile)
         result = await service.async_create_media(
-            MediaType(data["media_type"]), data["title"], expected_revision=revision
+            MediaType(data["media_type"]),
+            data["title"],
+            external_ids=tuple(
+                ExternalIdentifier(**item) for item in data.get("external_ids", [])
+            ),
+            expected_revision=revision,
         )
         event, media_id = "media_added", result.value.id
     elif command in {"library/add", "watchlist/add"}:

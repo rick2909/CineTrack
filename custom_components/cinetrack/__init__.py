@@ -10,7 +10,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN, PANEL_COMPONENT, PANEL_URL, STATIC_URL
+from .const import CONF_TMDB_API_KEY, DOMAIN, PANEL_COMPONENT, PANEL_URL, STATIC_URL
+from .provider_runtime import remove_provider, set_provider
 from .services import async_setup_services
 from .storage import LibraryRepository
 from .websocket import async_register_commands
@@ -47,10 +48,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: CineTrackConfigEntry) ->
     )
     forwarded = False
     try:
+        set_provider(hass, entry.entry_id, entry.data[CONF_TMDB_API_KEY])
         await hass.config_entries.async_forward_entry_setups(entry, [Platform.SENSOR])
         forwarded = True
     finally:
         if not forwarded:
+            remove_provider(hass, entry.entry_id)
             await repository.async_close()
             frontend.async_remove_panel(hass, PANEL_URL)
     return True
@@ -61,5 +64,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: CineTrackConfigEntry) -
     if not await hass.config_entries.async_unload_platforms(entry, [Platform.SENSOR]):
         return False
     await entry.runtime_data.async_close()
+    remove_provider(hass, entry.entry_id)
     frontend.async_remove_panel(hass, PANEL_URL)
     return True

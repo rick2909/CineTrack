@@ -2,7 +2,7 @@
 
 import asyncio
 from datetime import UTC, datetime
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
@@ -16,7 +16,9 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.cinetrack.const import CONF_TMDB_API_KEY, DOMAIN
+from custom_components.cinetrack.metadata import MetadataRateLimitError
 from custom_components.cinetrack.models import MediaType
+from custom_components.cinetrack.provider_runtime import get_provider
 from custom_components.cinetrack.storage import StorageError
 from custom_components.cinetrack.tracking import TrackingService
 
@@ -35,6 +37,81 @@ async def entry(hass: HomeAssistant) -> MockConfigEntry:
 async def send(ws, command: str, **fields):
     await ws.send_json_auto_id({"type": f"cinetrack/v1/{command}", **fields})
     return await ws.receive_json()
+
+
+async def test_metadata_interfaces_keep_personal_data_separate(
+    hass, hass_ws_client, hass_admin_user, entry
+) -> None:
+    ws = await hass_ws_client()
+    overview = (await send(ws, "overview", config_entry_id=entry.entry_id))["result"]
+    profile = overview["profile"]["id"]
+    common = {"config_entry_id": entry.entry_id, "profile_id": profile}
+    payload = {"id": 42, "title": "Remote", "overview": "Summary"}
+    with patch(
+        "custom_components.cinetrack.tmdb.TMDBClient._request",
+        new_callable=AsyncMock,
+        return_value={"page": 1, "total_pages": 1, "results": [payload]},
+    ) as request:
+        response = await send(
+            ws,
+            "metadata/search",
+            config_entry_id=entry.entry_id,
+            media_type="movie",
+            query="Remote",
+        )
+        reference = response["result"]["metadata"]["items"][0]["reference"]
+        assert reference["external_id"] == {"namespace": "tmdb", "value": "42"}
+        assert "private-key" not in str(response)
+        assert request.await_count == 1
+    result = await send(
+        ws,
+        "media/create",
+        **common,
+        expected_revision=0,
+        title="Local",
+        media_type="movie",
+        external_ids=[reference["external_id"]],
+    )
+    assert result["success"]
+    media_id = result["result"]["value"]["id"]
+    assert media_id != "42"
+    await send(
+        ws, "rating/set", **common, expected_revision=1, media_id=media_id, value=8
+    )
+    with patch(
+        "custom_components.cinetrack.tmdb.TMDBClient._request",
+        new_callable=AsyncMock,
+        return_value=payload,
+    ) as request:
+        fields = {
+            "config_entry_id": entry.entry_id,
+            "media_type": "movie",
+            "external_id": "42",
+        }
+        assert (await send(ws, "metadata/details", **fields))["success"]
+        assert (await send(ws, "metadata/details", **fields))["success"]
+        assert request.await_count == 1
+        await hass.services.async_call(
+            DOMAIN,
+            "refresh_metadata",
+            fields,
+            context=Context(user_id=hass_admin_user.id),
+            blocking=True,
+        )
+        assert request.await_count == 2
+    details = await send(ws, "details", **common, media_id=media_id)
+    assert details["result"]["rating"]["value"] == 8
+    assert details["result"]["revision"] == 2
+    with patch.object(
+        get_provider(hass, entry.entry_id),
+        "async_genres",
+        side_effect=MetadataRateLimitError("private-key"),
+    ):
+        failure = await send(
+            ws, "metadata/genres", config_entry_id=entry.entry_id, media_type="tv"
+        )
+    assert failure["error"]["code"] == "rate_limited"
+    assert "private-key" not in str(failure)
 
 
 async def test_websocket_tracking_and_validation(hass, hass_ws_client, entry) -> None:

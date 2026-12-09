@@ -8,6 +8,13 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
 from .api import COMMANDS, execute
+from .metadata import (
+    MetadataAuthenticationError,
+    MetadataNotFoundError,
+    MetadataRateLimitError,
+    MetadataResponseError,
+    MetadataUnavailableError,
+)
 from .storage import RevisionConflict
 
 
@@ -21,6 +28,18 @@ async def _handle(
         result = await execute(hass, command, msg, connection.context(msg))
     except RevisionConflict:
         connection.send_error(msg["id"], "conflict", "CineTrack revision has changed")
+    except MetadataAuthenticationError:
+        connection.send_error(msg["id"], "provider_auth", "TMDB API key was rejected")
+    except MetadataRateLimitError:
+        connection.send_error(msg["id"], "rate_limited", "TMDB rate limit reached")
+    except MetadataNotFoundError:
+        connection.send_error(msg["id"], "not_found", "TMDB title not found")
+    except MetadataUnavailableError:
+        connection.send_error(msg["id"], "provider_unavailable", "TMDB is unavailable")
+    except MetadataResponseError:
+        connection.send_error(
+            msg["id"], "provider_error", "TMDB returned an invalid response"
+        )
     except HomeAssistantError:
         connection.send_error(
             msg["id"], "storage_error", "CineTrack storage is unavailable"

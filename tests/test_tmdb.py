@@ -1,0 +1,154 @@
+"""TMDB mapping, failure handling, and cache tests without network access."""
+
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import aiohttp
+import pytest
+
+from custom_components.cinetrack.metadata import (
+    MetadataAuthenticationError,
+    MetadataNotFoundError,
+    MetadataRateLimitError,
+    MetadataResponseError,
+    MetadataUnavailableError,
+)
+from custom_components.cinetrack.metadata_cache import CachedMetadataProvider
+from custom_components.cinetrack.models import MediaType
+from custom_components.cinetrack.tmdb import TMDBClient
+
+
+def client_response(payload, status=200):
+    session = MagicMock(spec=aiohttp.ClientSession)
+    response = MagicMock()
+    response.status = status
+    response.json = AsyncMock(return_value=payload)
+    session.get.return_value.__aenter__ = AsyncMock(return_value=response)
+    session.get.return_value.__aexit__ = AsyncMock(return_value=False)
+    return TMDBClient(session, "private-key"), session
+
+
+@pytest.mark.parametrize(
+    "kind,title_key", [(MediaType.MOVIE, "title"), (MediaType.TV, "name")]
+)
+async def test_search_details_and_genres(kind, title_key):
+    item = {"id": 42, title_key: "Title", "poster_path": "/poster.jpg"}
+    client, session = client_response({"page": 1, "total_pages": 1, "results": [item]})
+    page = await client.async_search(kind, "Title", "en-US", 1)
+    assert page.items[0].reference.external_id.value == "42"
+    assert page.items[0].poster_path == "/poster.jpg"
+    assert session.get.call_args.kwargs["allow_redirects"] is False
+    response = await session.get.return_value.__aenter__()
+    response.json.return_value = {
+        **item,
+        "genres": [{"id": 1, "name": "Drama"}],
+        "credits": {
+            "cast": [{"name": "Actor", "character": "Role"}],
+            "crew": [{"name": "Director", "job": "Director"}],
+        },
+        "recommendations": {"results": [item]},
+    }
+    details = await client.async_get(kind, "42", "en-US")
+    assert details.genres[0].name == "Drama"
+    assert details.cast[0].role == "Role"
+    assert details.crew[0].role == "Director"
+    assert details.recommendations[0].title == "Title"
+    assert details.fetched_at.utcoffset() is not None
+    response.json.return_value = {"genres": [{"id": 1, "name": "Drama"}]}
+    assert (await client.async_genres(kind, "en-US"))[0].name == "Drama"
+
+
+async def test_optional_fields_and_invalid_response():
+    client, session = client_response({"id": 42, "title": "Title"})
+    details = await client.async_get(MediaType.MOVIE, "42", "en-US")
+    assert details.cast == details.genres == details.recommendations == ()
+    response = await session.get.return_value.__aenter__()
+    response.json.return_value = {"id": 43, "title": "Other"}
+    with pytest.raises(MetadataResponseError):
+        await client.async_get(MediaType.MOVIE, "42", "en-US")
+    response.json.return_value = {"page": 1, "total_pages": 0, "results": []}
+    assert (await client.async_search(MediaType.MOVIE, "none", "en-US", 1)).items == ()
+    response.json.return_value = {"page": 1, "results": "bad"}
+    with pytest.raises(MetadataResponseError):
+        await client.async_search(MediaType.MOVIE, "bad", "en-US", 1)
+
+
+async def test_key_validation_and_malformed_json():
+    client, session = client_response({"images": {}})
+    await client.async_validate_key()
+    response = await session.get.return_value.__aenter__()
+    response.json.side_effect = ValueError("private-key")
+    with pytest.raises(MetadataResponseError) as failure:
+        await client.async_validate_key()
+    assert "private-key" not in str(failure.value)
+    assert failure.value.__suppress_context__
+
+
+@pytest.mark.parametrize(
+    "status,error",
+    [
+        (401, MetadataAuthenticationError),
+        (403, MetadataAuthenticationError),
+        (429, MetadataRateLimitError),
+        (404, MetadataNotFoundError),
+        (503, MetadataUnavailableError),
+        (302, MetadataResponseError),
+    ],
+)
+async def test_status_errors_are_sanitized(status, error):
+    client, _ = client_response({}, status)
+    with pytest.raises(error) as failure:
+        await client.async_validate_key()
+    assert "private-key" not in str(failure.value)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [TimeoutError("private-key"), aiohttp.ClientConnectionError("private-key")],
+)
+async def test_network_errors_are_sanitized(failure):
+    client, session = client_response({})
+    session.get.return_value.__aenter__.side_effect = failure
+    with pytest.raises(MetadataUnavailableError) as exc:
+        await client.async_validate_key()
+    assert "private-key" not in str(exc.value)
+    assert exc.value.__suppress_context__
+
+
+async def test_input_validation():
+    client, session = client_response({})
+    for coroutine in (
+        client.async_get(MediaType.MOVIE, "../1", "en-US"),
+        client.async_get("movie", "1", "en-US"),
+        client.async_search(MediaType.MOVIE, "x", "bad!", 1),
+        client.async_search(MediaType.MOVIE, "x", "en-US", 501),
+    ):
+        with pytest.raises(ValueError):
+            await coroutine
+    session.get.assert_not_called()
+
+
+async def test_cache_expiration_refresh_concurrency_and_failures():
+    client, session = client_response({"id": 42, "title": "Title"})
+    cache = CachedMetadataProvider(client)
+    with patch(
+        "custom_components.cinetrack.metadata_cache.time.monotonic", return_value=100
+    ) as clock:
+        first, second = await asyncio.gather(
+            cache.async_get(MediaType.MOVIE, "42", "en-US"),
+            cache.async_get(MediaType.MOVIE, "42", "en-US"),
+        )
+        assert first is second
+        assert session.get.call_count == 1
+        await cache.async_get(MediaType.MOVIE, "42", "en-US", refresh=True)
+        assert session.get.call_count == 2
+        clock.return_value = 100 + 6 * 60 * 60
+        await cache.async_get(MediaType.MOVIE, "42", "en-US")
+        assert session.get.call_count == 3
+        response = await session.get.return_value.__aenter__()
+        response.status = 503
+        with pytest.raises(MetadataUnavailableError):
+            await cache.async_get(MediaType.MOVIE, "42", "en-US", refresh=True)
+        response.status = 200
+        await cache.async_get(MediaType.MOVIE, "42", "en-US", refresh=True)
+        assert session.get.call_count == 5
