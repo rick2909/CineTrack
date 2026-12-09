@@ -8,3 +8,4 @@ STATIC_URL = "/cinetrack_static"
 STORAGE_KEY = "cinetrack.library"
 STORAGE_VERSION = 2
 STORAGE_MINOR_VERSION = 1
+SIGNAL_LIBRARY_UPDATED = "cinetrack_library_updated"

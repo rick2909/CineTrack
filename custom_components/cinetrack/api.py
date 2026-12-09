@@ -1,0 +1,259 @@
+"""Shared Home Assistant transport adapter for local tracking."""
+
+from datetime import datetime
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+
+from .const import DOMAIN
+from .models import (
+    CollectionEntry,
+    ExternalIdentifier,
+    Media,
+    MediaType,
+    Profile,
+    Rating,
+    TVProgress,
+    Viewing,
+    validate_uuid,
+)
+from .storage import LibraryRepository, MutationResult
+from .tracking import TrackingService
+
+
+def uuid_value(value: Any) -> str:
+    try:
+        validate_uuid(value)
+    except ValueError:
+        raise vol.Invalid("Expected a canonical UUID") from None
+    return value
+
+
+def aware_datetime(value: Any) -> datetime:
+    if not isinstance(value, str):
+        raise vol.Invalid("Expected an ISO 8601 timestamp")
+    try:
+        result = datetime.fromisoformat(value)
+        if result.utcoffset() is None:
+            raise ValueError
+    except ValueError:
+        raise vol.Invalid("Expected a timezone-aware ISO 8601 timestamp") from None
+    return result
+
+
+def strict_int(value: Any) -> int:
+    if type(value) is not int:
+        raise vol.Invalid("Expected an integer")
+    return value
+
+
+UUID = uuid_value
+REVISION = vol.All(strict_int, vol.Range(min=0))
+RATING = vol.All(strict_int, vol.Range(min=1, max=10))
+SEASON = vol.All(strict_int, vol.Range(min=0))
+EPISODE = vol.All(strict_int, vol.Range(min=1))
+TEXT = vol.All(str, vol.Length(min=1, max=500))
+COMMON = {vol.Required("config_entry_id"): TEXT, vol.Required("profile_id"): UUID}
+MUTATION = {**COMMON, vol.Required("expected_revision"): REVISION}
+MEDIA = {vol.Required("media_id"): UUID}
+VIEWING = {vol.Required("viewing_id"): UUID}
+POSITION = {
+    vol.Optional("season"): vol.Any(None, SEASON),
+    vol.Optional("episode"): vol.Any(None, EPISODE),
+}
+VIEW_FIELDS: dict[Any, Any] = {
+    vol.Required("watched_at"): aware_datetime,
+    vol.Optional("notes"): vol.Any(None, vol.All(str, vol.Length(max=5000))),
+    **POSITION,
+}
+
+# Each command schema excludes unknown fields.
+COMMANDS: dict[str, dict] = {
+    "overview": {vol.Required("config_entry_id"): TEXT},
+    "search": {**COMMON, vol.Required("query"): TEXT},
+    "library": COMMON,
+    "watchlist": COMMON,
+    "history": COMMON,
+    "details": {**COMMON, **MEDIA},
+    "media/create": {
+        **MUTATION,
+        vol.Required("title"): TEXT,
+        vol.Required("media_type"): vol.In(["movie", "tv"]),
+    },
+    "library/add": {**MUTATION, **MEDIA},
+    "watchlist/add": {**MUTATION, **MEDIA},
+    "collection/remove": {
+        **MUTATION,
+        **MEDIA,
+        vol.Required("kind"): vol.In(["library", "watchlist"]),
+    },
+    "viewing/record": {**MUTATION, **MEDIA, **VIEW_FIELDS},
+    "viewing/update": {**MUTATION, **VIEWING, **VIEW_FIELDS},
+    "viewing/remove": {**MUTATION, **VIEWING},
+    "rating/set": {**MUTATION, **MEDIA, vol.Required("value"): RATING},
+    "rating/update": {**MUTATION, **MEDIA, vol.Required("value"): RATING},
+    "rating/remove": {**MUTATION, **MEDIA},
+    "progress/set": {
+        **MUTATION,
+        **MEDIA,
+        vol.Required("season"): SEASON,
+        vol.Required("episode"): EPISODE,
+    },
+    "movie/watched": {**MUTATION, **MEDIA, vol.Required("watched_at"): aware_datetime},
+}
+
+
+_DTO_FIELDS = {
+    Profile: ("id", "name"),
+    ExternalIdentifier: ("namespace", "value"),
+    Media: ("id", "media_type", "title", "external_ids"),
+    CollectionEntry: ("id", "profile_id", "media_id", "kind", "added_at"),
+    Viewing: (
+        "id",
+        "profile_id",
+        "media_id",
+        "watched_at",
+        "created_at",
+        "updated_at",
+        "notes",
+        "season",
+        "episode",
+    ),
+    Rating: ("profile_id", "media_id", "value", "updated_at"),
+    TVProgress: ("profile_id", "media_id", "season", "episode", "updated_at"),
+}
+
+
+def serialize(value: Any) -> Any:
+    """Convert domain values to JSON-compatible API objects."""
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if fields := _DTO_FIELDS.get(type(value)):
+        return {field: serialize(getattr(value, field)) for field in fields}
+    if isinstance(value, dict):
+        return {key: serialize(item) for key, item in value.items()}
+    if isinstance(value, tuple | list):
+        return [serialize(item) for item in value]
+    return value
+
+
+def repository_for(hass: HomeAssistant, entry_id: str) -> LibraryRepository:
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if (
+        entry is None
+        or entry.domain != DOMAIN
+        or entry.state is not ConfigEntryState.LOADED
+    ):
+        raise LookupError("CineTrack entry is not loaded")
+    return entry.runtime_data
+
+
+async def execute(
+    hass: HomeAssistant, command: str, data: dict[str, Any], context: Context
+) -> dict[str, Any]:
+    """Execute a validated request and emit events only after a changed commit."""
+    service = TrackingService(repository_for(hass, data["config_entry_id"]))
+    if command in {"overview", "search", "library", "watchlist", "history", "details"}:
+        revision, value = await service.async_query(
+            command, data.get("profile_id"), data.get("query", data.get("media_id", ""))
+        )
+        if command in {"overview", "details"}:
+            return {"revision": revision, **serialize(value)}
+        return {"revision": revision, "items": serialize(value)}
+
+    profile = data["profile_id"]
+    revision = data["expected_revision"]
+    media_id: str = data.get("media_id", "")
+    event: str | None = None
+    extra: dict[str, Any] = {}
+    result: MutationResult[Any]
+    if command == "media/create":
+        await service.async_snapshot(profile)
+        result = await service.async_create_media(
+            MediaType(data["media_type"]), data["title"], expected_revision=revision
+        )
+        event, media_id = "media_added", result.value.id
+    elif command in {"library/add", "watchlist/add"}:
+        membership_method = (
+            service.async_add_to_library
+            if command == "library/add"
+            else service.async_add_to_watchlist
+        )
+        result = await membership_method(profile, media_id, expected_revision=revision)
+        event, extra = "media_added", {"kind": command.split("/")[0]}
+    elif command == "collection/remove":
+        removal_method = (
+            service.async_remove_from_library
+            if data["kind"] == "library"
+            else service.async_remove_from_watchlist
+        )
+        result = await removal_method(profile, media_id, expected_revision=revision)
+        event, extra = "collection_removed", {"kind": data["kind"]}
+    elif command == "viewing/record":
+        fields = {
+            key: data[key] for key in ("notes", "season", "episode") if key in data
+        }
+        result = await service.async_record_viewing(
+            profile, media_id, data["watched_at"], expected_revision=revision, **fields
+        )
+        event, extra = "viewing_recorded", {"viewing_id": result.value.id}
+    elif command == "movie/watched":
+        result = await service.async_mark_movie_watched(
+            profile, media_id, data["watched_at"], expected_revision=revision
+        )
+        event, extra = "media_watched", {"viewing_id": result.value.id}
+    elif command == "viewing/update":
+        fields = {
+            key: data[key] for key in ("notes", "season", "episode") if key in data
+        }
+        result = await service.async_update_viewing(
+            profile,
+            data["viewing_id"],
+            data["watched_at"],
+            expected_revision=revision,
+            **fields,
+        )
+    elif command == "viewing/remove":
+        result = await service.async_remove_viewing(
+            profile, data["viewing_id"], expected_revision=revision
+        )
+    elif command in {"rating/set", "rating/update"}:
+        rating_method = (
+            service.async_set_rating
+            if command == "rating/set"
+            else service.async_update_rating
+        )
+        result = await rating_method(
+            profile, media_id, data["value"], expected_revision=revision
+        )
+        event = "rating_changed"
+    elif command == "rating/remove":
+        result = await service.async_remove_rating(
+            profile, media_id, expected_revision=revision
+        )
+        event = "rating_changed"
+    elif command == "progress/set":
+        result = await service.async_set_tv_progress(
+            profile,
+            media_id,
+            data["season"],
+            data["episode"],
+            expected_revision=revision,
+        )
+        event = "tv_progress_changed"
+    else:
+        raise HomeAssistantError("Unsupported CineTrack operation")
+    if result.changed and event is not None:
+        hass.bus.async_fire(
+            f"cinetrack_{event}",
+            {"profile_id": profile, "media_id": media_id, **extra},
+            context=context,
+        )
+    return {
+        "revision": result.revision,
+        "changed": result.changed,
+        "value": serialize(result.value),
+    }

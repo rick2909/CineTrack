@@ -10,10 +10,16 @@ from uuid import UUID, uuid4
 
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.util import json as json_util
 
-from .const import STORAGE_KEY, STORAGE_MINOR_VERSION, STORAGE_VERSION
+from .const import (
+    SIGNAL_LIBRARY_UPDATED,
+    STORAGE_KEY,
+    STORAGE_MINOR_VERSION,
+    STORAGE_VERSION,
+)
 from .models import (
     CollectionEntry,
     CollectionKind,
@@ -304,6 +310,7 @@ class LibraryRepository:
         self._store = self._new_store()
         self._library: Library | None = None
         self._healthy = True
+        self._closed = False
 
     def _new_store(self) -> Store[dict[str, Any]]:
         return _LibraryStore(
@@ -337,16 +344,20 @@ class LibraryRepository:
         validate_library(library)
         # HA Store can log write failures without raising; verify a fresh read.
         self._healthy = False
-        await self._store.async_save(_encode(library))
-        if await self._read(self._new_store()) != library:
-            raise StorageError("CineTrack data could not be verified after saving")
-        self._library = library
-        self._healthy = True
+        try:
+            await self._store.async_save(_encode(library))
+            if await self._read(self._new_store()) != library:
+                raise StorageError("CineTrack data could not be verified after saving")
+            self._library = library
+            self._healthy = True
+        finally:
+            if not self._healthy:
+                async_dispatcher_send(self._hass, SIGNAL_LIBRARY_UPDATED, None)
 
     async def async_load(self) -> Library:
         """Load the library or create the initial default profile."""
         async with self._lock:
-            if not self._healthy:
+            if self._closed or not self._healthy:
                 raise StorageError("CineTrack storage requires a reload")
             if self._library is not None:
                 return self._library
@@ -374,7 +385,7 @@ class LibraryRepository:
     ) -> MutationResult[T]:
         """Validate and atomically commit a revision-checked domain change."""
         async with self._lock:
-            if not self._healthy or self._library is None:
+            if self._closed or not self._healthy or self._library is None:
                 raise StorageError("CineTrack storage is not available; reload it")
             current = self._library
             if (
@@ -390,7 +401,13 @@ class LibraryRepository:
                 return MutationResult(value, current.revision, False)
             updated = replace(updated, revision=current.revision + 1)
             await self._persist(updated)
+            async_dispatcher_send(self._hass, SIGNAL_LIBRARY_UPDATED, updated)
             return MutationResult(value, updated.revision, True)
+
+    async def async_close(self) -> None:
+        """Wait for in-flight operations and prevent use after entry unload."""
+        async with self._lock:
+            self._closed = True
 
     async def async_set_profile_name(
         self, name: str, *, expected_revision: int

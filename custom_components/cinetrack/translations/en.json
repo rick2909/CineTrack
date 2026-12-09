@@ -16,6 +16,14 @@
       "already_configured": "CineTrack is already configured."
     }
   },
+  "entity": {
+    "sensor": {
+      "library": { "name": "CineTrack library count" },
+      "watchlist": { "name": "CineTrack watchlist count" },
+      "watched": { "name": "CineTrack watched count" },
+      "viewings_this_year": { "name": "CineTrack viewings this year" }
+    }
+  },
   "options": {
     "step": {
       "init": {

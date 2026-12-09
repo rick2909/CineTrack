@@ -1,0 +1,467 @@
+"""Tests for CineTrack's Home Assistant interfaces."""
+
+import asyncio
+from datetime import UTC, datetime
+from unittest.mock import patch
+from uuid import uuid4
+
+import pytest
+from homeassistant.auth.models import User
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import ServiceValidationError, Unauthorized
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
+
+from custom_components.cinetrack.const import CONF_TMDB_API_KEY, DOMAIN
+from custom_components.cinetrack.models import MediaType
+from custom_components.cinetrack.storage import StorageError
+from custom_components.cinetrack.tracking import TrackingService
+
+pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
+
+
+@pytest.fixture
+async def entry(hass: HomeAssistant) -> MockConfigEntry:
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_TMDB_API_KEY: "private-key"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def send(ws, command: str, **fields):
+    await ws.send_json_auto_id({"type": f"cinetrack/v1/{command}", **fields})
+    return await ws.receive_json()
+
+
+async def test_websocket_tracking_and_validation(hass, hass_ws_client, entry) -> None:
+    ws = await hass_ws_client()
+    response = await send(ws, "overview", config_entry_id=entry.entry_id)
+    assert response["success"]
+    profile = response["result"]["profile"]["id"]
+    common = {"config_entry_id": entry.entry_id, "profile_id": profile}
+    response = await send(
+        ws,
+        "media/create",
+        **common,
+        expected_revision=0,
+        title="Series",
+        media_type="tv",
+    )
+    assert response["success"]
+    media = response["result"]["value"]["id"]
+    assert response["result"]["revision"] == 1
+    response = await send(
+        ws, "library/add", **common, media_id=media, expected_revision=1
+    )
+    assert response["success"] and response["result"]["changed"]
+    response = await send(
+        ws, "watchlist/add", **common, media_id=media, expected_revision=2
+    )
+    assert response["success"]
+    response = await send(ws, "search", **common, query="SER")
+    assert [item["id"] for item in response["result"]["items"]] == [media]
+    for query in ("library", "watchlist"):
+        assert (await send(ws, query, **common))["result"]["items"][0]["id"] == media
+    response = await send(
+        ws,
+        "viewing/record",
+        **common,
+        expected_revision=3,
+        media_id=media,
+        watched_at="2025-01-02T00:00:00+00:00",
+        season=1,
+        episode=2,
+        notes="private note",
+    )
+    viewing = response["result"]["value"]["id"]
+    assert response["success"]
+    response = await send(
+        ws,
+        "viewing/update",
+        **common,
+        expected_revision=4,
+        viewing_id=viewing,
+        watched_at="2025-01-03T00:00:00+00:00",
+    )
+    assert response["result"]["value"]["notes"] == "private note"
+    response = await send(
+        ws, "rating/set", **common, expected_revision=5, media_id=media, value=8
+    )
+    assert response["success"]
+    assert (
+        await send(
+            ws, "rating/update", **common, expected_revision=6, media_id=media, value=9
+        )
+    )["success"]
+    assert (
+        await send(
+            ws,
+            "progress/set",
+            **common,
+            expected_revision=7,
+            media_id=media,
+            season=1,
+            episode=3,
+        )
+    )["success"]
+    details = await send(ws, "details", **common, media_id=media)
+    assert details["result"]["rating"]["value"] == 9
+    assert details["result"]["progress"]["episode"] == 3
+    assert len((await send(ws, "history", **common))["result"]["items"]) == 1
+    assert (
+        await send(
+            ws, "viewing/remove", **common, viewing_id=viewing, expected_revision=8
+        )
+    )["success"]
+    assert (
+        await send(
+            ws,
+            "collection/remove",
+            **common,
+            media_id=media,
+            kind="library",
+            expected_revision=9,
+        )
+    )["success"]
+    assert len((await send(ws, "library", **common))["result"]["items"]) == 0
+
+    conflict = await send(
+        ws, "watchlist/add", **common, media_id=media, expected_revision=0
+    )
+    assert conflict["error"]["code"] == "conflict"
+    bad = await send(
+        ws, "rating/set", **common, media_id=media, value=True, expected_revision=10
+    )
+    assert bad["error"]["code"] == "invalid_format"
+    bad = await send(
+        ws,
+        "viewing/record",
+        **common,
+        media_id=media,
+        watched_at="2025-01-01",
+        expected_revision=10,
+    )
+    assert bad["error"]["code"] == "invalid_format"
+    missing = await send(ws, "details", **common, media_id=str(uuid4()))
+    assert missing["error"]["code"] == "not_found"
+    bad_profile = await send(
+        ws,
+        "media/create",
+        config_entry_id=entry.entry_id,
+        profile_id=str(uuid4()),
+        expected_revision=10,
+        title="Bad",
+        media_type="movie",
+    )
+    assert bad_profile["error"]["code"] == "not_found"
+    assert "private-key" not in str(details)
+    with patch.object(
+        entry.runtime_data, "async_load", side_effect=StorageError("secret details")
+    ):
+        failure = await send(ws, "overview", config_entry_id=entry.entry_id)
+    assert failure["error"]["code"] == "storage_error"
+    assert "secret details" not in str(failure)
+
+
+async def test_events_sensors_services_and_reload(
+    hass, hass_ws_client, hass_admin_user, entry
+) -> None:
+    ws = await hass_ws_client()
+    overview = (await send(ws, "overview", config_entry_id=entry.entry_id))["result"]
+    profile = overview["profile"]["id"]
+    common = {"config_entry_id": entry.entry_id, "profile_id": profile}
+    events = []
+    for name in (
+        "media_added",
+        "collection_removed",
+        "media_watched",
+        "viewing_recorded",
+        "rating_changed",
+        "tv_progress_changed",
+    ):
+        hass.bus.async_listen(f"cinetrack_{name}", events.append)
+
+    response = await send(
+        ws,
+        "media/create",
+        **common,
+        expected_revision=0,
+        title="Film",
+        media_type="movie",
+    )
+    media = response["result"]["value"]["id"]
+    await send(ws, "library/add", **common, expected_revision=1, media_id=media)
+    await hass.async_block_till_done()
+    before = hass.states.get("sensor.cinetrack_library_count").last_updated
+    before_events = len(events)
+    duplicate = await send(
+        ws, "library/add", **common, expected_revision=2, media_id=media
+    )
+    await hass.async_block_till_done()
+    assert duplicate["result"]["changed"] is False
+    assert len(events) == before_events
+    assert hass.states.get("sensor.cinetrack_library_count").last_updated == before
+    await send(ws, "watchlist/add", **common, expected_revision=2, media_id=media)
+    year = datetime.now(UTC).year
+    await send(
+        ws,
+        "movie/watched",
+        **common,
+        expected_revision=3,
+        media_id=media,
+        watched_at=f"{year}-06-01T12:00:00+00:00",
+    )
+    await send(
+        ws,
+        "viewing/record",
+        **common,
+        expected_revision=4,
+        media_id=media,
+        watched_at=f"{year}-07-01T12:00:00+00:00",
+        notes="not in event",
+    )
+    await send(ws, "rating/set", **common, expected_revision=5, media_id=media, value=8)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.cinetrack_library_count").state == "1"
+    assert hass.states.get("sensor.cinetrack_watchlist_count").state == "1"
+    assert hass.states.get("sensor.cinetrack_watched_count").state == "1"
+    assert hass.states.get("sensor.cinetrack_viewings_this_year").state == "2"
+    assert "not in event" not in str(events)
+    assert {e.event_type for e in events} >= {
+        "cinetrack_media_added",
+        "cinetrack_media_watched",
+        "cinetrack_viewing_recorded",
+        "cinetrack_rating_changed",
+    }
+    assert all(e.data["media_id"] == media for e in events)
+
+    admin = Context(user_id=hass_admin_user.id)
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            "remove_collection_entry",
+            {**common, "media_id": media, "kind": "library", "expected_revision": 6},
+            blocking=True,
+        )
+    await hass.services.async_call(
+        DOMAIN,
+        "remove_collection_entry",
+        {**common, "media_id": media, "kind": "library", "expected_revision": 6},
+        context=admin,
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.cinetrack_library_count").state == "0"
+    assert events[-1].event_type == "cinetrack_collection_removed"
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "add_to_library",
+            {**common, "media_id": media, "expected_revision": 0},
+            context=admin,
+            blocking=True,
+        )
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    not_loaded = await send(ws, "overview", config_entry_id=entry.entry_id)
+    assert not_loaded["error"]["code"] == "not_found"
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.cinetrack_watched_count").state == "1"
+    assert (await send(ws, "overview", config_entry_id=entry.entry_id))["result"][
+        "revision"
+    ] == 7
+
+
+async def test_non_admin_is_rejected(
+    hass: HomeAssistant,
+    hass_ws_client,
+    hass_read_only_access_token: str,
+    hass_read_only_user: User,
+    entry: MockConfigEntry,
+) -> None:
+    ws = await hass_ws_client(access_token=hass_read_only_access_token)
+    response = await send(ws, "overview", config_entry_id=entry.entry_id)
+    assert response["error"]["code"] == "unauthorized"
+    profile = (await entry.runtime_data.async_load()).default_profile.id
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            "add_media",
+            {
+                "config_entry_id": entry.entry_id,
+                "profile_id": profile,
+                "expected_revision": 0,
+                "title": "Film",
+                "media_type": "movie",
+            },
+            context=Context(user_id=hass_read_only_user.id),
+            blocking=True,
+        )
+    assert (await entry.runtime_data.async_load()).revision == 0
+
+
+async def test_concurrent_websocket_mutations_conflict(
+    hass, hass_ws_client, entry
+) -> None:
+    first, second = await hass_ws_client(), await hass_ws_client()
+    overview = (await send(first, "overview", config_entry_id=entry.entry_id))["result"]
+    fields = {
+        "type": "cinetrack/v1/media/create",
+        "config_entry_id": entry.entry_id,
+        "profile_id": overview["profile"]["id"],
+        "expected_revision": 0,
+        "title": "Film",
+        "media_type": "movie",
+    }
+    await asyncio.gather(
+        first.send_json_auto_id(dict(fields)), second.send_json_auto_id(dict(fields))
+    )
+    replies = await asyncio.gather(first.receive_json(), second.receive_json())
+    assert sum(reply["success"] for reply in replies) == 1
+    assert (
+        next(reply for reply in replies if not reply["success"])["error"]["code"]
+        == "conflict"
+    )
+    assert (await entry.runtime_data.async_load()).revision == 1
+
+
+async def test_progress_events_and_noop_sensors(hass, hass_ws_client, entry) -> None:
+    ws = await hass_ws_client()
+    overview = (await send(ws, "overview", config_entry_id=entry.entry_id))["result"]
+    common = {
+        "config_entry_id": entry.entry_id,
+        "profile_id": overview["profile"]["id"],
+    }
+    events = []
+    hass.bus.async_listen("cinetrack_tv_progress_changed", events.append)
+    media = (
+        await send(
+            ws,
+            "media/create",
+            **common,
+            expected_revision=0,
+            title="Series",
+            media_type="tv",
+        )
+    )["result"]["value"]["id"]
+    await send(
+        ws,
+        "progress/set",
+        **common,
+        expected_revision=1,
+        media_id=media,
+        season=0,
+        episode=1,
+    )
+    result = await send(
+        ws,
+        "progress/set",
+        **common,
+        expected_revision=2,
+        media_id=media,
+        season=0,
+        episode=1,
+    )
+    await hass.async_block_till_done()
+    assert result["result"]["changed"] is False
+    assert len(events) == 1
+    assert events[0].data == {"profile_id": common["profile_id"], "media_id": media}
+    assert hass.states.get("sensor.cinetrack_watched_count").state == "0"
+
+
+async def test_repository_failure_makes_sensors_unavailable(
+    hass, hass_ws_client, entry
+) -> None:
+    ws = await hass_ws_client()
+    overview = (await send(ws, "overview", config_entry_id=entry.entry_id))["result"]
+    events = []
+    hass.bus.async_listen("cinetrack_media_added", events.append)
+    with patch.object(
+        entry.runtime_data._store, "async_save", side_effect=StorageError("failed")
+    ):
+        failure = await send(
+            ws,
+            "media/create",
+            config_entry_id=entry.entry_id,
+            profile_id=overview["profile"]["id"],
+            expected_revision=0,
+            title="Film",
+            media_type="movie",
+        )
+    assert failure["error"]["code"] == "storage_error"
+    await hass.async_block_till_done()
+    assert not events
+    assert hass.states.get("sensor.cinetrack_library_count").state == "unavailable"
+
+
+async def test_service_response_and_unloaded_repository(
+    hass, hass_admin_user, entry
+) -> None:
+    repository = entry.runtime_data
+    profile = (await repository.async_load()).default_profile.id
+    response = await hass.services.async_call(
+        DOMAIN,
+        "add_media",
+        {
+            "config_entry_id": entry.entry_id,
+            "profile_id": profile,
+            "expected_revision": 0,
+            "title": "Film",
+            "media_type": "movie",
+        },
+        context=Context(user_id=hass_admin_user.id),
+        blocking=True,
+        return_response=True,
+    )
+    assert response["revision"] == 1
+    assert response["value"]["title"] == "Film"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    with pytest.raises(StorageError, match="reload"):
+        await repository.async_load()
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "add_media",
+            {
+                "config_entry_id": entry.entry_id,
+                "profile_id": profile,
+                "expected_revision": 1,
+                "title": "Film",
+                "media_type": "movie",
+            },
+            context=Context(user_id=hass_admin_user.id),
+            blocking=True,
+        )
+
+
+async def test_yearly_sensor_rollover(hass, freezer, request) -> None:
+    freezer.move_to("2025-12-31T12:00:00+00:00")
+    hass.config.time_zone = "UTC"
+    previous_zone = dt_util.get_default_time_zone()
+    request.addfinalizer(lambda: dt_util.set_default_time_zone(previous_zone))
+    dt_util.set_default_time_zone(UTC)
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_TMDB_API_KEY: "test-key"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    profile = (await entry.runtime_data.async_load()).default_profile.id
+    tracking = TrackingService(entry.runtime_data)
+    media = await tracking.async_create_media(
+        MediaType.MOVIE, "Film", expected_revision=0
+    )
+    await tracking.async_record_viewing(
+        profile,
+        media.value.id,
+        datetime(2025, 12, 31, 12, tzinfo=UTC),
+        expected_revision=1,
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.cinetrack_viewings_this_year").state == "1"
+    freezer.move_to("2026-01-01T00:00:01+00:00")
+    async_fire_time_changed(hass, datetime(2026, 1, 1, 0, 0, 1, tzinfo=UTC))
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.cinetrack_viewings_this_year").state == "0"

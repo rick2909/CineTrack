@@ -2,8 +2,9 @@
 
 CineTrack is an early Home Assistant custom integration for tracking films and
 TV. M0 provides configuration and an admin-only sidebar panel. M1 implements
-local tracking models and operations for one default profile. These operations
-are internal: the panel does not yet expose them. CineTrack does not contact
+local tracking for one default profile. M2 exposes it through admin-only HA
+WebSocket commands and actions, plus aggregate sensors. The sidebar does not
+yet expose tracking. CineTrack does not contact
 TMDB or implement requests, cards, or Letterboxd functionality. See
 [the architecture](docs/architecture.md).
 
@@ -28,12 +29,18 @@ invalid records, and unsupported versions fail without resetting the library.
 If a write cannot be verified, reload the integration and inspect or restore
 the Store from an HA backup before retrying.
 
-The internal tracking service registers movies and TV shows using local UUIDs;
+The tracking service registers movies and TV shows using local UUIDs;
 manages independent library and watchlist membership, viewings, ratings, and
 TV progress; and retrieves history and watched/unwatched titles. Ratings use
 half-star units from 1 to 10. Only viewings mark titles watched; a TV progress
 position alone does not. Removing membership leaves viewings and ratings intact.
 None of these operations require a provider or network access.
+
+The [HA API and action contract](docs/architecture.md#6-websocket-api-contracts)
+lists the commands, fields, events, and sensors. Actions require an admin user
+context; user-less automations are not authorized. Sensor states are ordinary
+HA entities and may be visible to other users or recorded by HA. Configure
+entity permissions and recorder exclusions if these aggregates are sensitive.
 
 ## Local development
 

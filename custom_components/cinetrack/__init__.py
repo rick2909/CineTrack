@@ -5,12 +5,15 @@ from pathlib import Path
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, PANEL_COMPONENT, PANEL_URL, STATIC_URL
+from .services import async_setup_services
 from .storage import LibraryRepository
+from .websocket import async_register_commands
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -23,6 +26,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await hass.http.async_register_static_paths(
         [StaticPathConfig(STATIC_URL, str(frontend_path), cache_headers=False)]
     )
+    async_setup_services(hass)
+    async_register_commands(hass)
     return True
 
 
@@ -40,10 +45,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: CineTrackConfigEntry) ->
         module_url=f"{STATIC_URL}/cinetrack-panel.js",
         require_admin=True,
     )
+    forwarded = False
+    try:
+        await hass.config_entries.async_forward_entry_setups(entry, [Platform.SENSOR])
+        forwarded = True
+    finally:
+        if not forwarded:
+            await repository.async_close()
+            frontend.async_remove_panel(hass, PANEL_URL)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: CineTrackConfigEntry) -> bool:
     """Remove the sidebar panel when the entry is unloaded."""
+    if not await hass.config_entries.async_unload_platforms(entry, [Platform.SENSOR]):
+        return False
+    await entry.runtime_data.async_close()
     frontend.async_remove_panel(hass, PANEL_URL)
     return True

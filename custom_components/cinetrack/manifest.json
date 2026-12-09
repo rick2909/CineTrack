@@ -3,7 +3,7 @@
   "name": "CineTrack",
   "codeowners": [],
   "config_flow": true,
-  "dependencies": ["frontend", "http", "panel_custom"],
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
   "documentation": "https://www.home-assistant.io/",
   "integration_type": "service",
   "iot_class": "calculated",

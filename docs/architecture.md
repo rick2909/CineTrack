@@ -1,8 +1,8 @@
 # CineTrack technical architecture
 
-Status: M0 and M1 local tracking are implemented. Research checked 2026-12-07.
-Provider behavior, external API contracts, and additional models below remain
-proposals, not existing capabilities. See the [README](../README.md).
+Status: M0, M1 local tracking, and M2 local HA interfaces are implemented.
+Provider behavior and additional models below remain proposals, not existing
+capabilities. See the [README](../README.md).
 
 ## 1. System architecture
 
@@ -125,9 +125,8 @@ provider refresh can alter personal fields.
 Future exposed commands must accept an authenticated principal or explicitly trusted
 automation context; authorization is enforced server-side, not in Lit.
 Initially the personal API and mutation actions are administrator-only, and
-there is exactly one default profile. The M1 service is internal and does not
-implement authorization or expose an API; profile validation is not user
-authorization.
+there is exactly one default profile. M2 exposes the M1 service through
+administrator-only HA interfaces; profile validation is not user authorization.
 
 | Service | Responsibilities |
 | --- | --- |
@@ -252,115 +251,72 @@ indicator. Never substitute empty personal records for an error.
 
 ## 6. WebSocket API contracts
 
-These are proposed v1 contracts, not implemented HA commands. Register
-`cinetrack/...` commands with HA schema validation. Every request is an HA
-WebSocket command with HA-managed numeric `id` and `type`; every reply uses
-HA's standard `result`/`success` or `error` envelope. Payload fields below
-are inside `result`. Panel/cards use the existing HA connection, not tokens
-they manage. The client must supply `config_entry_id` and `profile_id`;
-servers never trust a profile ID as authorization.
+The implemented local API uses HA's authenticated WebSocket envelopes and
+the `cinetrack/v1/` command prefix. Commands require an administrator; a
+profile ID is not authorization. Every command requires `config_entry_id`.
+All except `overview` also require the default `profile_id` (canonical UUID).
+Mutations require `expected_revision`, a non-negative integer. Unknown fields
+are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 
-Common types:
-
-- `revision`: non-negative integer for the authoritative library. Each
-  successfully committed local mutation increments it once.
-- `operation_id`: client-generated UUID, required for local mutations;
-  `expected_revision`: required non-negative integer. They are checked within
-  the repository lock. An exact replay is checked before revision comparison.
-- `media_id`, `profile_id`, `viewing_id`: local opaque UUID strings. An
-  external reference is `{provider, kind, external_id}`; it is not a media ID.
-- Lists return `{items: [...], next_cursor: string | null, revision}` with
-  opaque bounded cursors. A cursor is tied to query parameters and revision;
-  stale cursors fail with `conflict` and the client restarts pagination.
-  Default page size 25, maximum 100.
-- Times use UTC ISO 8601, and dates use `YYYY-MM-DD`. Unrecognized input
-  fields, invalid IDs, and out-of-range values are rejected.
-
-| Command type | Required fields beyond common envelope | Successful `result` |
+| Suffix | Additional fields | Result |
 | --- | --- | --- |
-| `cinetrack/v1/bootstrap` | `config_entry_id` | `{profile: {id, display_name}, revision, capabilities: {metadata, requests, letterboxd_assist}}` |
-| `cinetrack/v1/search` | `config_entry_id`, `query`, `kind`, optional provider `page` | `{items: [{reference, title, year}], next_page: integer \| null}`; no local ID until saved. |
-| `cinetrack/v1/media/resolve` | `config_entry_id`, `profile_id`, `reference`, `operation_id`, `expected_revision` | `{media: {id, kind, title, year, references}, revision}`; creates/reuses local identity after explicit selection. |
-| `cinetrack/v1/library/list` | `config_entry_id`, `profile_id`, `list` (`watchlist` or `collection`), optional `cursor`, `limit` | Paginated items containing `{entry_id, media: {id, kind, title, year}, added_at}`. |
-| `cinetrack/v1/tracking/set_membership` | common mutation fields, `media_id`, `list`, `present` | `{entry_id: string \| null, revision}`; set-to-value semantics. |
-| `cinetrack/v1/viewings/add` | common mutation fields, `media_id`, `watched_date`, optional `notes` | `{viewing_id, revision}`; a new operation ID creates a distinct viewing. |
-| `cinetrack/v1/viewings/delete` | common mutation fields, `viewing_id` | `{revision}`; missing IDs return `not_found`. |
-| `cinetrack/v1/rating/set` | common mutation fields, `media_id`, `value` (integer 1–10 or `null` to clear) | `{revision}`. |
-| `cinetrack/v1/subscribe` | `config_entry_id`, `profile_id` | Initial HA subscription success, then events `{revision, scopes: [...]}`; scopes are invalidation hints, not full personal records. |
-| `cinetrack/v1/requests/create` | common mutation fields, `media_id`, explicit provider-specific selection normalized by the adapter | `{request_id, status, revision}`; status may be `unknown`. A replay returns the persisted local outcome, not another remote call. |
+| `overview` | — | `{profile: {id, name}, revision, counts: {library, watchlist, watched, viewings}}` |
+| `search` | `query` | `{revision, items}`; case-insensitive local title search |
+| `library`, `watchlist`, `history` | — | `{revision, items}` |
+| `details` | `media_id` | `{revision, media, rating, progress}`; absent rating/progress is null |
+| `media/create` | `title`, `media_type` (`movie` or `tv`) | Mutation result with new local media |
+| `library/add`, `watchlist/add` | `media_id` | Mutation result with collection entry |
+| `collection/remove` | `media_id`, `kind` (`library` or `watchlist`) | Mutation result |
+| `viewing/record` | `media_id`, `watched_at`, optional `notes`, `season`, `episode` | Mutation result with viewing |
+| `viewing/update` | `viewing_id`, `watched_at`, optional `notes`, `season`, `episode` | Mutation result with viewing; omitted fields stay unchanged, null clears |
+| `viewing/remove` | `viewing_id` | Mutation result |
+| `movie/watched` | `media_id`, `watched_at` | Mutation result; idempotent when already watched |
+| `rating/set`, `rating/update` | `media_id`, `value` (integer 1–10) | Mutation result; a different existing rating requires update |
+| `rating/remove` | `media_id` | Mutation result |
+| `progress/set` | `media_id`, `season`, `episode` | Mutation result; season >= 0 and episode >= 1 |
 
-Here “common mutation fields” means `config_entry_id`, `profile_id`,
-`operation_id`, and `expected_revision`. Request creation first commits the
-intent under the lock and then performs network I/O without holding the lock;
-its completion is another serialized revision. A crash or failure before
-recording a remote outcome leaves a recoverable `unknown` intent. If saving
-the final observation fails, return an error and reconcile from that intent;
-never resend automatically. The returned revision is the final durable
-revision when final persistence succeeds.
+Mutation results are `{revision, changed, value}`. The value is the affected
+record or null. Media fields are `id`, `media_type`, `title`, and
+`external_ids`; viewing fields are `id`, `profile_id`, `media_id`,
+`watched_at`, `created_at`, `updated_at`, `notes`, `season`, and `episode`.
+Ratings contain `profile_id`, `media_id`, `value`, and `updated_at`; progress
+contains `profile_id`, `media_id`, `season`, `episode`, and `updated_at`.
+Collection entries contain `id`, `profile_id`, `media_id`, `kind`, and
+`added_at`. Query results and revisions come from one snapshot.
 
-Example request and response (IDs shortened for illustration; actual IDs are
-UUIDs):
-
-```json
-{"id": 7, "type": "cinetrack/v1/rating/set", "config_entry_id": "entry-id", "profile_id": "profile-uuid", "media_id": "media-uuid", "value": 8, "operation_id": "operation-uuid", "expected_revision": 12}
-```
-
-```json
-{"id": 7, "type": "result", "success": true, "result": {"revision": 13}}
-```
-
-Use HA validation/permission errors (`invalid_format`, `unauthorized`,
-`not_allowed`, `not_found`) where applicable; define stable integration error
-codes `conflict`, `provider_unavailable`, `provider_auth`, `rate_limited`,
-`unsupported`, and `storage_error`. No secrets or provider response bodies in
-messages. Localized UI messages must distinguish these outcomes. A provider
-timeout on request submission produces the explicit `unknown` status above.
-
-Subscriptions are authorized on creation and cleaned up on unsubscribe,
-disconnect, or entry unload. Subscribe first, then fetch the current snapshot:
-buffer invalidations arriving during fetch and refetch if its revision is
-older. On reconnect, resubscribe and refetch; revisions are not a durable
-event log. Subscription events must be delivered in commit order or treated
-solely as hints; the client always refetches on gaps. No profile data is sent
-to an unauthorized subscriber.
-
-Before publishing v1, freeze exact DTO fields, request selection schema,
-operation-ledger expiry, paging ordering and authorization rules; add contract
-fixtures. Breaking changes require a new versioned command namespace, not
-silent shape changes. Import/export, detail and viewing-list endpoints are
-future contracts, not implied by this table.
+HA supplies `invalid_format` and `unauthorized` errors; CineTrack uses
+`not_found`, `conflict`, and `storage_error`. No operation ledger,
+pagination, provider search, subscriptions, or retry guarantee is implemented.
+Explicit viewing creation is not idempotent: if a response is lost, refetch
+and reconcile before retrying. This differs from the earlier proposed
+operation-ID contract and must be revisited before a retrying frontend ships.
 
 ## 7. HA actions and entities
 
-HA documentation calls services “actions” in the UI. Candidate actions use
-the same application services and semantics as WebSocket commands:
+HA actions `cinetrack.add_media`, `add_to_library`, `add_to_watchlist`,
+`remove_collection_entry`, `mark_watched`, `record_viewing`, `set_rating`,
+and `update_rating` map to the respective WebSocket mutations above and accept
+the same fields. Actions optionally return the mutation result. They require
+an administrator context, reject user-less calls, and remain registered when
+an entry is unloaded; a missing entry fails explicitly. Metadata refresh and
+request actions are not implemented.
 
-| Action | Required inputs | Effect |
-| --- | --- | --- |
-| `cinetrack.set_watchlist` | `config_entry_id`, `profile_id`, `media_id`, `present` | Set local membership. |
-| `cinetrack.log_viewing` | `config_entry_id`, `profile_id`, `media_id`, `watched_date` | Add a local viewing; each invocation is a new viewing. |
-| `cinetrack.set_rating` | `config_entry_id`, `profile_id`, `media_id`, `value` | Set or clear local rating. |
-| `cinetrack.request_media` | `config_entry_id`, `profile_id`, `media_id`, selection | Explicit remote request, with unknown outcome handled as above. |
+After a changed successful commit the HA events `cinetrack_media_added`,
+`cinetrack_collection_removed`, `cinetrack_media_watched`,
+`cinetrack_viewing_recorded`, `cinetrack_rating_changed`, and
+`cinetrack_tv_progress_changed` carry `profile_id`, `media_id`, and, where
+relevant, `kind` or `viewing_id`. They contain no title, rating, notes, or
+credentials. No-op operations emit no event. Events are not a durable log.
 
-These are tentative names and schemas. Actions must enforce the same policy
-as WebSocket calls; do not assume automation contexts have a user ID. For
-user-less HA automations use a separately reviewed trusted-automation policy;
-until then reject contexts that cannot be authorized rather than granting
-access implicitly. Action invocations do not promise WebSocket operation-ID
-replay semantics; remote requests still must not be blindly retried.
-Use HA's admin-service registration where applicable, translated
-`ServiceValidationError` for invalid input, and `HomeAssistantError` for
-operational failure. No entry means a clear error, not a silent no-op.
-
-Proposed optional diagnostic sensors: local watchlist count, viewing count,
-and provider availability, with stable unique IDs scoped to the config entry
-and profile where applicable. Entity properties read memory only, never do
-I/O. Local sensors remain available when a provider is down; provider status
-represents provider health separately. HA entity states may be visible,
-recorded and retained beyond the panel, so only expose low-sensitivity
-aggregates after a privacy decision; no film titles, notes, or ratings in
-attributes by default. No per-film entity explosion. Entity updates follow
-commits or a shared provider coordinator as applicable.
+Four aggregate sensors report library memberships, watchlist memberships,
+distinct watched titles, and viewing sessions in the current HA local calendar
+year. They recompute from committed snapshots and refresh at local midnight;
+uncertain storage makes them unavailable until reload. They do not expose
+titles or notes. HA may expose, record, and retain aggregate sensor states
+beyond the admin panel; users should configure entity and recorder access
+appropriately. No pending-request sensor exists because there is no request
+model. Sensor entities and listeners unload with the entry; actions and
+WebSocket command registrations remain process-wide.
 
 ## 8. Frontend component architecture
 
@@ -429,9 +385,10 @@ commits or a shared provider coordinator as applicable.
 
 ## 10. Testing strategy
 
-M1 tests cover local domain operations, validation, profile scoping,
-concurrency, real Store persistence and migration, failures, and integration
-lifecycle. Future implementation should also provide:
+Tests cover local domain operations, validation, profile scoping,
+concurrency, real Store persistence and migration, plus M2 WebSocket and
+action authorization, events, aggregate sensors, failures, and lifecycle.
+Future implementation should also provide:
 
 1. **Domain/unit:** duplicate membership, rating bounds/clear, rewatch
    multiplicity, profile scoping, identity uniqueness, ambiguous matches,
@@ -475,7 +432,7 @@ lifecycle. Future implementation should also provide:
 | TMDB rights and availability | Confirm exact terms, attribution, eligible availability data, retention and artwork proxy/cache policy; establish region and freshness behavior. |
 | Jellyseerr/Seerr compatibility | Choose supported server versions, capabilities, request options, status mapping and how uncertain requests are reconciled. |
 | Letterboxd assistance | Choose a compliant manual handoff and supported import/export format; access to its API is not guaranteed. Define matching, consent and deduplication with real official fixtures. |
-| Data contract completeness | Finalize DTOs, response errors, pagination ordering, operation ledger expiry, request selections and integration versioning before exposing v1. |
+| Data contract completeness | The local v1 commands are exposed; define pagination, retry/idempotency guarantees, request selections and future versioning before a frontend or providers depend on them. |
 | Storage scale and recovery | Establish data size and latency budgets, migration backup UX, portable export/restore and the threshold for moving beyond a single Store document. |
 | Dashboard distribution | Decide resource installation instructions versus supported automation, and release asset/version strategy for UI and YAML modes. |
 | Action/entity privacy | Decide which aggregate entities and actions are useful, whether their recorded states are acceptable, and how no-user automation contexts are authorized. |
