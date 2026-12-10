@@ -1,7 +1,7 @@
 """Application operations coordinating local request records and Jellyseerr."""
 
 import asyncio
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -33,6 +33,16 @@ _ACTIVE_STATUSES = {
     RequestStatus.AVAILABLE,
     RequestStatus.UNKNOWN,
 }
+
+
+@dataclass(frozen=True, slots=True)
+class RequestRefreshResult:
+    """A request observation, including confirmed removal."""
+
+    value: MediaRequest
+    revision: int
+    changed: bool
+    removed: bool
 
 
 def _now() -> datetime:
@@ -235,9 +245,40 @@ class RequestService:
             change, expected_revision=expected_revision
         )
 
+    async def _remove(self, record: MediaRequest) -> MutationResult[MediaRequest]:
+        for attempt in range(3):
+            library = await self._repository.async_load()
+            current = next(
+                (item for item in library.requests if item.id == record.id), None
+            )
+            if current is None:
+                raise LookupError("Request record not found")
+            if current != record:
+                raise RevisionConflict("CineTrack request has changed")
+
+            def change(snapshot: Library) -> tuple[Library, MediaRequest]:
+                return (
+                    replace(
+                        snapshot,
+                        requests=tuple(
+                            item for item in snapshot.requests if item.id != record.id
+                        ),
+                    ),
+                    record,
+                )
+
+            try:
+                return await self._repository.async_apply(
+                    change, expected_revision=library.revision
+                )
+            except RevisionConflict:
+                if attempt == 2:
+                    raise
+        raise AssertionError("unreachable")
+
     async def _reconcile(
-        self, record: MediaRequest, media: Media
-    ) -> MutationResult[MediaRequest]:
+        self, record: MediaRequest, media: Media, *, remove_absent: bool = False
+    ) -> RequestRefreshResult:
         if (
             record.provider != "jellyseerr"
             or record.provider_instance != self.provider_instance
@@ -249,17 +290,36 @@ class RequestService:
             media.media_type, _tmdb_id(media)
         )
         remote_request = remote_title.request
+        missing_id = False
         if record.external_request_id:
             try:
                 remote_request = await self._provider.async_get_request(
                     record.external_request_id
                 )
             except JellyseerrNotFoundError:
-                pass
+                missing_id = True
+                remote_request = None
+        confirmed_absent = missing_id or (
+            record.external_request_id is None
+            and remote_request is None
+            and remote_title.requests_known
+            and remote_title.library_status
+            not in {
+                RemoteLibraryStatus.PENDING,
+                RemoteLibraryStatus.PROCESSING,
+                RemoteLibraryStatus.UNKNOWN,
+            }
+        )
+        if remove_absent and confirmed_absent:
+            removed = await self._remove(record)
+            return RequestRefreshResult(
+                removed.value, removed.revision, removed.changed, True
+            )
         status = _request_status(remote_request, remote_title.library_status)
         if (
             status is RequestStatus.UNKNOWN
             and remote_request is None
+            and confirmed_absent
             and remote_title.library_status
             not in {
                 RemoteLibraryStatus.PENDING,
@@ -268,13 +328,16 @@ class RequestService:
             }
         ):
             status = RequestStatus.FAILED
-        return await self._update(
+        updated = await self._update(
             record,
             status,
             remote_request.id if remote_request else record.external_request_id,
             (remote_request.updated_at or remote_request.created_at)
             if remote_request
             else None,
+        )
+        return RequestRefreshResult(
+            updated.value, updated.revision, updated.changed, False
         )
 
     async def async_create_request(
@@ -302,7 +365,9 @@ class RequestService:
                     return MutationResult(latest, library.revision, False)
                 reconciled = await self._reconcile(latest, media)
                 if reconciled.value.status in _ACTIVE_STATUSES:
-                    return reconciled
+                    return MutationResult(
+                        reconciled.value, reconciled.revision, reconciled.changed
+                    )
                 library = await self._repository.async_load()
 
             remote = await self._provider.async_get_title_status(
@@ -389,7 +454,7 @@ class RequestService:
 
     async def async_refresh_request(
         self, profile_id: str, request_id: str
-    ) -> MutationResult[MediaRequest]:
+    ) -> RequestRefreshResult:
         """Refresh one local request and reconcile uncertain remote outcomes."""
         validate_uuid(profile_id)
         validate_uuid(request_id)
@@ -408,4 +473,63 @@ class RequestService:
             if record is None:
                 raise LookupError("Request not found")
             media = _media(library, profile_id, record.media_id)
-            return await self._reconcile(record, media)
+            return await self._reconcile(record, media, remove_absent=True)
+
+    async def async_delete_request(
+        self, profile_id: str, request_id: str, *, expected_revision: int
+    ) -> MutationResult[MediaRequest]:
+        """Cancel a specific remote request before removing its local record."""
+        validate_uuid(profile_id)
+        validate_uuid(request_id)
+        async with self._lock:
+            library = await self._repository.async_load()
+            if (
+                type(expected_revision) is not int
+                or expected_revision != library.revision
+            ):
+                raise RevisionConflict("CineTrack library revision has changed")
+            if profile_id != library.default_profile.id:
+                raise LookupError("Profile not found")
+            record = next(
+                (
+                    item
+                    for item in library.requests
+                    if item.id == request_id and item.profile_id == profile_id
+                ),
+                None,
+            )
+            if record is None:
+                raise LookupError("Request not found")
+            if (
+                record.provider != "jellyseerr"
+                or record.provider_instance != self.provider_instance
+            ):
+                raise JellyseerrServerChangedError(
+                    "Request belongs to a different Jellyseerr server"
+                )
+            if record.external_request_id:
+                try:
+                    await self._provider.async_delete_request(
+                        record.external_request_id
+                    )
+                except JellyseerrNotFoundError:
+                    pass
+            else:
+                media = _media(library, profile_id, record.media_id)
+                status = await self._provider.async_get_title_status(
+                    media.media_type, _tmdb_id(media)
+                )
+                if (
+                    status.request is not None
+                    or not status.requests_known
+                    or status.library_status
+                    in {
+                        RemoteLibraryStatus.PENDING,
+                        RemoteLibraryStatus.PROCESSING,
+                        RemoteLibraryStatus.UNKNOWN,
+                    }
+                ):
+                    raise JellyseerrOutcomeUnknown(
+                        "Request cannot be identified; refresh before deleting"
+                    )
+            return await self._remove(record)

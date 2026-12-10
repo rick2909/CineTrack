@@ -19,6 +19,7 @@ import {
   metadataMediaCard,
   mutate,
   refreshRequest,
+  removeRequest,
   searchJellyseerr,
   searchMetadata,
   type CollectionKind,
@@ -332,6 +333,8 @@ export class CineTrackPanel extends LitElement {
       .availability-title { border: 0; padding: 0; background: transparent; color: var(--primary-color); font: inherit; font-weight: 600; text-align: left; }
       .availability-card p { margin: 5px 0 0; color: var(--secondary-text-color); font-size: .86rem; }
       .availability-card .action { flex: none; }
+      .request-actions { display: flex; flex: none; gap: 8px; }
+      .request-actions .action { display: grid; place-items: center; width: 40px; height: 40px; padding: 8px; }
       .provider-list { display: grid; gap: 3px; margin-top: 6px; }
       .provider-list p { margin: 0; }
       :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
@@ -683,11 +686,35 @@ export class CineTrackPanel extends LitElement {
     if (!hass || !entryId || !this.profileId || this.busy) return;
     this.busy = true;
     try {
-      await refreshRequest(hass, entryId, this.profileId, requestId);
-      this.notice = "Jellyseerr request status refreshed.";
-      await this.loadWorkspace();
+      const result = await refreshRequest(hass, entryId, this.profileId, requestId);
+      this.notice = result.removed
+        ? "The deleted Jellyseerr request was removed from CineTrack."
+        : "Jellyseerr request status refreshed.";
+      this.requestCheckGeneration++;
+      this.requestChecks = {};
+      await this.loadWorkspace(true);
     } catch {
       this.notice = "Could not confirm the request status. Check Jellyseerr before retrying.";
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async deleteRequest(item: RequestHistoryItem): Promise<void> {
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    const profileId = this.profileId;
+    if (!hass || !entryId || !profileId || !this.overview || this.busy) return;
+    if (!window.confirm(`Cancel the request for ${item.media.title} in Jellyseerr and remove its CineTrack record? This may affect other users.`)) return;
+    this.busy = true;
+    try {
+      await removeRequest(hass, entryId, profileId, this.overview.revision, item.request.id);
+      this.notice = "The request was removed from Jellyseerr and CineTrack.";
+      this.requestCheckGeneration++;
+      this.requestChecks = {};
+      await this.loadWorkspace(true);
+    } catch {
+      this.notice = "Could not confirm request removal. Refresh its status or check Jellyseerr before trying again.";
     } finally {
       this.busy = false;
     }
@@ -761,13 +788,23 @@ export class CineTrackPanel extends LitElement {
     const generation = this.requestCheckGeneration;
     this.requestChecks = { ...this.requestChecks, [key]: "loading" };
     try {
-      const status = await getJellyseerrStatus(hass, entryId, profileId, media.media_type, media.external_id);
+      let status = await getJellyseerrStatus(hass, entryId, profileId, media.media_type, media.external_id);
+      if (generation !== this.requestCheckGeneration || !this.isConnected) return;
+      if (status.configured && status.local_request_id && !status.request_status) {
+        const result = await refreshRequest(hass, entryId, profileId, status.local_request_id);
+        if (generation !== this.requestCheckGeneration || !this.isConnected) return;
+        if (result.changed) {
+          await this.loadWorkspace(true);
+          status = await getJellyseerrStatus(hass, entryId, profileId, media.media_type, media.external_id);
+        }
+      }
       if (generation !== this.requestCheckGeneration || !this.isConnected) return;
       this.requestChecks = { ...this.requestChecks, [key]: status };
       if (!status.configured) this.jellyseerrUnconfigured = true;
     } catch {
       if (generation !== this.requestCheckGeneration || !this.isConnected) return;
       this.requestChecks = { ...this.requestChecks, [key]: "error" };
+      this.notice = "Could not check or reconcile Jellyseerr status. Local tracking is unaffected.";
     }
   }
 
@@ -799,6 +836,9 @@ export class CineTrackPanel extends LitElement {
     this.notice = "";
     let requestAttempted = false;
     let shouldCelebrate = false;
+    const existing = action === "watchlist"
+      ? this.watchlist.find((item) => this.matchesMedia(item, media))
+      : undefined;
     try {
       if (action === "request") {
         if (!media.external_id) throw new Error("Missing TMDB reference");
@@ -808,10 +848,22 @@ export class CineTrackPanel extends LitElement {
           return;
         }
       }
-      const target = await this.resolveLocalMedia(hass, entryId, profileId, media);
+      let target: { mediaId: string; revision: number };
+      if (existing) {
+        if (!media.external_id) throw new Error("Missing TMDB reference");
+        const found = await findLocalMedia(hass, entryId, profileId, media.media_type, {
+          namespace: "tmdb", value: media.external_id,
+        });
+        if (!found.media || found.media.id !== existing.id) throw new Error("Watchlist changed");
+        target = { mediaId: found.media.id, revision: found.revision };
+      } else {
+        target = await this.resolveLocalMedia(hass, entryId, profileId, media);
+      }
       if (action === "watchlist") {
-        await mutate(hass, "watchlist/add", entryId, profileId, target.revision, { media_id: target.mediaId });
-        this.notice = `${media.title} is on your watchlist.`;
+        await mutate(hass, existing ? "collection/remove" : "watchlist/add", entryId, profileId, target.revision, {
+          media_id: target.mediaId, ...(existing ? { kind: "watchlist" } : {}),
+        });
+        this.notice = existing ? `${media.title} was removed from your watchlist.` : `${media.title} is on your watchlist.`;
         shouldCelebrate = true;
       } else {
         requestAttempted = true;
@@ -831,7 +883,7 @@ export class CineTrackPanel extends LitElement {
         ? requestAttempted
           ? "Could not confirm the Jellyseerr request. Check Requests and refresh its status before retrying."
           : "Jellyseerr could not be reached or the title could not be prepared. No request was submitted."
-        : "Could not add this title to your watchlist. Refresh and try again.";
+        : "Could not update your watchlist. Refresh and try again.";
     } finally {
       this.busy = false;
     }
@@ -898,10 +950,13 @@ export class CineTrackPanel extends LitElement {
       if (typeof requestId !== "string" || !hass || !entryId || !this.profileId) return;
       this.busy = true;
       try {
-        await refreshRequest(hass, entryId, this.profileId, requestId);
-        this.notice = "Jellyseerr request status refreshed.";
+        const result = await refreshRequest(hass, entryId, this.profileId, requestId);
+        const message = result.removed
+          ? "The deleted Jellyseerr request was removed from CineTrack."
+          : "Jellyseerr request status refreshed.";
         await this.loadWorkspace();
         if (this.selected) await this.openMedia(this.selected);
+        this.notice = message;
       } catch {
         this.notice = "Could not confirm the request status. Do not retry until Jellyseerr has been checked.";
       } finally {
@@ -1377,8 +1432,12 @@ export class CineTrackPanel extends LitElement {
               <p>${item.request.request_type === "movie" ? "Movie" : "TV show"} · ${stateLabel(item.request.status)}</p>
               <p>Created ${new Date(item.request.created_at).toLocaleString()}</p>
             </div>
-            <button class="action" ?disabled=${this.busy}
-              @click=${() => this.refreshRequestStatus(item.request.id)}>Refresh status</button>
+            <div class="request-actions">
+              <button class="action" aria-label="Refresh request for ${item.media.title}" title="Refresh request" ?disabled=${this.busy}
+                @click=${() => this.refreshRequestStatus(item.request.id)}><ha-icon icon="mdi:refresh"></ha-icon></button>
+              <button class="action" aria-label="Delete request for ${item.media.title}" title="Delete request" ?disabled=${this.busy}
+                @click=${() => this.deleteRequest(item)}><ha-icon icon="mdi:delete-outline"></ha-icon></button>
+            </div>
           </article>
         `)}</div>`
         : html`<p class="empty">No CineTrack requests yet. Search Jellyseerr or request a title from its detail page.</p>`}

@@ -55,10 +55,12 @@ export class CineTrackMediaTile extends LitElement {
     .overlay { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: 96px 10px 56px; color: var(--primary-text-color); background: linear-gradient(transparent, color-mix(in srgb, var(--card-background-color) 96%, transparent) 40%); pointer-events: none; opacity: 0; transition: opacity .15s; }
     .overlay h3 { margin: 3px 0; font-size: 1rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .overlay .overview { -webkit-line-clamp: 2; }
+    .overlay.upcoming { padding-bottom: 10px; }
+    .overlay.upcoming .overview { -webkit-line-clamp: 5; }
     .quick-controls { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
     .search-card:hover .overlay, .search-card:focus-within .overlay, .search-card.active .overlay { opacity: 1; }
     .quick-controls button { visibility: hidden; opacity: 0; transition: opacity .15s, color .2s, transform .2s; pointer-events: auto; position: absolute; display: flex; align-items: center; justify-content: center; border: 1px solid var(--divider-color); border-radius: 8px; background: var(--card-background-color); color: var(--primary-text-color); }
-    .search-card:hover .quick-controls button, .search-card:focus-within .quick-controls button, .search-card.active .quick-controls button, .quick-controls button.marked { visibility: visible; opacity: 1; }
+    .search-card:hover .quick-controls button, .search-card:focus-within .quick-controls button, .search-card.active .quick-controls button { visibility: visible; opacity: 1; }
     .quick-controls button:disabled { opacity: .6; cursor: wait; }
     .quick-controls .watchlist.marked { color: var(--state-active-color, var(--amber-color, var(--warning-color, var(--primary-color)))); }
     .quick-controls .request.marked { color: var(--primary-color); }
@@ -114,13 +116,13 @@ export class CineTrackMediaTile extends LitElement {
         <button class="open-card" type="button" aria-label="View details for ${this.media.title}"
           @pointerdown=${(event: PointerEvent) => { this.touchPointer = event.pointerType === "touch" || event.pointerType === "pen"; }}
           @click=${this.select}></button>
-        <div class="overlay" aria-hidden="true">
+        <div class="overlay ${this.upcoming ? "upcoming" : ""}" aria-hidden="true">
           ${this.upcoming ? html`<p>Releases ${this.media.release_date}</p>` : year ? html`<p>${year}</p>` : nothing}
           <h3>${this.media.title}</h3>
           ${this.media.overview ? html`<p class="overview">${this.media.overview}</p>` : nothing}
         </div>
         <div class="quick-controls">
-          <button type="button" class="icon-action watchlist ${this.inWatchlist ? "marked" : ""} ${this.animateAction === "watchlist" ? "celebrate" : ""}" aria-label="${this.inWatchlist ? "On your watchlist" : "Add to watchlist"}: ${this.media.title}" title=${this.inWatchlist ? "On your watchlist" : "Add to watchlist"} ?disabled=${this.busy} @click=${() => this.quickAction("watchlist")}><ha-icon icon=${this.inWatchlist ? "mdi:bookmark" : "mdi:bookmark-plus-outline"}></ha-icon></button>
+          <button type="button" class="icon-action watchlist ${this.inWatchlist ? "marked" : ""} ${this.animateAction === "watchlist" ? "celebrate" : ""}" aria-label="${this.inWatchlist ? "Remove from watchlist" : "Add to watchlist"}: ${this.media.title}" title=${this.inWatchlist ? "Remove from watchlist" : "Add to watchlist"} aria-pressed=${this.inWatchlist} ?disabled=${this.busy} @click=${() => this.quickAction("watchlist")}><ha-icon icon=${this.inWatchlist ? "mdi:bookmark" : "mdi:bookmark-plus-outline"}></ha-icon></button>
           ${!this.upcoming ? html`
             <button type="button" class="icon-action request ${this.requestInfo ? "marked" : ""} ${this.requestInfo?.uncertain ? "uncertain" : ""} ${this.animateAction === "request" ? "celebrate" : ""}" aria-label="${this.requestInfo ? this.requestInfo.label : "Request on Jellyseerr"}: ${this.media.title}" title=${this.requestInfo?.label ?? "Request on Jellyseerr"} ?disabled=${this.busy} @click=${() => this.requestInfo ? this.select() : this.quickAction("request")}><ha-icon icon=${this.requestInfo?.uncertain ? "mdi:help-circle-outline" : this.requestInfo ? "mdi:check-circle" : "mdi:download-outline"}></ha-icon></button>
             <button type="button" class="log" ?disabled=${this.busy} @click=${() => this.quickAction("log")}><ha-icon icon="mdi:eye-check-outline"></ha-icon>Log viewing</button>

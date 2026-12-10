@@ -186,6 +186,7 @@ COMMANDS: dict[str, dict] = {
     },
     "request/create": {**MUTATION, **MEDIA},
     "requests/refresh": {**COMMON, vol.Required("request_id"): UUID},
+    "requests/remove": {**MUTATION, vol.Required("request_id"): UUID},
     "letterboxd/preview": {
         **COMMON,
         vol.Required("csv"): vol.All(str, vol.Length(min=1, max=1_000_000)),
@@ -516,11 +517,17 @@ async def execute(
             return {"revision": revision, **serialize(value)}
         return {"revision": revision, "items": serialize(value)}
 
-    if command == "requests/refresh":
+    if command in {"requests/refresh", "requests/remove"}:
         profile = data["profile_id"]
-        result = await get_request_service(
-            hass, data["config_entry_id"]
-        ).async_refresh_request(profile, data["request_id"])
+        requests = get_request_service(hass, data["config_entry_id"])
+        if command == "requests/refresh":
+            result = await requests.async_refresh_request(profile, data["request_id"])
+            removed = result.removed
+        else:
+            result = await requests.async_delete_request(
+                profile, data["request_id"], expected_revision=data["expected_revision"]
+            )
+            removed = True
         if result.changed:
             hass.bus.async_fire(
                 "cinetrack_request_changed",
@@ -528,7 +535,7 @@ async def execute(
                     "profile_id": profile,
                     "media_id": result.value.media_id,
                     "request_id": result.value.id,
-                    "status": result.value.status,
+                    "status": "removed" if removed else result.value.status,
                 },
                 context=context,
             )
@@ -536,6 +543,7 @@ async def execute(
             "revision": result.revision,
             "changed": result.changed,
             "value": serialize(result.value),
+            "removed": removed,
         }
 
     profile = data["profile_id"]

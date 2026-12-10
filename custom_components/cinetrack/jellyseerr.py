@@ -90,6 +90,7 @@ class JellyseerrTitleStatus:
     tmdb_id: str
     library_status: RemoteLibraryStatus
     request: JellyseerrRequest | None
+    requests_known: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,7 +202,11 @@ def _parse_title_status(
     media_info = result.get("mediaInfo")
     if media_info is None:
         return JellyseerrTitleStatus(
-            media_type, tmdb_id, RemoteLibraryStatus.NOT_FOUND, None
+            media_type,
+            tmdb_id,
+            RemoteLibraryStatus.NOT_FOUND,
+            None,
+            "mediaInfo" in result,
         )
     info = _object(media_info)
     returned_id = info.get("tmdbId")
@@ -225,6 +230,7 @@ def _parse_title_status(
         tmdb_id,
         _library_status(info.get("status")),
         request,
+        isinstance(raw_requests, list),
     )
 
 
@@ -287,6 +293,7 @@ class JellyseerrClient:
         params: dict[str, str | int] | None = None,
         body: dict[str, Any] | None = None,
         submission: bool = False,
+        no_content: bool = False,
     ) -> dict[str, Any]:
         url = f"{self._server_url}/api/v1/{path.lstrip('/')}"
         try:
@@ -315,6 +322,8 @@ class JellyseerrClient:
                     raise JellyseerrUnavailableError(
                         "Jellyseerr is temporarily unavailable"
                     )
+                if no_content and response.status == 204:
+                    return {}
                 if response.status not in (200, 201):
                     raise JellyseerrResponseError("Jellyseerr rejected the request")
                 payload = await response.json(content_type=None)
@@ -393,13 +402,18 @@ class JellyseerrClient:
             payload = await self._request("GET", f"{media_type.value}/{tmdb_id}")
         except JellyseerrNotFoundError:
             return JellyseerrTitleStatus(
-                media_type, tmdb_id, RemoteLibraryStatus.NOT_FOUND, None
+                media_type, tmdb_id, RemoteLibraryStatus.NOT_FOUND, None, True
             )
         return _parse_title_status(payload, media_type, tmdb_id)
 
     async def async_get_request(self, request_id: str) -> JellyseerrRequest:
         _positive_id(request_id)
         return _parse_request(await self._request("GET", f"request/{request_id}"))
+
+    async def async_delete_request(self, request_id: str) -> None:
+        """Delete a specific Jellyseerr request."""
+        _positive_id(request_id)
+        await self._request("DELETE", f"request/{request_id}", no_content=True)
 
     async def async_create_request(
         self, media_type: MediaType, tmdb_id: str

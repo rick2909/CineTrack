@@ -190,6 +190,43 @@ async def test_not_found_title_and_invalid_response():
         await client.async_get_title_status(MediaType.MOVIE, "42")
 
 
+@pytest.mark.parametrize("payload,known", [({}, False), ({"mediaInfo": None}, True)])
+async def test_title_status_distinguishes_omitted_from_empty_media_info(payload, known):
+    client, _ = client_response(payload)
+    result = await client.async_get_title_status(MediaType.MOVIE, "42")
+    assert result.requests_known is known
+
+
+async def test_delete_accepts_no_content_without_parsing():
+    client, session = client_response(None, status=204)
+    await client.async_delete_request("81")
+    assert session.request.call_args.args[0] == "DELETE"
+    assert session.request.call_args.args[1].endswith("/api/v1/request/81")
+    session.request.return_value.__aenter__.return_value.json.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [
+        (404, JellyseerrNotFoundError),
+        (401, JellyseerrAuthenticationError),
+        (429, JellyseerrRateLimitError),
+        (503, JellyseerrUnavailableError),
+    ],
+)
+async def test_delete_propagates_provider_failures(status, error):
+    client, _ = client_response({}, status=status)
+    with pytest.raises(error):
+        await client.async_delete_request("81")
+
+
+async def test_delete_timeout_is_not_reported_as_success():
+    client, session = client_response({})
+    session.request.return_value.__aenter__.side_effect = TimeoutError()
+    with pytest.raises(JellyseerrUnavailableError):
+        await client.async_delete_request("81")
+
+
 @pytest.mark.parametrize(
     "url",
     [

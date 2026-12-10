@@ -356,7 +356,7 @@ describe("CineTrack panel", () => {
     expect(panel.shadowRoot?.querySelector("cinetrack-media-detail")).toBeNull();
   });
 
-  it("keeps a confirmed watchlist bookmark visible and animates without replacing its card", async () => {
+  it("toggles the watchlist bookmark and animates without replacing its card", async () => {
     let added = false;
     const film: Media = { ...localMedia, external_ids: [{ namespace: "tmdb", value: "42" }] };
     const callWS = vi.fn(async (message: Record<string, unknown>) => {
@@ -367,6 +367,13 @@ describe("CineTrack panel", () => {
       if (message.type === "cinetrack/v1/watchlist/add") {
         added = true;
         return { revision: 3, changed: true, value: {} };
+      }
+      if (message.type === "cinetrack/v1/media/lookup") {
+        return { revision: 3, media: film };
+      }
+      if (message.type === "cinetrack/v1/collection/remove") {
+        added = false;
+        return { revision: 4, changed: true, value: {} };
       }
       return responseFor(message);
     });
@@ -379,8 +386,51 @@ describe("CineTrack panel", () => {
     const bookmark = tile.shadowRoot!.querySelector<HTMLButtonElement>(".watchlist")!;
     expect(bookmark.classList.contains("marked")).toBe(true);
     expect(bookmark.classList.contains("celebrate")).toBe(true);
-    expect(bookmark.getAttribute("aria-label")).toContain("On your watchlist");
+    expect(bookmark.getAttribute("aria-label")).toContain("Remove from watchlist");
     expect(bookmark.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:bookmark");
+    bookmark.click();
+    await settled(panel);
+    await tile.updateComplete;
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/collection/remove", media_id: "local-id",
+      kind: "watchlist", expected_revision: 3,
+    }));
+    expect(bookmark.getAttribute("aria-label")).toContain("Add to watchlist");
+    expect(bookmark.getAttribute("aria-pressed")).toBe("false");
+    expect(panel.shadowRoot?.textContent).toContain("removed from your watchlist");
+  });
+
+  it.each([false, true])("reconciles an absent request when inspecting a Discover card (in library: %s)", async (inLibrary) => {
+    let removed = false;
+    const film: Media = { ...localMedia, external_ids: [{ namespace: "tmdb", value: "42" }] };
+    const request = { id: "request-id", provider: "jellyseerr", status: "unknown" };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/requests") return { items: removed ? [] : [{ media: film, request }] };
+      if (message.type === "cinetrack/v1/jellyseerr/status") return { status: {
+        configured: true, library_status: inLibrary ? "available" : "not_found",
+        already_in_library: inLibrary, request_status: null,
+        local_request_id: removed ? null : "request-id", local_request_status: removed ? null : "unknown",
+      } };
+      if (message.type === "cinetrack/v1/requests/refresh") {
+        removed = true;
+        return { revision: 2, changed: true, removed: true, value: request };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    tile.shadowRoot!.querySelector(".search-card")!.dispatchEvent(new Event("pointerenter"));
+    await settled(panel);
+    await tile.updateComplete;
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/requests/refresh", request_id: "request-id",
+    }));
+    expect(tile.shadowRoot!.querySelector(".request")?.getAttribute("title")).toBe(
+      inLibrary ? "Jellyseerr: available" : "Request on Jellyseerr",
+    );
   });
 
   it("checks external request status only when a result is inspected and opens existing requests safely", async () => {
@@ -1044,6 +1094,48 @@ describe("CineTrack panel", () => {
       type: "cinetrack/v1/jellyseerr/search",
       query: "Film",
     }));
+  });
+
+  it("confirms request deletion and keeps the entry visible on failure", async () => {
+    let removed = false;
+    let fail = true;
+    const film: Media = { ...localMedia, external_ids: [{ namespace: "tmdb", value: "42" }] };
+    const request = {
+      id: "request-id", request_type: "movie", provider: "jellyseerr", status: "pending",
+      created_at: "2026-01-01T00:00:00Z",
+    };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/requests") return { items: removed ? [] : [{ media: film, request }] };
+      if (message.type === "cinetrack/v1/requests/remove") {
+        if (fail) throw new Error("unavailable");
+        removed = true;
+        return { changed: true, removed: true, revision: 2, value: request };
+      }
+      return responseFor(message);
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const panel = await mount(makeHass(callWS));
+    click(panel, "Requests");
+    await settled(panel);
+    const controls = panel.shadowRoot!.querySelectorAll<HTMLButtonElement>(".request-actions button");
+    expect(controls).toHaveLength(2);
+    expect(controls[0].getAttribute("aria-label")).toContain("Refresh");
+    expect(controls[1].getAttribute("aria-label")).toContain("Delete");
+    controls[1].click();
+    expect(callWS.mock.calls.some(([message]) => message.type === "cinetrack/v1/requests/remove")).toBe(false);
+    confirm.mockReturnValue(true);
+    controls[1].click();
+    await settled(panel);
+    expect(panel.shadowRoot?.textContent).toContain("Could not confirm request removal");
+    expect(panel.shadowRoot?.querySelector(".request-actions")).not.toBeNull();
+    fail = false;
+    panel.shadowRoot!.querySelector<HTMLButtonElement>(".request-actions button[title='Delete request']")!.click();
+    await settled(panel);
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/requests/remove", request_id: "request-id", expected_revision: 1,
+    }));
+    expect(panel.shadowRoot?.textContent).toContain("removed from Jellyseerr and CineTrack");
+    expect(panel.shadowRoot?.querySelector(".request-actions")).toBeNull();
   });
 
   it("creates a local request intent and offers status reconciliation", async () => {

@@ -363,11 +363,23 @@ export async function createRequest(
 
 export async function refreshRequest(
   hass: Hass, entryId: string, profileId: string, requestId: string,
-): Promise<MutationResult<MediaRequest>> {
+): Promise<MutationResult<MediaRequest> & { removed: boolean }> {
   return hass.callWS({
     type: "cinetrack/v1/requests/refresh",
     config_entry_id: entryId,
     profile_id: profileId,
+    request_id: requestId,
+  });
+}
+
+export async function removeRequest(
+  hass: Hass, entryId: string, profileId: string, revision: number, requestId: string,
+): Promise<MutationResult<MediaRequest> & { removed: boolean }> {
+  return hass.callWS({
+    type: "cinetrack/v1/requests/remove",
+    config_entry_id: entryId,
+    profile_id: profileId,
+    expected_revision: revision,
     request_id: requestId,
   });
 }

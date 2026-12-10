@@ -278,6 +278,12 @@ remote URLs and disable redirects to avoid forwarding credentials to another
 origin; never accept arbitrary provider URLs from ordinary API calls. A
 process-wide submission lock survives provider reconfiguration and entry
 reload so a replacement service cannot race an in-flight submission.
+Refreshing removes a local observation only when its specific remote request
+is confirmed missing or an unidentified intent has a known empty request list
+and no pending, processing, or unknown media state. Deletion cancels the
+identified remote request before removing its local observation; a 404 also
+confirms absence, while provider failures retain the local record. Requests
+without an external ID cannot cancel a different user's request by title.
 
 Provider errors are categorized as authentication, unavailable/timeout,
 rate-limited, invalid response, and not found. Propagate sanitized errors;
@@ -317,7 +323,8 @@ are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 | `jellyseerr/status` | `profile_id`, `media_type`, TMDB `external_id` | `{status}`; configured flag, separate library/request status, and matching local request status |
 | `requests` | `profile_id` | `{revision, items}`; default-profile local request observations joined with local media |
 | `request/create` | `profile_id`, `media_id`, `expected_revision` | Mutation result; checks existing provider state, persists intent, and submits |
-| `requests/refresh` | `profile_id`, `request_id` | Mutation result; reconcile a local request with Jellyseerr |
+| `requests/refresh` | `profile_id`, `request_id` | Mutation result with `removed`; reconcile or remove a confirmed-missing local request |
+| `requests/remove` | `profile_id`, `request_id`, `expected_revision` | Mutation result with `removed`; cancel the identified remote request and remove its local observation |
 | `letterboxd/preview` | `profile_id`, UTF-8 `csv` | `{revision, rows, media}`; parsed diary rows and local match suggestions, without writes |
 | `letterboxd/import` | `profile_id`, `expected_revision`, `csv`, `selections` of `{index, media_id}` (`media_id` is a local UUID or `new`) | `{revision, changed, count}`; revalidates the file and commits selected rows atomically |
 

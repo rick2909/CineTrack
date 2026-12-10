@@ -358,7 +358,52 @@ async def test_jellyseerr_websocket_search_status_and_request_workflow(
             request_id=requests["result"]["items"][0]["request"]["id"],
         )
     assert refreshed["success"]
-    assert refreshed["result"]["value"]["status"] == "failed"
+    assert refreshed["result"]["removed"] is True
+    assert refreshed["result"]["value"]["external_request_id"] == "81"
+    with (
+        patch(
+            "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_get_title_status",
+            new_callable=AsyncMock,
+            return_value=JellyseerrTitleStatus(
+                MediaType.MOVIE, "42", RemoteLibraryStatus.NOT_FOUND, None, True
+            ),
+        ),
+        patch(
+            "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_create_request",
+            new_callable=AsyncMock,
+            return_value=JellyseerrRequest(
+                "82",
+                RemoteRequestStatus.PENDING,
+                RemoteLibraryStatus.UNKNOWN,
+                None,
+                None,
+            ),
+        ),
+    ):
+        created_again = await send(
+            ws,
+            "request/create",
+            config_entry_id=entry.entry_id,
+            profile_id=profile_id,
+            expected_revision=refreshed["result"]["revision"],
+            media_id=media.value.id,
+        )
+    with patch(
+        "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_delete_request",
+        new_callable=AsyncMock,
+    ) as delete:
+        removed = await send(
+            ws,
+            "requests/remove",
+            config_entry_id=entry.entry_id,
+            profile_id=profile_id,
+            expected_revision=created_again["result"]["revision"],
+            request_id=created_again["result"]["value"]["id"],
+        )
+    assert removed["success"]
+    assert removed["result"]["removed"] is True
+    delete.assert_awaited_once_with("82")
+    assert (await entry.runtime_data.async_load()).media == (media.value,)
     invalid = await send(
         ws,
         "request/create",

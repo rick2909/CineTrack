@@ -9,10 +9,12 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.cinetrack.jellyseerr import (
     JellyseerrClient,
+    JellyseerrNotFoundError,
     JellyseerrOutcomeUnknown,
     JellyseerrRequest,
     JellyseerrServerChangedError,
     JellyseerrTitleStatus,
+    JellyseerrUnavailableError,
     RemoteLibraryStatus,
     RemoteRequestStatus,
 )
@@ -40,7 +42,7 @@ def _remote_title(
     library_status: RemoteLibraryStatus = RemoteLibraryStatus.NOT_FOUND,
     request: JellyseerrRequest | None = None,
 ) -> JellyseerrTitleStatus:
-    return JellyseerrTitleStatus(media_type, "42", library_status, request)
+    return JellyseerrTitleStatus(media_type, "42", library_status, request, True)
 
 
 def _remote_request(
@@ -289,3 +291,150 @@ async def test_missing_tmdb_id_and_wrong_profile_are_rejected(hass):
             media.value.id,
             expected_revision=1,
         )
+
+
+async def test_refresh_removes_missing_id_without_adopting_another_request(hass):
+    repository, profile_id, media, provider, service = await _service(hass)
+    provider.async_create_request.return_value = _remote_request()
+    created = await service.async_create_request(
+        profile_id, media.id, expected_revision=1
+    )
+    provider.async_get_title_status.return_value = _remote_title(
+        MediaType.MOVIE, request=_remote_request(request_id="99")
+    )
+    provider.async_get_request.side_effect = JellyseerrNotFoundError("missing")
+
+    refreshed = await service.async_refresh_request(profile_id, created.value.id)
+
+    assert refreshed.removed
+    assert refreshed.value.external_request_id == "81"
+    snapshot = await repository.async_load()
+    assert snapshot.requests == ()
+    assert snapshot.media == (media,)
+
+
+@pytest.mark.parametrize(
+    ("known", "status", "removed"),
+    [
+        (False, RemoteLibraryStatus.NOT_FOUND, False),
+        (True, RemoteLibraryStatus.PENDING, False),
+        (True, RemoteLibraryStatus.UNKNOWN, False),
+        (True, RemoteLibraryStatus.NOT_FOUND, True),
+    ],
+)
+async def test_refresh_unknown_intent_requires_confirmed_absence(
+    hass, known, status, removed
+):
+    repository, profile_id, media, provider, service = await _service(hass)
+    provider.async_create_request.side_effect = JellyseerrOutcomeUnknown("unknown")
+    created = await service.async_create_request(
+        profile_id, media.id, expected_revision=1
+    )
+    provider.async_get_title_status.return_value = JellyseerrTitleStatus(
+        MediaType.MOVIE, "42", status, None, known
+    )
+
+    refreshed = await service.async_refresh_request(profile_id, created.value.id)
+
+    assert refreshed.removed is removed
+    snapshot = await repository.async_load()
+    assert len(snapshot.requests) == (0 if removed else 1)
+    if not removed:
+        assert snapshot.requests[0].status is RequestStatus.UNKNOWN
+
+
+@pytest.mark.parametrize("already_missing", [False, True])
+async def test_delete_cancels_remote_then_removes_only_request(hass, already_missing):
+    repository, profile_id, media, provider, service = await _service(hass)
+    tracking = TrackingService(repository)
+    saved = await tracking.async_add_to_watchlist(
+        profile_id, media.id, expected_revision=1
+    )
+    provider.async_create_request.return_value = _remote_request()
+    created = await service.async_create_request(
+        profile_id, media.id, expected_revision=saved.revision
+    )
+    if already_missing:
+        provider.async_delete_request.side_effect = JellyseerrNotFoundError("missing")
+
+    removed = await service.async_delete_request(
+        profile_id, created.value.id, expected_revision=created.revision
+    )
+
+    provider.async_delete_request.assert_awaited_once_with("81")
+    snapshot = await repository.async_load()
+    assert removed.changed and snapshot.requests == ()
+    assert snapshot.media == (media,)
+    assert snapshot.collections == (saved.value,)
+
+
+async def test_delete_retains_local_record_on_failure_or_conflict(hass):
+    repository, profile_id, media, provider, service = await _service(hass)
+    provider.async_create_request.return_value = _remote_request()
+    created = await service.async_create_request(
+        profile_id, media.id, expected_revision=1
+    )
+    with pytest.raises(RevisionConflict):
+        await service.async_delete_request(
+            profile_id, created.value.id, expected_revision=created.revision - 1
+        )
+    provider.async_delete_request.assert_not_awaited()
+    provider.async_delete_request.side_effect = JellyseerrUnavailableError("offline")
+    with pytest.raises(JellyseerrUnavailableError):
+        await service.async_delete_request(
+            profile_id, created.value.id, expected_revision=created.revision
+        )
+    assert (await repository.async_load()).requests == (created.value,)
+
+
+async def test_delete_unknown_intent_refuses_unconfirmed_or_other_request(hass):
+    repository, profile_id, media, provider, service = await _service(hass)
+    provider.async_create_request.side_effect = JellyseerrOutcomeUnknown("unknown")
+    created = await service.async_create_request(
+        profile_id, media.id, expected_revision=1
+    )
+    for status in (
+        JellyseerrTitleStatus(
+            MediaType.MOVIE, "42", RemoteLibraryStatus.NOT_FOUND, None
+        ),
+        _remote_title(MediaType.MOVIE, request=_remote_request()),
+        _remote_title(MediaType.MOVIE, RemoteLibraryStatus.PENDING),
+    ):
+        provider.async_get_title_status.return_value = status
+        with pytest.raises(JellyseerrOutcomeUnknown):
+            await service.async_delete_request(
+                profile_id, created.value.id, expected_revision=created.revision
+            )
+    provider.async_delete_request.assert_not_awaited()
+    assert (await repository.async_load()).requests == (created.value,)
+
+
+async def test_delete_rejects_different_provider_instance(hass):
+    repository, profile_id, media, provider, service = await _service(hass)
+    provider.async_create_request.return_value = _remote_request()
+    created = await service.async_create_request(
+        profile_id, media.id, expected_revision=1
+    )
+    provider.instance_id = "b" * 64
+    with pytest.raises(JellyseerrServerChangedError):
+        await service.async_delete_request(
+            profile_id, created.value.id, expected_revision=created.revision
+        )
+    provider.async_delete_request.assert_not_awaited()
+    assert (await repository.async_load()).requests == (created.value,)
+
+
+async def test_uncertain_intent_is_not_retried_with_incomplete_provider_data(hass):
+    _, profile_id, media, provider, service = await _service(hass)
+    provider.async_create_request.side_effect = JellyseerrOutcomeUnknown("unknown")
+    created = await service.async_create_request(
+        profile_id, media.id, expected_revision=1
+    )
+    provider.async_get_title_status.return_value = JellyseerrTitleStatus(
+        MediaType.MOVIE, "42", RemoteLibraryStatus.NOT_FOUND, None
+    )
+    result = await service.async_create_request(
+        profile_id, media.id, expected_revision=created.revision
+    )
+    assert result.value.status is RequestStatus.UNKNOWN
+    provider.async_create_request.assert_awaited_once()

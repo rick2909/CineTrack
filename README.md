@@ -113,7 +113,12 @@ library copy and stores a local request intent. If submission times out or its
 response cannot be confirmed, the request remains **Outcome not confirmed**.
 CineTrack does not automatically retry. A later explicit action first
 reconciles that intent against Jellyseerr; if no matching request is found,
-the user may submit again. Local request observations remain in CineTrack's
+the user may submit again only when absence is confirmed. Refreshing a request
+removes its local observation when Jellyseerr confirms it no longer exists.
+The Requests view also offers a delete action that cancels the identified
+request in Jellyseerr and removes its CineTrack record after confirmation;
+this may affect other Jellyseerr users. If the outcome is uncertain, the local
+record remains so that it can be reconciled. Local request observations remain in CineTrack's
 Store if Jellyseerr is disabled or its server settings change. Requests are
 associated with a fingerprint of their configured server; after changing
 servers, old observations remain visible but are not used to block or reconcile
@@ -175,11 +180,11 @@ by the current domain. Refresh fetches updates from other clients, and the
 panel reloads after HA reconnects.
 Discover cards reveal quick actions on hover or keyboard focus; on touch,
 tap once to preview and again to open details. The cards can add a title to
-the watchlist, request it through configured Jellyseerr, or log a viewing.
+or remove it from the watchlist, request it through configured Jellyseerr, or log a viewing.
 Search runs after a short typing delay and when switching between movies and
 TV shows. Clearing the field clears results; the adjacent refresh reloads
 tracking state and repeats the search. Watchlist and last-known request
-indicators remain visible on cards. Jellyseerr status is checked when a card
+indicators appear with the card preview. Jellyseerr status is checked when a card
 is inspected, rather than for every search result. When a known release or
 first-air date is in the future, Discover hides request and log actions;
 missing dates are not treated as future releases.
