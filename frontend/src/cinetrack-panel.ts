@@ -2,22 +2,29 @@ import { LitElement, css, html, nothing } from "lit";
 import { themeStyles } from "./theme";
 import {
   availabilityIsStale,
+  createRequest,
   findLocalMedia,
   getAvailability,
   getCollection,
   getDetailedHistory,
+  getJellyseerrStatus,
   getLocalDetails,
   getMediaList,
   getMetadata,
   getOverview,
   getRecentCollection,
+  getRequests,
   localMediaCard,
   mutate,
+  refreshRequest,
+  searchJellyseerr,
   searchMetadata,
   type CollectionKind,
   type AvailabilityDetails,
   type AvailabilityProvider,
   type Hass,
+  type JellyseerrSearchResult,
+  type JellyseerrStatus,
   type LocalDetails,
   type Media,
   type MediaCard,
@@ -26,6 +33,7 @@ import {
   type MetadataPage,
   type Overview,
   type RecentCollectionItem,
+  type RequestHistoryItem,
   type ViewingHistoryItem,
 } from "./client";
 import "./media-tile";
@@ -74,11 +82,6 @@ const placeholders: Partial<Record<Section, { title: string; text: string; icon:
     title: "Find where to watch",
     text: "Streaming availability is not available yet.",
     icon: "mdi:television-play",
-  },
-  requests: {
-    title: "Keep track of requests",
-    text: "Requests are not available yet.",
-    icon: "mdi:inbox-arrow-down-outline",
   },
   settings: {
     title: "CineTrack settings",
@@ -130,6 +133,14 @@ export class CineTrackPanel extends LitElement {
     selectedAvailability: { state: true },
     selectedAvailabilityState: { state: true },
     selectedAvailabilityError: { state: true },
+    requests: { state: true },
+    jellyseerrQuery: { state: true },
+    jellyseerrSearchResults: { state: true },
+    jellyseerrSearchState: { state: true },
+    jellyseerrSearchError: { state: true },
+    selectedJellyseerr: { state: true },
+    selectedJellyseerrState: { state: true },
+    selectedJellyseerrError: { state: true },
   };
 
   declare hass?: Hass;
@@ -169,6 +180,14 @@ export class CineTrackPanel extends LitElement {
   declare private selectedAvailability?: AvailabilityDetails;
   declare private selectedAvailabilityState: "idle" | "loading" | "ready" | "error";
   declare private selectedAvailabilityError?: string;
+  declare private requests: RequestHistoryItem[];
+  declare private jellyseerrQuery: string;
+  declare private jellyseerrSearchResults: JellyseerrSearchResult[];
+  declare private jellyseerrSearchState: "idle" | "loading" | "ready" | "error" | "unconfigured";
+  declare private jellyseerrSearchError: string;
+  declare private selectedJellyseerr?: JellyseerrStatus;
+  declare private selectedJellyseerrState: "idle" | "loading" | "ready" | "unconfigured" | "error";
+  declare private selectedJellyseerrError?: string;
 
   private requestId = 0;
   private detailRequestId = 0;
@@ -209,6 +228,12 @@ export class CineTrackPanel extends LitElement {
     this.availabilityFilter = "all";
     this.availabilityQuery = "";
     this.selectedAvailabilityState = "idle";
+    this.requests = [];
+    this.jellyseerrQuery = "";
+    this.jellyseerrSearchResults = [];
+    this.jellyseerrSearchState = "idle";
+    this.jellyseerrSearchError = "";
+    this.selectedJellyseerrState = "idle";
   }
 
   static styles = [
@@ -343,13 +368,14 @@ export class CineTrackPanel extends LitElement {
     try {
       const overview = await getOverview(hass, entryId);
       const profileId = overview.profile.id;
-      const [library, watchlist, history, recentLibrary, recentWatchlist] =
+      const [library, watchlist, history, recentLibrary, recentWatchlist, requests] =
         await Promise.all([
           getCollection(hass, entryId, profileId, "library"),
           getCollection(hass, entryId, profileId, "watchlist"),
           getDetailedHistory(hass, entryId, profileId),
           getRecentCollection(hass, entryId, profileId, "library"),
           getRecentCollection(hass, entryId, profileId, "watchlist"),
+          getRequests(hass, entryId, profileId),
         ]);
       if (requestId !== this.requestId || !this.isConnected) return;
       this.overview = overview;
@@ -359,6 +385,7 @@ export class CineTrackPanel extends LitElement {
       this.history = history;
       this.recentLibrary = recentLibrary;
       this.recentWatchlist = recentWatchlist;
+      this.requests = requests;
       this.state = "ready";
       if (this.section === "overview") void this.loadSuggestions(hass, entryId, history);
       if (this.section === "availability") {
@@ -426,6 +453,9 @@ export class CineTrackPanel extends LitElement {
     this.selectedAvailability = undefined;
     this.selectedAvailabilityError = undefined;
     this.selectedAvailabilityState = "idle";
+    this.selectedJellyseerr = undefined;
+    this.selectedJellyseerrError = undefined;
+    this.selectedJellyseerrState = "idle";
     this.notice = "";
     this.detailState = "loading";
     const requestId = ++this.detailRequestId;
@@ -458,8 +488,18 @@ export class CineTrackPanel extends LitElement {
             .then((availability) => ({ availability }))
             .catch(() => ({ error: "Availability could not be checked. Try refreshing." }))
         : Promise.resolve({});
-      const [local, metadata, availabilityResult] = await Promise.all([
-        localPromise, metadataPromise, availabilityPromise,
+      const jellyseerrPromise: Promise<{
+        status?: JellyseerrStatus;
+        error?: string;
+      }> = external
+        ? getJellyseerrStatus(
+            hass, entryId, profileId, media.media_type, external.value,
+          )
+            .then((status) => ({ status }))
+            .catch(() => ({ error: "Jellyseerr is unavailable. Local CineTrack tracking is unaffected." }))
+        : Promise.resolve({});
+      const [local, metadata, availabilityResult, jellyseerrResult] = await Promise.all([
+        localPromise, metadataPromise, availabilityPromise, jellyseerrPromise,
       ]);
       if (requestId !== this.detailRequestId || !this.isConnected) return;
       this.localDetails = local;
@@ -470,6 +510,15 @@ export class CineTrackPanel extends LitElement {
       } else if (availabilityResult.error) {
         this.selectedAvailabilityError = availabilityResult.error;
         this.selectedAvailabilityState = "error";
+      }
+      if (jellyseerrResult.status) {
+        this.selectedJellyseerr = jellyseerrResult.status;
+        this.selectedJellyseerrState = jellyseerrResult.status.configured
+          ? "ready"
+          : "unconfigured";
+      } else if (jellyseerrResult.error) {
+        this.selectedJellyseerrError = jellyseerrResult.error;
+        this.selectedJellyseerrState = "error";
       }
       this.detailState = "ready";
       if (external && !metadata) {
@@ -505,6 +554,45 @@ export class CineTrackPanel extends LitElement {
     }
   }
 
+  private async searchJellyseerrCatalog(event?: SubmitEvent): Promise<void> {
+    event?.preventDefault();
+    const queryText = this.jellyseerrQuery.trim();
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    if (!queryText || !hass || !entryId) {
+      this.jellyseerrSearchResults = [];
+      this.jellyseerrSearchState = "idle";
+      return;
+    }
+    this.jellyseerrSearchState = "loading";
+    this.jellyseerrSearchError = "";
+    try {
+      const result = await searchJellyseerr(hass, entryId, queryText);
+      this.jellyseerrSearchResults = result.items;
+      this.jellyseerrSearchState = result.configured ? "ready" : "unconfigured";
+    } catch {
+      this.jellyseerrSearchError =
+        "Jellyseerr could not be reached. Check the URL and API key in CineTrack configuration.";
+      this.jellyseerrSearchState = "error";
+    }
+  }
+
+  private async refreshRequestStatus(requestId: string): Promise<void> {
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    if (!hass || !entryId || !this.profileId || this.busy) return;
+    this.busy = true;
+    try {
+      await refreshRequest(hass, entryId, this.profileId, requestId);
+      this.notice = "Jellyseerr request status refreshed.";
+      await this.loadWorkspace();
+    } catch {
+      this.notice = "Could not confirm the request status. Check Jellyseerr before retrying.";
+    } finally {
+      this.busy = false;
+    }
+  }
+
   private onSelectMedia(event: Event): void {
     const detail = (event as CustomEvent<{ media: MediaCard }>).detail;
     if (detail?.media) void this.openMedia(detail.media);
@@ -515,6 +603,24 @@ export class CineTrackPanel extends LitElement {
     if (!detail || !this.selected || this.busy) return;
     if (detail.action === "availability-refresh") {
       await this.refreshSelectedAvailability();
+      return;
+    }
+    if (detail.action === "request-refresh") {
+      const requestId = detail.requestId;
+      const hass = this.hass;
+      const entryId = this.panel?.config?.config_entry_id;
+      if (typeof requestId !== "string" || !hass || !entryId || !this.profileId) return;
+      this.busy = true;
+      try {
+        await refreshRequest(hass, entryId, this.profileId, requestId);
+        this.notice = "Jellyseerr request status refreshed.";
+        await this.loadWorkspace();
+        if (this.selected) await this.openMedia(this.selected);
+      } catch {
+        this.notice = "Could not confirm the request status. Do not retry until Jellyseerr has been checked.";
+      } finally {
+        this.busy = false;
+      }
       return;
     }
     if (
@@ -550,6 +656,15 @@ export class CineTrackPanel extends LitElement {
             { media_id: target.mediaId, kind },
           );
         }
+      } else if (detail.action === "request") {
+        const target = await this.ensureLocalMedia(hass, entryId, profileId);
+        const result = await createRequest(
+          hass, entryId, profileId, target.revision, target.mediaId,
+        );
+        const status = result.value?.status ?? "unknown";
+        this.notice = status === "unknown"
+          ? "The request outcome is unknown. Refresh its status before trying again."
+          : `Jellyseerr request status: ${status}.`;
       } else if (detail.action === "rating") {
         const local = this.localDetails;
         if (!local) throw new Error("Missing local media");
@@ -602,7 +717,9 @@ export class CineTrackPanel extends LitElement {
       await this.loadWorkspace();
       if (this.selected) await this.openMedia(this.selected);
     } catch {
-      this.notice = "Could not save your change. Your data may have changed; refresh and try again.";
+      this.notice = detail.action === "request"
+        ? "Could not confirm the Jellyseerr request. Refresh request status before retrying."
+        : "Could not save your change. Your data may have changed; refresh and try again.";
     } finally {
       this.busy = false;
     }
@@ -870,6 +987,81 @@ export class CineTrackPanel extends LitElement {
     return html`<div class="history-list">${this.history.map((item) => html`<cinetrack-viewing-row .item=${item} .busy=${this.historyBusy} @open-media=${this.onSelectMedia} @remove-viewing=${this.onHistoryRemove} @edit-viewing=${this.onHistoryEdit}></cinetrack-viewing-row>`)}</div>`;
   }
 
+  private renderRequests() {
+    const stateLabel = (status: RequestHistoryItem["request"]["status"]): string => ({
+      pending: "Pending approval",
+      approved: "Approved · not yet available",
+      declined: "Declined",
+      available: "Available",
+      failed: "Failed",
+      unknown: "Outcome not confirmed",
+    })[status];
+    return html`
+      <section class="request-search">
+        <h2>Search Jellyseerr</h2>
+        <p class="muted">Search Jellyseerr's catalog and see whether a title is already in your media server library.</p>
+        <form class="search-form" @submit=${(event: SubmitEvent) => this.searchJellyseerrCatalog(event)}>
+          <label>Search movies and TV shows
+            <input type="search" required maxlength="200" .value=${this.jellyseerrQuery}
+              @input=${(event: InputEvent) => { this.jellyseerrQuery = (event.target as HTMLInputElement).value; }}>
+          </label>
+          <button type="submit" class="action" ?disabled=${this.jellyseerrSearchState === "loading"}>
+            ${this.jellyseerrSearchState === "loading" ? "Searching…" : "Search Jellyseerr"}
+          </button>
+        </form>
+        ${this.jellyseerrSearchState === "unconfigured"
+          ? html`<p class="empty">Jellyseerr is optional and is not configured. Set it up in Settings › Devices & services › CineTrack › Configure.</p>`
+          : nothing}
+        ${this.jellyseerrSearchState === "error"
+          ? html`<p class="empty error" role="alert">${this.jellyseerrSearchError}</p>`
+          : nothing}
+        ${this.jellyseerrSearchState === "ready" && this.jellyseerrSearchResults.length
+          ? html`<div class="media-grid">${this.jellyseerrSearchResults.map((item) => {
+            const status = item.library_status === "available"
+              ? "Available in library"
+              : item.library_status === "partially_available"
+                ? "Partially available"
+                : item.library_status === "processing"
+                  ? "Being added"
+                  : item.request_status
+                    ? `Request ${item.request_status}`
+                    : "Not in library";
+            return html`<cinetrack-media-tile
+              .media=${{
+                media_type: item.media_type,
+                title: item.title,
+                overview: item.overview,
+                release_date: item.release_date,
+                poster_path: item.poster_path,
+                external_id: item.external_id,
+              }}
+              status=${status}
+              @select-media=${this.onSelectMedia}
+            ></cinetrack-media-tile>`;
+          })}</div>`
+          : this.jellyseerrSearchState === "ready"
+            ? html`<p class="empty">No Jellyseerr results found.</p>`
+            : nothing}
+      </section>
+      <div class="subhead"><h2>Your requests</h2></div>
+      ${this.requests.length
+        ? html`<div class="availability-list">${this.requests.map((item) => html`
+          <article class="availability-card">
+            <div>
+              <button class="availability-title" @click=${() => this.openMedia(localMediaCard(item.media))}>
+                ${item.media.title}
+              </button>
+              <p>${item.request.request_type === "movie" ? "Movie" : "TV show"} · ${stateLabel(item.request.status)}</p>
+              <p>Created ${new Date(item.request.created_at).toLocaleString()}</p>
+            </div>
+            <button class="action" ?disabled=${this.busy}
+              @click=${() => this.refreshRequestStatus(item.request.id)}>Refresh status</button>
+          </article>
+        `)}</div>`
+        : html`<p class="empty">No CineTrack requests yet. Search Jellyseerr or request a title from its detail page.</p>`}
+    `;
+  }
+
   private availabilitySummary(media: Media, check?: AvailabilityCheck): string {
     if (!media.external_ids.some((id) => id.namespace === "tmdb")) return "No TMDB reference";
     if (!check) return "Availability not yet checked";
@@ -1011,6 +1203,9 @@ export class CineTrackPanel extends LitElement {
         .availability=${this.selectedAvailability}
         .availabilityState=${this.selectedAvailabilityState}
         .availabilityError=${this.selectedAvailabilityError}
+        .jellyseerr=${this.selectedJellyseerr}
+        .jellyseerrState=${this.selectedJellyseerrState}
+        .jellyseerrError=${this.selectedJellyseerrError}
         .busy=${this.busy}
         @tracking-action=${this.handleTrackingAction}
         @select-media=${this.onSelectMedia}
@@ -1028,6 +1223,7 @@ export class CineTrackPanel extends LitElement {
     if (this.section === "library" || this.section === "watchlist") return this.renderCollection();
     if (this.section === "history") return this.renderHistory();
     if (this.section === "availability") return this.renderAvailability();
+    if (this.section === "requests") return this.renderRequests();
     const placeholder = placeholders[this.section];
     return placeholder
       ? this.renderState(placeholder.icon, placeholder.title, placeholder.text)

@@ -1,0 +1,249 @@
+"""Local request persistence and safe Jellyseerr submission workflows."""
+
+import asyncio
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock
+
+import pytest
+from homeassistant.core import HomeAssistant
+
+from custom_components.cinetrack.jellyseerr import (
+    JellyseerrClient,
+    JellyseerrOutcomeUnknown,
+    JellyseerrRequest,
+    JellyseerrServerChangedError,
+    JellyseerrTitleStatus,
+    RemoteLibraryStatus,
+    RemoteRequestStatus,
+)
+from custom_components.cinetrack.models import (
+    ExternalIdentifier,
+    MediaType,
+    RequestStatus,
+)
+from custom_components.cinetrack.request_service import RequestService
+from custom_components.cinetrack.storage import LibraryRepository, RevisionConflict
+from custom_components.cinetrack.tracking import TrackingService
+
+pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
+
+_NOW = datetime(2026, 12, 10, 10, 0, tzinfo=UTC)
+
+
+def _remote_title(
+    media_type: MediaType,
+    library_status: RemoteLibraryStatus = RemoteLibraryStatus.NOT_FOUND,
+    request: JellyseerrRequest | None = None,
+) -> JellyseerrTitleStatus:
+    return JellyseerrTitleStatus(media_type, "42", library_status, request)
+
+
+def _remote_request(
+    status: RemoteRequestStatus = RemoteRequestStatus.PENDING,
+    request_id: str = "81",
+    library_status: RemoteLibraryStatus = RemoteLibraryStatus.UNKNOWN,
+) -> JellyseerrRequest:
+    return JellyseerrRequest(request_id, status, library_status, _NOW, _NOW)
+
+
+async def _service(hass: HomeAssistant, media_type: MediaType = MediaType.MOVIE):
+    repository = LibraryRepository(hass)
+    profile_id = (await repository.async_load()).default_profile.id
+    tracking = TrackingService(repository)
+    media = await tracking.async_create_media(
+        media_type,
+        "Film",
+        external_ids=(ExternalIdentifier("tmdb", "42"),),
+        expected_revision=0,
+    )
+    provider = AsyncMock(spec=JellyseerrClient)
+    provider.instance_id = "a" * 64
+    provider.async_get_title_status.return_value = _remote_title(media_type)
+    return (
+        repository,
+        profile_id,
+        media.value,
+        provider,
+        RequestService(repository, provider),
+    )
+
+
+async def test_request_persists_intent_before_confirmed_submission(hass):
+    repository, profile_id, media, provider, service = await _service(hass)
+
+    async def create(_kind: MediaType, _tmdb_id: str) -> JellyseerrRequest:
+        before_send = await repository.async_load()
+        assert before_send.requests[0].status is RequestStatus.UNKNOWN
+        return _remote_request(RemoteRequestStatus.APPROVED)
+
+    provider.async_create_request.side_effect = create
+    result = await service.async_create_request(
+        profile_id, media.id, expected_revision=1
+    )
+
+    assert result.value.status is RequestStatus.APPROVED
+    assert result.value.external_request_id == "81"
+    assert result.value.request_type is MediaType.MOVIE
+    assert result.revision == 3
+    assert result.changed
+    provider.async_create_request.assert_awaited_once_with(MediaType.MOVIE, "42")
+    reloaded = await LibraryRepository(hass).async_load()
+    assert reloaded.requests == (result.value,)
+
+
+async def test_timeout_remains_unknown_and_reconciles_before_retry(hass):
+    _, profile_id, media, provider, service = await _service(hass)
+    provider.async_create_request.side_effect = JellyseerrOutcomeUnknown("unknown")
+
+    first = await service.async_create_request(
+        profile_id, media.id, expected_revision=1
+    )
+    assert first.value.status is RequestStatus.UNKNOWN
+    assert first.value.external_request_id is None
+
+    provider.async_get_title_status.return_value = _remote_title(
+        MediaType.MOVIE,
+        RemoteLibraryStatus.PROCESSING,
+        _remote_request(RemoteRequestStatus.PENDING, "99"),
+    )
+    second = await service.async_create_request(
+        profile_id, media.id, expected_revision=first.revision
+    )
+
+    assert second.value.id == first.value.id
+    assert second.value.status is RequestStatus.PENDING
+    assert second.value.external_request_id == "99"
+    provider.async_create_request.assert_awaited_once()
+
+
+async def test_unknown_outcome_can_retry_only_after_confirmed_absence(hass):
+    _, profile_id, media, provider, service = await _service(hass)
+    provider.async_create_request.side_effect = [
+        JellyseerrOutcomeUnknown("unknown"),
+        _remote_request(RemoteRequestStatus.PENDING),
+    ]
+    first = await service.async_create_request(
+        profile_id, media.id, expected_revision=1
+    )
+    provider.async_get_title_status.return_value = _remote_title(MediaType.MOVIE)
+
+    second = await service.async_create_request(
+        profile_id, media.id, expected_revision=first.revision
+    )
+
+    assert second.value.id != first.value.id
+    assert second.value.status is RequestStatus.PENDING
+    library = await service._repository.async_load()
+    assert [item.status for item in library.requests] == [
+        RequestStatus.FAILED,
+        RequestStatus.PENDING,
+    ]
+    assert provider.async_create_request.await_count == 2
+
+
+@pytest.mark.parametrize(
+    ("library_status", "request_status", "expected_status"),
+    [
+        (RemoteLibraryStatus.AVAILABLE, None, RequestStatus.AVAILABLE),
+        (
+            RemoteLibraryStatus.PROCESSING,
+            RemoteRequestStatus.PENDING,
+            RequestStatus.PENDING,
+        ),
+    ],
+)
+async def test_preexisting_library_or_remote_request_prevents_submission(
+    hass, library_status, request_status, expected_status
+):
+    _, profile_id, media, provider, service = await _service(hass)
+    remote_request = (
+        _remote_request(request_status) if request_status is not None else None
+    )
+    provider.async_get_title_status.return_value = _remote_title(
+        MediaType.MOVIE, library_status, remote_request
+    )
+
+    result = await service.async_create_request(
+        profile_id, media.id, expected_revision=1
+    )
+
+    assert result.value.status is expected_status
+    provider.async_create_request.assert_not_awaited()
+
+
+async def test_duplicate_requests_are_serialized_and_not_resubmitted(hass):
+    _, profile_id, media, provider, service = await _service(hass)
+    provider.async_create_request.return_value = _remote_request()
+    first = await service.async_create_request(
+        profile_id, media.id, expected_revision=1
+    )
+
+    duplicate = await service.async_create_request(
+        profile_id, media.id, expected_revision=first.revision
+    )
+
+    assert duplicate.value.id == first.value.id
+    assert not duplicate.changed
+    provider.async_create_request.assert_awaited_once()
+
+
+async def test_requests_are_scoped_to_jellyseerr_server_instance(hass):
+    repository, profile_id, media, provider_a, service_a = await _service(hass)
+    provider_a.async_create_request.return_value = _remote_request()
+    request_a = await service_a.async_create_request(
+        profile_id, media.id, expected_revision=1
+    )
+
+    provider_b = AsyncMock(spec=JellyseerrClient)
+    provider_b.instance_id = "b" * 64
+    provider_b.async_get_title_status.return_value = _remote_title(MediaType.MOVIE)
+    provider_b.async_create_request.return_value = _remote_request(
+        request_id="92"
+    )
+    service_b = RequestService(repository, provider_b)
+    request_b = await service_b.async_create_request(
+        profile_id, media.id, expected_revision=request_a.revision
+    )
+
+    assert request_b.value.id != request_a.value.id
+    assert request_a.value.provider_instance == "a" * 64
+    assert request_b.value.provider_instance == "b" * 64
+    assert len((await repository.async_load()).requests) == 2
+    with pytest.raises(JellyseerrServerChangedError):
+        await service_b.async_refresh_request(profile_id, request_a.value.id)
+    provider_b.async_get_request.assert_not_awaited()
+
+
+async def test_concurrent_submission_cannot_create_two_requests(hass):
+    _, profile_id, media, provider, service = await _service(hass)
+    provider.async_create_request.return_value = _remote_request()
+    results = await asyncio.gather(
+        service.async_create_request(profile_id, media.id, expected_revision=1),
+        service.async_create_request(profile_id, media.id, expected_revision=1),
+        return_exceptions=True,
+    )
+
+    assert provider.async_create_request.await_count == 1
+    assert sum(isinstance(item, RevisionConflict) for item in results) == 1
+
+
+async def test_missing_tmdb_id_and_wrong_profile_are_rejected(hass):
+    repository = LibraryRepository(hass)
+    profile_id = (await repository.async_load()).default_profile.id
+    tracking = TrackingService(repository)
+    media = await tracking.async_create_media(
+        MediaType.MOVIE, "No provider reference", expected_revision=0
+    )
+    provider = AsyncMock(spec=JellyseerrClient)
+    provider.instance_id = "a" * 64
+    service = RequestService(repository, provider)
+    with pytest.raises(ValueError, match="TMDB"):
+        await service.async_create_request(
+            profile_id, media.value.id, expected_revision=1
+        )
+    with pytest.raises(LookupError):
+        await service.async_create_request(
+            "00000000-0000-0000-0000-000000000000",
+            media.value.id,
+            expected_revision=1,
+        )

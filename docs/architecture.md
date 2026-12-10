@@ -1,10 +1,9 @@
 # CineTrack technical architecture
 
-Status: M0–M6 are implemented, including local tracking, HA interfaces, TMDB
-metadata and watch availability, the panel shell, and the primary tracking
-screens. Jellyseerr, Letterboxd, requests, Lovelace cards, and additional
-models remain proposals, not existing capabilities. See the
-[README](../README.md).
+Status: M0–M7 are implemented, including local tracking, HA interfaces, TMDB
+metadata and watch availability, the panel, and optional Jellyseerr search
+and requests. Letterboxd, Lovelace cards, and additional models remain
+proposals, not existing capabilities. See the [README](../README.md).
 
 ## 1. System architecture
 
@@ -116,7 +115,8 @@ remain future design work.
 | `TVProgress` | profile ID, media ID, season, episode, updated time | Latest user-selected position for a show; season is non-negative, episode is positive. It does not create a viewing. |
 | Metadata details | provider reference, metadata, fetched time and language | Replaceable in-memory provider cache, separate from personal records. |
 | Availability snapshot | region, provider IDs, offer categories, TMDB watch link and fetch time | Region-specific, cached provider observation; never a local playback guarantee or personal tracking record. |
-| Future `RequestObservation`, `ImportJob` / `ImportCandidate` | provider request observation or staged import evidence | Observations are not personal tracking records; import matching requires user confirmation. |
+| `MediaRequest` | ID, profile ID, media ID, request type, provider, server fingerprint, optional external request ID, status, created/updated timestamps | Local provider observation, not a viewing or availability guarantee. The fingerprint isolates server histories and is omitted from API DTOs. Approval and availability are separate. |
+| Future `ImportJob` / `ImportCandidate` | staged import evidence | Import matching requires user confirmation. |
 
 One media item can have multiple external references and personal records;
 only the default profile is currently supported. Removing an entry does not
@@ -186,22 +186,26 @@ verified against official documentation and real fixtures.
 - Version Store data independently of HA ConfigFlow `VERSION` and
   `MINOR_VERSION`, using the HA Store envelope's `version` and
   `minor_version` (an absent minor version means 1). The current schema is
-  2.1. Its required data fields are `revision`, `default_profile`, `media`,
-  `collections`, `viewings`, `ratings`, and `tv_progress`. Records require
-  their identity, relationship, and timestamp fields; `external_ids` on
-  media and `notes`, `season`, and `episode` on viewings may be omitted and
-  default to empty or null. Unknown fields, invalid records, and missing
-  required fields fail closed rather than being discarded.
-- The only supported migration is 1.1 → 2.1: validate the profile-only
-  document, preserve its profile and revision, and add empty tracking
-  collections. Registered version transitions run in order in memory; the
-  complete validated result is saved once, atomically, and verified. Current
-  documents are not migrated or rewritten on load. A migration failure before
-  replacement leaves the original intact; a failed verification after a
-  replacement may leave the complete new document in place. Reload and inspect
-  or restore from backup when the outcome is uncertain. Back up HA before
-  upgrading: older code cannot read schema 2.1, and no separate migration
-  backup is created. Store does not provide cross-file transactions.
+  2.3. Required data fields are `revision`, `default_profile`, `media`,
+  `collections`, `viewings`, `ratings`, `tv_progress`, and `requests`.
+  Records require their identity, relationship, and timestamp fields;
+  `external_ids` on media and `notes`, `season`, and `episode` on viewings
+  may be omitted and default to empty or null. Unknown fields, invalid
+  records, and missing required fields fail closed rather than being
+  discarded.
+- Supported migrations are 1.1 → 2.1, 2.1 → 2.2, and 2.2 → 2.3. The first
+  validates the profile-only document, preserves its profile and revision, and
+  adds empty tracking collections. The second validates the 2.1 document and
+  adds an empty `requests` collection. The 2.2 → 2.3 migration preserves
+  request observations and marks their server fingerprint unknown.
+  Transitions run sequentially in memory; the complete validated result is
+  saved once, atomically, and verified. Current documents are not migrated or
+  rewritten on load. A migration failure before
+  replacement leaves the original intact; failed verification after
+  replacement may leave the complete new document in place. Reload and
+  inspect or restore from backup when the outcome is uncertain. Back up HA
+  before upgrading: older code cannot read schema 2.3, and no separate
+  migration backup is created. Store does not provide cross-file transactions.
 - HA backups are the primary disaster recovery path; document how the config
   and `.storage` are backed up and restored together. A future portable export
   must include stable IDs, relationships, provenance, and version, exclude
@@ -249,19 +253,23 @@ the TMDB-supplied watch URL, never an invented playback link. Continue to
 review data and image licensing before release.
 
 Jellyseerr is optional; the adapter accepts a configured base URL and API key.
-Current Seerr documentation describes `X-Api-Key`; compatibility with
-specific Jellyseerr/Seerr versions, request payloads and status mappings must
-be verified against the targeted official API before implementation. Failure,
-disablement, or reconfiguration affects only provider state.
+It uses the API v1 routes and `X-Api-Key` authentication documented by the
+Seerr project, the successor to Jellyseerr/Overseerr. The client handles search,
+movie/TV status, request lookup, request creation and reconciliation.
+Provider DTOs and status mapping stay inside the adapter. Remote request
+approval is not media availability; library availability is read separately.
+Failure or disablement affects provider state, not local tracking or request
+history. A specific Jellyseerr release matrix has not been verified.
 
-For remote request creation, a timeout after transmission is **unknown**, not
-failed or successful. Persist local intent before sending; do not blindly
-retry or automatically create a second request. Reconcile against the
-provider where reliably supported; otherwise show the uncertainty and ask the
-user to check before retrying. Local operation IDs do not make a remote API
-idempotent. Validate remote URLs and redirects to avoid forwarding credentials
-to another origin; never accept arbitrary provider URLs from ordinary API
-calls.
+For remote request creation, persist a local `unknown` intent before sending.
+A timeout, server failure, or unparseable response after transmission remains
+unknown; do not automatically retry. On a later explicit user action,
+reconcile with Jellyseerr before deciding whether submission is safe. A
+provider instance is identified by its normalized base URL so observations
+from an old server cannot block or be reconciled against a newly configured
+server. Local operation IDs do not make a remote API idempotent. Validate
+remote URLs and disable redirects to avoid forwarding credentials to another
+origin; never accept arbitrary provider URLs from ordinary API calls.
 
 Provider errors are categorized as authentication, unavailable/timeout,
 rate-limited, invalid response, and not found. Propagate sanitized errors;
@@ -297,6 +305,11 @@ are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 | `rating/set`, `rating/update` | `media_id`, `value` (integer 1–10) | Mutation result; a different existing rating requires update |
 | `rating/remove` | `media_id` | Mutation result |
 | `progress/set` | `media_id`, `season`, `episode` | Mutation result; season >= 0 and episode >= 1 |
+| `jellyseerr/search` | `query` | `{configured, items}`; normalized provider search results, or an empty list when unconfigured |
+| `jellyseerr/status` | `profile_id`, `media_type`, TMDB `external_id` | `{status}`; configured flag, separate library/request status, and matching local request status |
+| `requests` | `profile_id` | `{revision, items}`; default-profile local request observations joined with local media |
+| `request/create` | `profile_id`, `media_id`, `expected_revision` | Mutation result; checks existing provider state, persists intent, and submits |
+| `requests/refresh` | `profile_id`, `request_id` | Mutation result; reconcile a local request with Jellyseerr |
 
 Metadata commands do not require a profile or revision and return `{metadata: ...}`.
 Each requires `config_entry_id`, `media_type` (`movie` or `tv`) and optional
@@ -331,8 +344,10 @@ Collection entries contain `id`, `profile_id`, `media_id`, `kind`, and
 `added_at`. Query results and revisions come from one snapshot.
 
 HA supplies `invalid_format` and `unauthorized` errors; CineTrack uses
-`not_found`, `conflict`, `storage_error`, `provider_auth`, `rate_limited`,
-`provider_unavailable`, and `provider_error`. No operation ledger,
+`not_found`, `conflict`, `storage_error`, `provider_not_configured`,
+`provider_configuration_changed`, `provider_auth`, `rate_limited`,
+`provider_unavailable`, and `provider_error`. Credentials and raw provider
+payloads are never returned. No operation ledger,
 local pagination, subscriptions, or retry guarantee is implemented.
 Explicit viewing creation is not idempotent: if a response is lost, refetch
 and reconcile before retrying. This differs from the earlier proposed
@@ -347,13 +362,15 @@ the same fields. Actions optionally return the mutation result. They require
 an administrator context, reject user-less calls, and remain registered when
 an entry is unloaded; a missing entry fails explicitly. `cinetrack.refresh_metadata`
 accepts the metadata details fields and forces a refresh without changing local
-records. Request actions are not implemented.
+records. Remote request creation is currently available through the
+administrator-only WebSocket API, not an HA action.
 
 After a changed successful commit the HA events `cinetrack_media_added`,
 `cinetrack_collection_removed`, `cinetrack_media_watched`,
 `cinetrack_viewing_recorded`, `cinetrack_rating_changed`, and
-`cinetrack_tv_progress_changed` carry `profile_id`, `media_id`, and, where
-relevant, `kind` or `viewing_id`. They contain no title, rating, notes, or
+`cinetrack_tv_progress_changed`, and `cinetrack_request_changed` carry
+`profile_id`, `media_id`, and, where relevant, `kind`, `viewing_id`,
+`request_id`, or request `status`. They contain no title, rating, notes, or
 credentials. No-op operations emit no event. Events are not a durable log.
 
 Four aggregate sensors report library memberships, watchlist memberships,
@@ -362,17 +379,17 @@ year. They recompute from committed snapshots and refresh at local midnight;
 uncertain storage makes them unavailable until reload. They do not expose
 titles or notes. HA may expose, record, and retain aggregate sensor states
 beyond the admin panel; users should configure entity and recorder access
-appropriately. No pending-request sensor exists because there is no request
-model. Sensor entities and listeners unload with the entry; actions and
-WebSocket command registrations remain process-wide.
+appropriately. A pending-request sensor is not implemented. Sensor entities
+and listeners unload with the entry; actions and WebSocket command
+registrations remain process-wide.
 
 ## 8. Frontend component architecture
 
 - The implemented admin panel receives the non-secret config entry ID via panel
   configuration and uses HA's existing `hass.callWS` connection. It provides
-  overview, discovery, library, watchlist, detail, history, and Where to Watch
-  views; requests and settings remain placeholders. It uses tracking commands
-  for local records and backend metadata commands for search, details, and
+  overview, discovery, library, watchlist, detail, history, Where to Watch,
+  and Requests views. It uses tracking commands for local records and backend
+  metadata/provider commands for search, details, and
   regional availability. Availability is checked per title on request, and the
   user can explicitly refresh it.
   Connection loss shows an offline state and reconnection reloads current data;
@@ -387,6 +404,11 @@ WebSocket command registrations remain process-wide.
   availability older than 12 hours is marked stale until refreshed. Responsive container queries
   handle a narrow panel within a wide browser; inherited HA theme tokens update
   while the panel is open.
+  Jellyseerr search and request status use only HA WebSocket commands; the
+  frontend never receives provider credentials or contacts the server
+  directly. Unknown outcomes are shown distinctly and require explicit
+  reconciliation. Requests remain visible locally if the provider is
+  unconfigured.
 - Strict TypeScript and Lit; Vite produces locally served ES modules. A panel
   entry registers a custom element; a separate optional card entry shares
   components and typed API code without relying on the panel being open.
@@ -454,6 +476,10 @@ WebSocket command registrations remain process-wide.
 Tests cover local domain operations, validation, profile scoping,
 concurrency, real Store persistence and migration, plus M2 WebSocket and
 action authorization, events, aggregate sensors, failures, and lifecycle.
+M7 adds request schema migration, server-instance isolation, mocked API
+authentication/search/status/request behavior, duplicate prevention, timeout
+reconciliation, and frontend configured/unconfigured and uncertain-request
+flows.
 Future implementation should also provide:
 
 1. **Domain/unit:** duplicate membership, rating bounds/clear, rewatch
@@ -498,9 +524,9 @@ Future implementation should also provide:
 | Media granularity and rating policy | M1 records optional episode positions, explicit rewatches and half-star ratings; decide future season/episode entities, completion semantics and rating extensions. |
 | Identity reconciliation | Specify user-confirmed merge/split, provider ID changes, collision handling, orphan cleanup and how they preserve personal record IDs. |
 | TMDB rights and availability | Watch-provider region, categories, 12-hour cache, TMDB watch link and JustWatch attribution are implemented from the official API contract. Continue reviewing data/image licensing and attribution presentation for release. |
-| Jellyseerr/Seerr compatibility | Choose supported server versions, capabilities, request options, status mapping and how uncertain requests are reconciled. |
+| Jellyseerr/Seerr compatibility | API v1 routes and basic status mapping follow current Seerr documentation; test a specific Jellyseerr release matrix and reverse-proxy arrangements before release. |
 | Letterboxd assistance | Choose a compliant manual handoff and supported import/export format; access to its API is not guaranteed. Define matching, consent and deduplication with real official fixtures. |
-| Data contract completeness | The local v1 commands are exposed; define pagination, retry/idempotency guarantees, request selections and future versioning before a frontend or providers depend on them. |
+| Data contract completeness | The local v1 commands are exposed; define pagination and future request selections/versioning. Request submission currently uses explicit reconciliation, not automatic retry or a remote idempotency key. |
 | Storage scale and recovery | Establish data size and latency budgets, migration backup UX, portable export/restore and the threshold for moving beyond a single Store document. |
 | Dashboard distribution | Decide resource installation instructions versus supported automation, and release asset/version strategy for UI and YAML modes. |
 | Action/entity privacy | Decide which aggregate entities and actions are useful, whether their recorded states are acceptable, and how no-user automation contexts are authorized. |

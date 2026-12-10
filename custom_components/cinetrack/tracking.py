@@ -11,6 +11,7 @@ from .models import (
     ExternalIdentifier,
     Library,
     Media,
+    MediaRequest,
     MediaType,
     Rating,
     TVProgress,
@@ -37,6 +38,14 @@ class ViewingHistoryItem:
     viewing: Viewing
     media: Media
     rating: Rating | None
+
+
+@dataclass(frozen=True, slots=True)
+class RequestHistoryItem:
+    """A local request joined to the media it references."""
+
+    request: MediaRequest
+    media: Media
 
 
 class _Unset(Enum):
@@ -168,6 +177,17 @@ class TrackingService:
             )
         elif command == "media/list":
             value = library.media
+        elif command == "requests":
+            media_by_id = {media.id: media for media in library.media}
+            requests = sorted(
+                (request for request in library.requests if request.profile_id == profile),
+                key=lambda request: (request.created_at, request.id),
+                reverse=True,
+            )
+            value = tuple(
+                RequestHistoryItem(request, media_by_id[request.media_id])
+                for request in requests
+            )
         elif command == "collection/recent":
             kind = CollectionKind(argument)
             media_by_id = {media.id: media for media in library.media}

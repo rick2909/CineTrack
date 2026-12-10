@@ -64,6 +64,32 @@ function responseFor(message: Record<string, unknown>) {
       },
     };
   }
+  if (message.type === "cinetrack/v1/jellyseerr/status") {
+    return { status: { configured: false } };
+  }
+  if (message.type === "cinetrack/v1/jellyseerr/search") {
+    return { configured: false, items: [] };
+  }
+  if (message.type === "cinetrack/v1/requests") {
+    return { revision: 1, items: [] };
+  }
+  if (message.type === "cinetrack/v1/request/create") {
+    return {
+      revision: 3,
+      changed: true,
+      value: {
+        id: "request-id",
+        profile_id: "profile",
+        media_id: "local-id",
+        request_type: "movie",
+        provider: "jellyseerr",
+        external_request_id: null,
+        status: "unknown",
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+    };
+  }
   if (message.type === "cinetrack/v1/media/list") return { items: [] };
   if (message.type === "cinetrack/v1/media/lookup") {
     return { revision: 1, media: null };
@@ -435,6 +461,126 @@ describe("CineTrack panel", () => {
     expect(panel.shadowRoot?.querySelector("cinetrack-media-tile")).toBeNull();
   });
 
+  it("explains that Jellyseerr is optional when not configured", async () => {
+    const callWS = vi.fn(async (message: Record<string, unknown>) => responseFor(message));
+    const panel = await mount(makeHass(callWS));
+    click(panel, "Requests");
+    await settled(panel);
+    const input = panel.shadowRoot?.querySelector<HTMLInputElement>(
+      'input[type="search"]',
+    );
+    input!.value = "Film";
+    input!.dispatchEvent(new Event("input", { bubbles: true }));
+    panel.shadowRoot?.querySelector<HTMLFormElement>("form.search-form")?.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+    await settled(panel);
+    expect(panel.shadowRoot?.textContent).toContain("Jellyseerr is optional");
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/jellyseerr/search",
+      query: "Film",
+    }));
+  });
+
+  it("creates a local request intent and offers status reconciliation", async () => {
+    const film: Media = {
+      ...localMedia,
+      external_ids: [{ namespace: "tmdb", value: "42" }],
+    };
+    let requestSubmitted = false;
+    let requestReconciled = false;
+    const request = {
+      id: "request-id",
+      profile_id: "profile",
+      media_id: "local-id",
+      request_type: "movie",
+      provider: "jellyseerr",
+      external_request_id: null,
+      status: "unknown",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/library") return { items: [film] };
+      if (message.type === "cinetrack/v1/details") {
+        return { ...localDetails, media: film, revision: 1 };
+      }
+      if (message.type === "cinetrack/v1/jellyseerr/status") {
+        return {
+          status: {
+            configured: true,
+            library_status: "not_found",
+            already_in_library: false,
+            request_status: null,
+            local_request_status: requestSubmitted
+              ? requestReconciled ? "pending" : "unknown"
+              : null,
+            local_request_id: requestSubmitted ? "request-id" : null,
+          },
+        };
+      }
+      if (message.type === "cinetrack/v1/request/create") {
+        requestSubmitted = true;
+        return { revision: 3, changed: true, value: request };
+      }
+      if (message.type === "cinetrack/v1/requests/refresh") {
+        requestReconciled = true;
+        return {
+          revision: 4,
+          changed: true,
+          value: { ...request, status: "pending", external_request_id: "81" },
+        };
+      }
+      if (message.type === "cinetrack/v1/requests") {
+        return {
+          revision: 4,
+          items: requestSubmitted
+            ? [{ request: { ...request, status: requestReconciled ? "pending" : "unknown" }, media: film }]
+            : [],
+        };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    click(panel, "My Library");
+    await settled(panel);
+    const tile = panel.shadowRoot?.querySelector<CineTrackMediaTile>(
+      "cinetrack-media-tile",
+    );
+    await tile?.updateComplete;
+    tile?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.click();
+    await settled(panel);
+    let detail = panel.shadowRoot?.querySelector<CineTrackMediaDetail>(
+      "cinetrack-media-detail",
+    );
+    await detail?.updateComplete;
+    expect(detail?.shadowRoot?.textContent).toContain("Request movie");
+    detail?.shadowRoot?.querySelector<HTMLButtonElement>(".jellyseerr button.primary")?.click();
+    await settled(panel);
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/request/create",
+      media_id: "local-id",
+      expected_revision: 1,
+    }));
+    detail = panel.shadowRoot?.querySelector<CineTrackMediaDetail>(
+      "cinetrack-media-detail",
+    );
+    await detail?.updateComplete;
+    expect(detail?.shadowRoot?.textContent).toContain("Outcome not confirmed");
+    expect(detail?.shadowRoot?.textContent).toContain("reconcile this uncertain request");
+    detail?.shadowRoot?.querySelector<HTMLButtonElement>(".jellyseerr button.action")?.click();
+    await settled(panel);
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/requests/refresh",
+      request_id: "request-id",
+    }));
+    detail = panel.shadowRoot?.querySelector<CineTrackMediaDetail>(
+      "cinetrack-media-detail",
+    );
+    await detail?.updateComplete;
+    expect(detail?.shadowRoot?.textContent).toContain("Pending approval");
+  });
+
   it("shows errors, retries, and reloads after reconnection", async () => {
     const callWS = vi.fn(async (message: Record<string, unknown>) => responseFor(message));
     callWS.mockRejectedValueOnce(new Error("failure"));
@@ -452,7 +598,7 @@ describe("CineTrack panel", () => {
     await panel.updateComplete;
     await settled(panel);
     expect(panel.shadowRoot?.textContent).toContain("Titles watched");
-    expect(callWS).toHaveBeenCalledTimes(13);
+    expect(callWS).toHaveBeenCalledTimes(15);
   });
 
   it("does not refetch on unrelated hass updates and supports manual refresh", async () => {
@@ -461,10 +607,10 @@ describe("CineTrack panel", () => {
     panel.hass = { ...hass };
     await panel.updateComplete;
     await settled(panel);
-    expect(hass.callWS).toHaveBeenCalledTimes(6);
+    expect(hass.callWS).toHaveBeenCalledTimes(7);
     panel.shadowRoot?.querySelector<HTMLButtonElement>(".refresh")?.click();
     await settled(panel);
-    expect(hass.callWS).toHaveBeenCalledTimes(12);
+    expect(hass.callWS).toHaveBeenCalledTimes(14);
   });
 
   it("reports missing panel configuration instead of querying an unknown entry", async () => {

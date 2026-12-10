@@ -26,9 +26,11 @@ from .models import (
     ExternalIdentifier,
     Library,
     Media,
+    MediaRequest,
     MediaType,
     Profile,
     Rating,
+    RequestStatus,
     TVProgress,
     Viewing,
     validate_library,
@@ -104,10 +106,18 @@ def _decode(data: Any) -> Library:
                 "viewings",
                 "ratings",
                 "tv_progress",
+                "requests",
             },
         )
         profile = _record(root["default_profile"], {"id", "name"})
-        for key in ("media", "collections", "viewings", "ratings", "tv_progress"):
+        for key in (
+            "media",
+            "collections",
+            "viewings",
+            "ratings",
+            "tv_progress",
+            "requests",
+        ):
             if not isinstance(root[key], list):
                 raise ValueError("Expected record list")
         media = []
@@ -187,6 +197,37 @@ def _decode(data: Any) -> Library:
                     _timestamp(item["updated_at"]),
                 )
             )
+        requests = []
+        for item in root["requests"]:
+            item = _record(
+                item,
+                {
+                    "id",
+                    "profile_id",
+                    "media_id",
+                    "request_type",
+                    "provider",
+                    "provider_instance",
+                    "external_request_id",
+                    "status",
+                    "created_at",
+                    "updated_at",
+                },
+            )
+            requests.append(
+                MediaRequest(
+                    item["id"],
+                    item["profile_id"],
+                    item["media_id"],
+                    MediaType(item["request_type"]),
+                    item["provider"],
+                    item["provider_instance"],
+                    item["external_request_id"],
+                    RequestStatus(item["status"]),
+                    _timestamp(item["created_at"]),
+                    _timestamp(item["updated_at"]),
+                )
+            )
         library = Library(
             root["revision"],
             Profile(profile["id"], profile["name"]),
@@ -195,6 +236,7 @@ def _decode(data: Any) -> Library:
             tuple(viewings),
             tuple(ratings),
             tuple(progress),
+            tuple(requests),
         )
         validate_library(library)
         return library
@@ -221,12 +263,70 @@ _CURRENT_SCHEMA: SchemaVersion = (STORAGE_VERSION, STORAGE_MINOR_VERSION)
 
 def _migrate_1_1_to_2_1(data: Any) -> dict[str, Any]:
     """Convert the validated profile-only schema to tracking schema 2.1."""
-    return _encode(_decode_legacy(data))
+    encoded = _encode(_decode_legacy(data))
+    encoded.pop("requests")
+    return encoded
+
+
+def _migrate_2_1_to_2_2(data: Any) -> dict[str, Any]:
+    """Add the empty request collection while validating existing records."""
+    root = _record(
+        data,
+        {
+            "revision",
+            "default_profile",
+            "media",
+            "collections",
+            "viewings",
+            "ratings",
+            "tv_progress",
+        },
+    )
+    return _encode(_decode({**root, "requests": []}))
+
+
+def _migrate_2_2_to_2_3(data: Any) -> dict[str, Any]:
+    """Associate existing request observations with no specific server."""
+    root = _record(
+        data,
+        {
+            "revision",
+            "default_profile",
+            "media",
+            "collections",
+            "viewings",
+            "ratings",
+            "tv_progress",
+            "requests",
+        },
+    )
+    requests = []
+    for item in root["requests"]:
+        record = _record(
+            item,
+            {
+                "id",
+                "profile_id",
+                "media_id",
+                "request_type",
+                "provider",
+                "external_request_id",
+                "status",
+                "created_at",
+                "updated_at",
+            },
+        )
+        requests.append({**record, "provider_instance": None})
+    return _encode(_decode({**root, "requests": requests}))
 
 
 _MIGRATIONS: dict[
     SchemaVersion, tuple[SchemaVersion, Callable[[Any], dict[str, Any]]]
-] = {(1, 1): ((2, 1), _migrate_1_1_to_2_1)}
+] = {
+    (1, 1): ((2, 1), _migrate_1_1_to_2_1),
+    (2, 1): ((2, 2), _migrate_2_1_to_2_2),
+    (2, 2): ((2, 3), _migrate_2_2_to_2_3),
+}
 
 
 def _migrate(version: SchemaVersion, data: Any) -> Library:

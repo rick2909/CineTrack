@@ -10,11 +10,15 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .availability import AvailabilityProvider, AvailabilityResult, match_subscriptions
 from .const import (
+    CONF_JELLYSEERR_API_KEY,
+    CONF_JELLYSEERR_URL,
     CONF_SUBSCRIPTION_PROVIDER_IDS,
     CONF_WATCH_REGION,
     DEFAULT_WATCH_REGION,
     DOMAIN,
 )
+from .jellyseerr import RemoteLibraryStatus
+from .jellyseerr_runtime import get_request_service
 from .metadata import (
     Credit,
     Genre,
@@ -31,6 +35,7 @@ from .models import (
     CollectionEntry,
     ExternalIdentifier,
     Media,
+    MediaRequest,
     MediaType,
     Profile,
     Rating,
@@ -40,7 +45,12 @@ from .models import (
 )
 from .provider_runtime import get_provider
 from .storage import LibraryRepository, MutationResult
-from .tracking import RecentCollectionItem, TrackingService, ViewingHistoryItem
+from .tracking import (
+    RecentCollectionItem,
+    RequestHistoryItem,
+    TrackingService,
+    ViewingHistoryItem,
+)
 
 
 def uuid_value(value: Any) -> str:
@@ -152,6 +162,19 @@ COMMANDS: dict[str, dict] = {
         vol.Required("season"): SEASON,
         vol.Required("episode"): EPISODE,
     },
+    "requests": COMMON,
+    "jellyseerr/search": {
+        vol.Required("config_entry_id"): TEXT,
+        vol.Required("query"): vol.All(str, vol.Length(min=1, max=200)),
+    },
+    "jellyseerr/status": {
+        vol.Required("config_entry_id"): TEXT,
+        vol.Required("profile_id"): UUID,
+        vol.Required("media_type"): vol.In(["movie", "tv"]),
+        vol.Required("external_id"): vol.All(str, vol.Length(min=1, max=12)),
+    },
+    "request/create": {**MUTATION, **MEDIA},
+    "requests/refresh": {**COMMON, vol.Required("request_id"): UUID},
     "movie/watched": {**MUTATION, **MEDIA, vol.Required("watched_at"): aware_datetime},
     "metadata/search": {
         **METADATA_COMMON,
@@ -191,6 +214,18 @@ _DTO_FIELDS = {
     ),
     Rating: ("profile_id", "media_id", "value", "updated_at"),
     TVProgress: ("profile_id", "media_id", "season", "episode", "updated_at"),
+    MediaRequest: (
+        "id",
+        "profile_id",
+        "media_id",
+        "request_type",
+        "provider",
+        "external_request_id",
+        "status",
+        "created_at",
+        "updated_at",
+    ),
+    RequestHistoryItem: ("request", "media"),
     RecentCollectionItem: ("media", "added_at"),
     ViewingHistoryItem: ("viewing", "media", "rating"),
     MetadataReference: ("media_type", "external_id"),
@@ -257,6 +292,84 @@ async def execute(
 ) -> dict[str, Any]:
     """Execute a validated request and emit events only after a changed commit."""
     service = TrackingService(repository_for(hass, data["config_entry_id"]))
+    if command == "jellyseerr/search":
+        entry = hass.config_entries.async_get_entry(data["config_entry_id"])
+        if entry is None:
+            raise LookupError("CineTrack entry is not loaded")
+        if not (
+            entry.data.get(CONF_JELLYSEERR_URL)
+            and entry.data.get(CONF_JELLYSEERR_API_KEY)
+        ):
+            return {"configured": False, "items": []}
+        results = await get_request_service(
+            hass, data["config_entry_id"]
+        ).async_search(data["query"])
+        return {
+            "configured": True,
+            "items": [
+                {
+                    "media_type": item.media_type,
+                    "external_id": item.tmdb_id,
+                    "title": item.title,
+                    "overview": item.overview,
+                    "release_date": item.release_date,
+                    "poster_path": item.poster_path,
+                    "library_status": item.library_status,
+                    "request_status": item.request_status,
+                }
+                for item in results
+            ]
+        }
+    if command == "jellyseerr/status":
+        entry = hass.config_entries.async_get_entry(data["config_entry_id"])
+        if entry is None:
+            raise LookupError("CineTrack entry is not loaded")
+        if not (
+            entry.data.get(CONF_JELLYSEERR_URL)
+            and entry.data.get(CONF_JELLYSEERR_API_KEY)
+        ):
+            return {"status": {"configured": False}}
+        request_service = get_request_service(hass, data["config_entry_id"])
+        status = await request_service.async_get_title_status(
+            MediaType(data["media_type"]), data["external_id"]
+        )
+        _, media = await service.async_find_media_by_external_id(
+            data["profile_id"],
+            MediaType(data["media_type"]),
+            "tmdb",
+            data["external_id"],
+        )
+        local_request = None
+        if media is not None:
+            snapshot = await service.async_snapshot(data["profile_id"])
+            local_request = max(
+                (
+                    request
+                    for request in snapshot.requests
+                    if request.profile_id == data["profile_id"]
+                    and request.media_id == media.id
+                    and request.provider == "jellyseerr"
+                    and request.provider_instance == request_service.provider_instance
+                ),
+                key=lambda request: (request.created_at, request.id),
+                default=None,
+            )
+        return {
+            "status": {
+                "configured": True,
+                "local_request_status": (
+                    local_request.status if local_request else None
+                ),
+                "local_request_id": local_request.id if local_request else None,
+                "library_status": status.library_status,
+                "already_in_library": status.library_status
+                in {
+                    RemoteLibraryStatus.PARTIALLY_AVAILABLE,
+                    RemoteLibraryStatus.AVAILABLE,
+                },
+                "request_status": status.request.status if status.request else None,
+            }
+        }
     if command == "metadata/availability":
         entry = hass.config_entries.async_get_entry(data["config_entry_id"])
         if entry is None:
@@ -319,6 +432,7 @@ async def execute(
         "history",
         "history/detailed",
         "media/list",
+        "requests",
         "collection/recent",
         "details",
     }:
@@ -330,6 +444,28 @@ async def execute(
         if command in {"overview", "details"}:
             return {"revision": revision, **serialize(value)}
         return {"revision": revision, "items": serialize(value)}
+
+    if command == "requests/refresh":
+        profile = data["profile_id"]
+        result = await get_request_service(
+            hass, data["config_entry_id"]
+        ).async_refresh_request(profile, data["request_id"])
+        if result.changed:
+            hass.bus.async_fire(
+                "cinetrack_request_changed",
+                {
+                    "profile_id": profile,
+                    "media_id": result.value.media_id,
+                    "request_id": result.value.id,
+                    "status": result.value.status,
+                },
+                context=context,
+            )
+        return {
+            "revision": result.revision,
+            "changed": result.changed,
+            "value": serialize(result.value),
+        }
 
     profile = data["profile_id"]
     revision = data["expected_revision"]
@@ -348,6 +484,14 @@ async def execute(
             expected_revision=revision,
         )
         event, media_id = "media_added", result.value.id
+    elif command == "request/create":
+        result = await get_request_service(
+            hass, data["config_entry_id"]
+        ).async_create_request(
+            profile, media_id, expected_revision=revision
+        )
+        event = "request_changed"
+        extra = {"request_id": result.value.id, "status": result.value.status}
     elif command in {"library/add", "watchlist/add"}:
         membership_method = (
             service.async_add_to_library

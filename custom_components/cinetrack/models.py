@@ -20,6 +20,17 @@ class CollectionKind(StrEnum):
     WATCHLIST = "watchlist"
 
 
+class RequestStatus(StrEnum):
+    """Last known provider-independent request state."""
+
+    PENDING = "pending"
+    APPROVED = "approved"
+    DECLINED = "declined"
+    AVAILABLE = "available"
+    FAILED = "failed"
+    UNKNOWN = "unknown"
+
+
 @dataclass(frozen=True, slots=True)
 class ExternalIdentifier:
     """An optional provider-neutral reference, never a primary key."""
@@ -94,6 +105,22 @@ class TVProgress:
 
 
 @dataclass(frozen=True, slots=True)
+class MediaRequest:
+    """A profile's request and the latest observation from its provider."""
+
+    id: str
+    profile_id: str
+    media_id: str
+    request_type: MediaType
+    provider: str
+    provider_instance: str | None
+    external_request_id: str | None
+    status: RequestStatus
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class Library:
     """A consistent snapshot of local data."""
 
@@ -104,6 +131,7 @@ class Library:
     viewings: tuple[Viewing, ...] = ()
     ratings: tuple[Rating, ...] = ()
     tv_progress: tuple[TVProgress, ...] = ()
+    requests: tuple[MediaRequest, ...] = ()
 
 
 def validate_uuid(value: str) -> None:
@@ -223,3 +251,66 @@ def validate_library(library: Library) -> None:
         if progress_key in progress_keys:
             raise ValueError("Duplicate TV progress")
         progress_keys.add(progress_key)
+
+    request_ids: set[str] = set()
+    request_keys: set[tuple[str, str, str, str | None]] = set()
+    external_request_keys: set[tuple[str, str, str | None]] = set()
+    for request in library.requests:
+        validate_uuid(request.id)
+        if request.id in record_ids or request.id in request_ids:
+            raise ValueError("Duplicate request record ID")
+        request_ids.add(request.id)
+        record_ids.add(request.id)
+        media = check_owner(request.profile_id, request.media_id)
+        if (
+            not isinstance(request.request_type, MediaType)
+            or request.request_type is not media.media_type
+            or not isinstance(request.provider, str)
+            or not request.provider.strip()
+            or (
+                request.provider_instance is not None
+                and (
+                    not isinstance(request.provider_instance, str)
+                    or len(request.provider_instance) != 64
+                    or any(
+                        character not in "0123456789abcdef"
+                        for character in request.provider_instance
+                    )
+                )
+            )
+            or not isinstance(request.status, RequestStatus)
+        ):
+            raise ValueError("Invalid media request")
+        if request.external_request_id is not None:
+            if (
+                not isinstance(request.external_request_id, str)
+                or not request.external_request_id.isascii()
+                or not request.external_request_id.isdecimal()
+                or request.external_request_id.startswith("0")
+            ):
+                raise ValueError("Invalid external request ID")
+            external_key = (
+                request.provider,
+                request.external_request_id,
+                request.provider_instance,
+            )
+            if external_key in external_request_keys:
+                raise ValueError("Duplicate external request ID")
+            external_request_keys.add(external_key)
+        for timestamp in (request.created_at, request.updated_at):
+            validate_timestamp(timestamp)
+        if request.status in {
+            RequestStatus.PENDING,
+            RequestStatus.APPROVED,
+            RequestStatus.AVAILABLE,
+            RequestStatus.UNKNOWN,
+        }:
+            request_key = (
+                request.profile_id,
+                request.media_id,
+                request.provider,
+                request.provider_instance,
+            )
+            if request_key in request_keys:
+                raise ValueError("Duplicate active media request")
+            request_keys.add(request_key)

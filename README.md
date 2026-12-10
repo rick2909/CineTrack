@@ -4,10 +4,11 @@ CineTrack is an early Home Assistant custom integration for tracking films and
 TV. M0 provides configuration and an admin-only sidebar panel. M1 implements
 local tracking for one default profile. M2 exposes it through admin-only HA
 WebSocket commands and actions, plus aggregate sensors. M3 adds TMDB metadata.
-M6 adds regional streaming availability and subscription matching. The sidebar
-includes an overview, TMDB discovery, library, watchlist, media details,
-viewing history and Where to Watch. Requests, cards and Letterboxd are not implemented. See
-[the architecture](docs/architecture.md).
+M6 adds regional streaming availability and subscription matching. M7 adds an
+optional Jellyseerr connection for server search and movie/TV requests. The
+sidebar includes an overview, TMDB discovery, library, watchlist, media
+details, viewing history, Where to Watch and Requests. Lovelace cards and
+Letterboxd are not implemented. See [the architecture](docs/architecture.md).
 
 ## Local data
 
@@ -20,15 +21,16 @@ Storage is not encrypted by CineTrack. If data is corrupt or from an
 unsupported version, setup fails rather than overwriting it. For corruption,
 restore a backup; for a newer version, use a compatible CineTrack version or
 restore an appropriate backup.
-The version 1.1 profile-only Store is migrated to version 2.1 when loaded.
-Make an HA backup before upgrading: older CineTrack versions cannot read the
-new schema, and CineTrack does not create a separate migration backup.
-The migration validates the old data, preserves the profile and revision,
-and writes the complete new document atomically. Missing optional viewing and
-external-ID fields are accepted; missing required fields, unknown fields,
-invalid records, and unsupported versions fail without resetting the library.
-If a write cannot be verified, reload the integration and inspect or restore
-the Store from an HA backup before retrying.
+The current Store schema is 2.3. Supported upgrades run sequentially from
+version 1.1 to 2.1 to 2.2 to 2.3. They preserve existing records, add only
+the structures required by each schema, and write the complete migrated
+document atomically. Make an HA backup before upgrading: older CineTrack
+versions cannot read the new schema, and CineTrack does not create a separate
+migration backup. Missing optional viewing and external-ID fields are
+accepted; missing required fields, unknown fields, invalid records, and
+unsupported versions fail without resetting the library. If a write cannot
+be verified, reload the integration and inspect or restore the Store from an
+HA backup before retrying.
 
 The tracking service registers movies and TV shows using local UUIDs;
 manages independent library and watchlist membership, viewings, ratings, and
@@ -73,6 +75,38 @@ and may be incomplete.
 The panel displays the required TMDB logo and notice, “This product uses the
 TMDB API but is not endorsed or certified by TMDB,” alongside provider-backed
 views. There is no separate About/Credits page.
+
+## Jellyseerr requests
+
+Jellyseerr is optional; CineTrack's local library, tracking, and TMDB features
+continue to work without it. Configure a Jellyseerr server URL and API key
+during setup, or enable/update them under **Settings > Devices & services >
+CineTrack > Configure**. CineTrack validates the URL and key before saving.
+The key is stored in the Home Assistant config entry (not encrypted by
+CineTrack), is never sent to the frontend, and is omitted from diagnostics.
+HTTPS is recommended; plain HTTP is allowed for private local networks.
+
+The Requests view searches Jellyseerr, shows existing library/request state,
+and lists local request history. Movie and TV detail pages can submit a
+request; TV requests currently request all seasons. Approved means Jellyseerr
+approved the request, not that the title is already available. Availability is
+reported separately using Jellyseerr's media status.
+
+Before submitting, CineTrack checks Jellyseerr for an existing request or
+library copy and stores a local request intent. If submission times out or its
+response cannot be confirmed, the request remains **Outcome not confirmed**.
+CineTrack does not automatically retry. A later explicit action first
+reconciles that intent against Jellyseerr; if no matching request is found,
+the user may submit again. Local request observations remain in CineTrack's
+Store if Jellyseerr is disabled or its server settings change. Requests are
+associated with a fingerprint of their configured server; after changing
+servers, old observations remain visible but are not used to block or reconcile
+requests against the new server.
+
+The adapter follows the Jellyseerr/Seerr API v1 contract documented by the
+Seerr project. Individual Jellyseerr releases and custom reverse-proxy
+setups should be tested before deployment. CineTrack does not configure
+Radarr/Sonarr profiles, request 4K versions, or select individual TV seasons.
 
 The [HA API and action contract](docs/architecture.md#6-websocket-api-contracts)
 lists the commands, fields, events, and sensors. Actions require an admin user
@@ -147,6 +181,9 @@ match configured services.
 Rebuild and recopy the integration after changing frontend code, then hard
 refresh the browser. The Configure button can replace the key; leave it blank
 to retain the current key. Keys stay in HA configuration, not the bundle.
+When enabling Jellyseerr, enter both its base URL and API key; its API key can
+be left blank when retaining an existing credential. Disable it in Configure
+to remove the provider connection without deleting request history.
 
 ## Publishing
 

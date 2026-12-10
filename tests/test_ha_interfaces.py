@@ -16,17 +16,30 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.cinetrack.const import (
+    CONF_JELLYSEERR_API_KEY,
+    CONF_JELLYSEERR_URL,
     CONF_SUBSCRIPTION_PROVIDER_IDS,
     CONF_TMDB_API_KEY,
     CONF_WATCH_REGION,
     DOMAIN,
+)
+from custom_components.cinetrack.jellyseerr import (
+    JellyseerrNotFoundError,
+    JellyseerrRequest,
+    JellyseerrSearchResult,
+    JellyseerrTitleStatus,
+    RemoteLibraryStatus,
+    RemoteRequestStatus,
+)
+from custom_components.cinetrack.jellyseerr_runtime import (
+    set_request_service,
 )
 from custom_components.cinetrack.metadata import (
     MetadataRateLimitError,
     ProviderAvailability,
     WatchProvider,
 )
-from custom_components.cinetrack.models import MediaType
+from custom_components.cinetrack.models import ExternalIdentifier, MediaType
 from custom_components.cinetrack.provider_runtime import get_provider
 from custom_components.cinetrack.storage import StorageError
 from custom_components.cinetrack.tracking import TrackingService
@@ -176,6 +189,153 @@ async def test_availability_websocket_uses_region_and_subscription_preferences(
     )
     assert not invalid_override["success"]
     assert invalid_override["error"]["code"] == "invalid_format"
+
+
+async def test_jellyseerr_websocket_search_status_and_request_workflow(
+    hass, hass_ws_client, entry
+) -> None:
+    hass.config_entries.async_update_entry(
+        entry,
+        data={
+            **entry.data,
+            CONF_JELLYSEERR_URL: "https://media.example",
+            CONF_JELLYSEERR_API_KEY: "private-jelly-key",
+        },
+    )
+    set_request_service(
+        hass,
+        entry.entry_id,
+        entry.runtime_data,
+        "https://media.example",
+        "private-jelly-key",
+    )
+    ws = await hass_ws_client()
+    overview = (await send(ws, "overview", config_entry_id=entry.entry_id))["result"]
+    profile_id = overview["profile"]["id"]
+    item = JellyseerrSearchResult(
+        MediaType.MOVIE,
+        "42",
+        "Film",
+        "Summary",
+        "2025-01-02",
+        "/poster.jpg",
+        RemoteLibraryStatus.NOT_FOUND,
+        None,
+    )
+    with patch(
+        "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_search",
+        new_callable=AsyncMock,
+        return_value=(item,),
+    ):
+        search = await send(
+            ws, "jellyseerr/search", config_entry_id=entry.entry_id, query="Film"
+        )
+    assert search["success"]
+    assert search["result"]["items"][0]["external_id"] == "42"
+    assert "private-jelly-key" not in str(search)
+
+    media = await TrackingService(entry.runtime_data).async_create_media(
+        MediaType.MOVIE,
+        "Film",
+        external_ids=(ExternalIdentifier("tmdb", "42"),),
+        expected_revision=0,
+    )
+    with patch(
+        "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_get_title_status",
+        new_callable=AsyncMock,
+        return_value=JellyseerrTitleStatus(
+            MediaType.MOVIE, "42", RemoteLibraryStatus.NOT_FOUND, None
+        ),
+    ), patch(
+        "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_create_request",
+        new_callable=AsyncMock,
+        return_value=JellyseerrRequest(
+            "81",
+            RemoteRequestStatus.PENDING,
+            RemoteLibraryStatus.UNKNOWN,
+            None,
+            None,
+        ),
+    ) as create:
+        created = await send(
+            ws,
+            "request/create",
+            config_entry_id=entry.entry_id,
+            profile_id=profile_id,
+            expected_revision=media.revision,
+            media_id=media.value.id,
+        )
+    assert created["success"]
+    assert created["result"]["value"]["status"] == "pending"
+    assert create.await_count == 1
+    with patch(
+        "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_get_title_status",
+        new_callable=AsyncMock,
+        return_value=JellyseerrTitleStatus(
+            MediaType.MOVIE,
+            "42",
+            RemoteLibraryStatus.NOT_FOUND,
+            None,
+        ),
+    ):
+        status = await send(
+            ws,
+            "jellyseerr/status",
+            config_entry_id=entry.entry_id,
+            profile_id=profile_id,
+            media_type="movie",
+            external_id="42",
+        )
+    assert status["success"]
+    assert status["result"]["status"]["local_request_status"] == "pending"
+
+    requests = await send(
+        ws, "requests", config_entry_id=entry.entry_id, profile_id=profile_id
+    )
+    assert requests["success"]
+    assert requests["result"]["items"][0]["media"]["id"] == media.value.id
+    assert "provider_instance" not in requests["result"]["items"][0]["request"]
+    with patch(
+        "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_get_title_status",
+        new_callable=AsyncMock,
+        return_value=JellyseerrTitleStatus(
+            MediaType.MOVIE, "42", RemoteLibraryStatus.NOT_FOUND, None
+        ),
+    ), patch(
+        "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_get_request",
+        new_callable=AsyncMock,
+        side_effect=JellyseerrNotFoundError("missing"),
+    ):
+        refreshed = await send(
+            ws,
+            "requests/refresh",
+            config_entry_id=entry.entry_id,
+            profile_id=profile_id,
+            request_id=requests["result"]["items"][0]["request"]["id"],
+        )
+    assert refreshed["success"]
+    assert refreshed["result"]["value"]["status"] == "failed"
+    invalid = await send(
+        ws,
+        "request/create",
+        config_entry_id=entry.entry_id,
+        profile_id=profile_id,
+        expected_revision=created["result"]["revision"],
+        media_id="not-a-uuid",
+    )
+    assert not invalid["success"]
+    assert invalid["error"]["code"] == "invalid_format"
+
+
+async def test_jellyseerr_endpoints_report_unconfigured_without_secrets(
+    hass, hass_ws_client, entry
+) -> None:
+    ws = await hass_ws_client()
+    search = await send(
+        ws, "jellyseerr/search", config_entry_id=entry.entry_id, query="Film"
+    )
+    assert search["success"]
+    assert search["result"] == {"configured": False, "items": []}
 
 
 async def test_websocket_tracking_and_validation(hass, hass_ws_client, entry) -> None:

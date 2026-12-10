@@ -3,9 +3,11 @@
     "step": {
       "user": {
         "title": "Set up CineTrack",
-        "description": "Enter your TMDB v3 API key. CineTrack validates it with TMDB and stores it in Home Assistant configuration.",
+        "description": "Enter your TMDB v3 API key. Optionally add Jellyseerr using its server URL and API key. Credentials are stored in Home Assistant configuration.",
         "data": {
-          "tmdb_api_key": "TMDB API key"
+          "tmdb_api_key": "TMDB API key",
+          "jellyseerr_url": "Jellyseerr server URL (optional)",
+          "jellyseerr_api_key": "Jellyseerr API key (optional)"
         }
       }
     },
@@ -14,7 +16,13 @@
       "invalid_auth": "The TMDB API key was rejected.",
       "cannot_connect": "Could not connect to TMDB.",
       "rate_limited": "TMDB is rate limiting requests. Try again later.",
-      "provider_error": "TMDB returned an unexpected response."
+      "provider_error": "TMDB returned an unexpected response.",
+      "jellyseerr_credentials_required": "Enter both a Jellyseerr server URL and API key, or leave both blank.",
+      "invalid_jellyseerr_url": "Enter a valid HTTP or HTTPS Jellyseerr server URL.",
+      "jellyseerr_invalid_auth": "The Jellyseerr API key was rejected.",
+      "jellyseerr_cannot_connect": "Could not connect to Jellyseerr.",
+      "jellyseerr_rate_limited": "Jellyseerr is rate limiting requests. Try again later.",
+      "jellyseerr_provider_error": "Jellyseerr returned an unexpected response."
     },
     "abort": {
       "already_configured": "CineTrack is already configured."
@@ -32,10 +40,13 @@
     "step": {
       "init": {
         "title": "CineTrack options",
-        "description": "Set your watch region using its two-letter ISO country code and optionally enter a replacement TMDB API key.",
+        "description": "Set your watch region, optionally replace the TMDB API key, and enable or update Jellyseerr. Leave the Jellyseerr API key blank to retain it.",
         "data": {
           "tmdb_api_key": "New TMDB API key",
-          "watch_region": "Watch region (for example NL)"
+          "watch_region": "Watch region (for example NL)",
+          "jellyseerr_enabled": "Use Jellyseerr",
+          "jellyseerr_url": "Jellyseerr server URL",
+          "jellyseerr_api_key": "Jellyseerr API key (blank keeps current)"
         }
       },
       "subscriptions": {
@@ -52,7 +63,14 @@
       "invalid_auth": "The TMDB API key was rejected.",
       "cannot_connect": "Could not connect to TMDB.",
       "rate_limited": "TMDB is rate limiting requests. Try again later.",
-      "provider_error": "TMDB returned an unexpected response."
+      "provider_error": "TMDB returned an unexpected response.",
+      "invalid_jellyseerr_settings": "Choose whether Jellyseerr is enabled.",
+      "jellyseerr_credentials_required": "Enter both a Jellyseerr server URL and API key.",
+      "invalid_jellyseerr_url": "Enter a valid HTTP or HTTPS Jellyseerr server URL.",
+      "jellyseerr_invalid_auth": "The Jellyseerr API key was rejected.",
+      "jellyseerr_cannot_connect": "Could not connect to Jellyseerr.",
+      "jellyseerr_rate_limited": "Jellyseerr is rate limiting requests. Try again later.",
+      "jellyseerr_provider_error": "Jellyseerr returned an unexpected response."
     }
   }
 }

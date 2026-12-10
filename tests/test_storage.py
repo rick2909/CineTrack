@@ -63,6 +63,35 @@ def legacy_store() -> dict:
     }
 
 
+@pytest.fixture
+def schema_2_1_store() -> dict:
+    """A tracking-schema Store before persisted requests were introduced."""
+    return {
+        "version": 2,
+        "minor_version": 1,
+        "key": STORAGE_KEY,
+        "data": {
+            "revision": 4,
+            "default_profile": {
+                "id": "73025e90-caa8-456a-a2c9-7cdd39799c2e",
+                "name": "Home",
+            },
+            "media": [
+                {
+                    "id": "c1be5d34-9b26-41d7-891c-d572b34e896b",
+                    "media_type": "movie",
+                    "title": "Saved film",
+                    "external_ids": [{"namespace": "tmdb", "value": "42"}],
+                }
+            ],
+            "collections": [],
+            "viewings": [],
+            "ratings": [],
+            "tv_progress": [],
+        },
+    }
+
+
 async def test_storage_persists_revision_and_default_profile(
     real_hass: HomeAssistant, tmp_path: Path
 ) -> None:
@@ -205,6 +234,74 @@ async def test_version_one_store_is_migrated_without_losing_profile(
     )
     assert saved["data"]["default_profile"] == legacy_store["data"]["default_profile"]
     assert saved["data"]["revision"] == legacy_store["data"]["revision"]
+
+
+async def test_schema_2_1_migration_adds_requests_without_changing_user_data(
+    real_hass: HomeAssistant,
+    tmp_path: Path,
+    schema_2_1_store: dict,
+) -> None:
+    path = tmp_path / ".storage" / STORAGE_KEY
+    path.parent.mkdir(exist_ok=True)
+    original_data = json.loads(json.dumps(schema_2_1_store["data"]))
+    path.write_text(json.dumps(schema_2_1_store), encoding="utf-8")
+
+    with patch(
+        "homeassistant.helpers.json.write_utf8_file_atomic",
+        wraps=write_utf8_file_atomic,
+    ) as writer:
+        library = await LibraryRepository(real_hass).async_load()
+
+    assert writer.call_count == 1
+    assert library.revision == 4
+    assert library.default_profile.name == "Home"
+    assert library.media[0].title == "Saved film"
+    assert library.requests == ()
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert (saved["version"], saved["minor_version"]) == (
+        STORAGE_VERSION,
+        STORAGE_MINOR_VERSION,
+    )
+    assert saved["data"]["requests"] == []
+    saved["data"].pop("requests")
+    assert saved["data"] == original_data
+
+
+async def test_schema_2_2_migration_retains_request_without_server_identity(
+    real_hass: HomeAssistant,
+    tmp_path: Path,
+    schema_2_1_store: dict,
+) -> None:
+    """Old observations remain visible but cannot be reconciled to a new server."""
+    store = json.loads(json.dumps(schema_2_1_store))
+    store["minor_version"] = 2
+    store["data"]["requests"] = [
+        {
+            "id": "23025e90-caa8-456a-a2c9-7cdd39799c2e",
+            "profile_id": store["data"]["default_profile"]["id"],
+            "media_id": store["data"]["media"][0]["id"],
+            "request_type": "movie",
+            "provider": "jellyseerr",
+            "external_request_id": "81",
+            "status": "pending",
+            "created_at": "2026-12-10T10:00:00+00:00",
+            "updated_at": "2026-12-10T10:00:00+00:00",
+        }
+    ]
+    path = tmp_path / ".storage" / STORAGE_KEY
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(store), encoding="utf-8")
+
+    library = await LibraryRepository(real_hass).async_load()
+
+    assert library.requests[0].status.value == "pending"
+    assert library.requests[0].provider_instance is None
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert (saved["version"], saved["minor_version"]) == (
+        STORAGE_VERSION,
+        STORAGE_MINOR_VERSION,
+    )
+    assert saved["data"]["requests"][0]["provider_instance"] is None
 
 
 async def test_failed_migration_preserves_original_store(

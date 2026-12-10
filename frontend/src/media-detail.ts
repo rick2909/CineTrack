@@ -6,6 +6,7 @@ import {
   type AvailabilityDetails,
   type AvailabilityProvider,
   type LocalDetails,
+  type JellyseerrStatus,
   type MediaCard,
   type MetadataDetails,
 } from "./client";
@@ -18,6 +19,8 @@ type DetailAction =
   | { action: "record-viewing"; watchedAt: string; season?: number; episode?: number }
   | { action: "progress"; season: number; episode: number }
   | { action: "availability-refresh" }
+  | { action: "request" }
+  | { action: "request-refresh"; requestId: string }
   | { action: "edit-viewing"; viewingId: string; watchedAt: string }
   | { action: "remove-viewing"; viewingId: string };
 
@@ -27,8 +30,11 @@ export class CineTrackMediaDetail extends LitElement {
     local: { attribute: false },
     metadata: { attribute: false },
     availability: { attribute: false },
+    jellyseerr: { attribute: false },
     availabilityState: { type: String },
     availabilityError: { type: String },
+    jellyseerrState: { type: String },
+    jellyseerrError: { type: String },
     busy: { type: Boolean },
   };
 
@@ -36,8 +42,11 @@ export class CineTrackMediaDetail extends LitElement {
   declare local?: LocalDetails;
   declare metadata?: MetadataDetails;
   declare availability?: AvailabilityDetails;
+  declare jellyseerr?: JellyseerrStatus;
   declare availabilityState: "idle" | "loading" | "ready" | "error";
   declare availabilityError?: string;
+  declare jellyseerrState: "idle" | "loading" | "ready" | "unconfigured" | "error";
+  declare jellyseerrError?: string;
   declare busy: boolean;
 
   constructor() {
@@ -178,6 +187,19 @@ export class CineTrackMediaDetail extends LitElement {
     const availabilityStale = this.availability
       ? availabilityIsStale(this.availability)
       : false;
+    const requestStatus = this.jellyseerr?.local_request_status ??
+      this.jellyseerr?.request_status ?? null;
+    const activeRequest = ["pending", "approved", "available", "unknown"].includes(
+      requestStatus ?? "",
+    );
+    const requestLabels: Record<string, string> = {
+      pending: "Pending approval",
+      approved: "Approved, not yet available",
+      declined: "Declined",
+      available: "Available",
+      failed: "Failed",
+      unknown: "Outcome not confirmed",
+    };
     return html`
       ${backdrop ? html`<img class="backdrop" src=${backdrop} alt="" loading="lazy" referrerpolicy="no-referrer">` : nothing}
       <div class="hero">
@@ -199,6 +221,54 @@ export class CineTrackMediaDetail extends LitElement {
         </div>
       </div>
       <div class="sections">
+        <section class="jellyseerr" aria-label="Jellyseerr request status">
+          <h2>Media server requests</h2>
+          ${this.jellyseerrState === "loading"
+            ? html`<p role="status">Checking Jellyseerr…</p>`
+            : nothing}
+          ${this.jellyseerrState === "unconfigured"
+            ? html`<p class="muted">Jellyseerr is optional and is not configured. Set it up in Settings › Devices & services › CineTrack › Configure.</p>`
+            : nothing}
+          ${this.jellyseerrState === "error"
+            ? html`<p class="muted" role="alert">${this.jellyseerrError ?? "Jellyseerr is unavailable. Local CineTrack tracking is unaffected."}</p>`
+            : nothing}
+          ${this.jellyseerrState === "ready" && this.jellyseerr?.configured
+            ? html`
+              <p class="muted">
+                Library status: ${this.jellyseerr.library_status === "available"
+                  ? "Available"
+                  : this.jellyseerr.library_status === "partially_available"
+                    ? "Partially available"
+                    : this.jellyseerr.library_status === "processing"
+                      ? "Being added"
+                      : this.jellyseerr.library_status === "pending"
+                        ? "Pending in the media server"
+                        : this.jellyseerr.library_status === "removed"
+                          ? "Previously removed"
+                          : "Not in the library"}
+              </p>
+              ${requestStatus
+                ? html`<p class="muted">Request status: ${requestLabels[requestStatus] ?? "Unknown"}</p>`
+                : nothing}
+              ${requestStatus === "unknown"
+                ? html`<p class="muted" role="status">CineTrack will reconcile this uncertain request before another submission.</p>`
+                : nothing}
+              ${this.jellyseerr.local_request_id
+                ? html`<button class="action" ?disabled=${this.busy}
+                    @click=${() => this.emit({
+                      action: "request-refresh",
+                      requestId: this.jellyseerr!.local_request_id!,
+                    })}>Refresh request status</button>`
+                : nothing}
+              ${!this.jellyseerr.already_in_library && !activeRequest
+                ? html`<button class="action primary" ?disabled=${this.busy || !tmdbId}
+                    @click=${() => this.emit({ action: "request" })}>
+                    Request ${this.media.media_type === "movie" ? "movie" : "TV show"}
+                  </button>`
+                : nothing}
+            `
+            : nothing}
+        </section>
         <section class="availability" aria-label="Streaming availability">
           <h2>Where to watch</h2>
           <p class="muted availability-status">Region: ${this.availability?.region ?? "your configured region"}</p>

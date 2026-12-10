@@ -6,6 +6,7 @@ export interface Hass {
 
 export type MediaType = "movie" | "tv";
 export type CollectionKind = "library" | "watchlist";
+export type RequestStatus = "pending" | "approved" | "declined" | "available" | "failed" | "unknown";
 
 export interface ExternalIdentifier {
   namespace: string;
@@ -72,6 +73,54 @@ export interface LocalDetails {
   in_library: boolean;
   in_watchlist: boolean;
   viewings: Viewing[];
+}
+
+export interface MediaRequest {
+  id: string;
+  profile_id: string;
+  media_id: string;
+  request_type: MediaType;
+  provider: string;
+  external_request_id: string | null;
+  status: RequestStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RequestHistoryItem {
+  request: MediaRequest;
+  media: Media;
+}
+
+export type JellyseerrLibraryStatus =
+  | "not_found"
+  | "unknown"
+  | "pending"
+  | "processing"
+  | "partially_available"
+  | "available"
+  | "removed";
+
+export type JellyseerrRequestStatus = "pending" | "approved" | "declined" | "unknown";
+
+export interface JellyseerrStatus {
+  configured: boolean;
+  local_request_status?: RequestStatus | null;
+  local_request_id?: string | null;
+  library_status?: JellyseerrLibraryStatus;
+  already_in_library?: boolean;
+  request_status?: JellyseerrRequestStatus | null;
+}
+
+export interface JellyseerrSearchResult extends MediaCard {
+  media_type: MediaType;
+  external_id: string;
+  title: string;
+  overview: string | null;
+  release_date: string | null;
+  poster_path: string | null;
+  library_status: JellyseerrLibraryStatus;
+  request_status: JellyseerrRequestStatus | null;
 }
 
 export interface MetadataReference {
@@ -153,6 +202,37 @@ export interface MutationResult<T> {
 
 export function getOverview(hass: Hass, entryId: string): Promise<Overview> {
   return hass.callWS({ type: "cinetrack/v1/overview", config_entry_id: entryId });
+}
+
+export async function getRequests(
+  hass: Hass, entryId: string, profileId: string,
+): Promise<RequestHistoryItem[]> {
+  const result = await query<RequestHistoryItem>(hass, "requests", entryId, profileId);
+  return result.items;
+}
+
+export async function searchJellyseerr(
+  hass: Hass, entryId: string, queryText: string,
+): Promise<{ configured: boolean; items: JellyseerrSearchResult[] }> {
+  const result = await hass.callWS<{ configured: boolean; items: JellyseerrSearchResult[] }>({
+    type: "cinetrack/v1/jellyseerr/search",
+    config_entry_id: entryId,
+    query: queryText,
+  });
+  return result;
+}
+
+export async function getJellyseerrStatus(
+  hass: Hass, entryId: string, profileId: string, mediaType: MediaType, externalId: string,
+): Promise<JellyseerrStatus> {
+  const result = await hass.callWS<{ status: JellyseerrStatus }>({
+    type: "cinetrack/v1/jellyseerr/status",
+    config_entry_id: entryId,
+    profile_id: profileId,
+    media_type: mediaType,
+    external_id: externalId,
+  });
+  return result.status;
 }
 
 export async function getCollection(
@@ -254,6 +334,25 @@ export async function getAvailability(
     refresh,
   });
   return result.availability;
+}
+
+export async function createRequest(
+  hass: Hass, entryId: string, profileId: string, revision: number, mediaId: string,
+): Promise<MutationResult<MediaRequest>> {
+  return mutate<MediaRequest>(
+    hass, "request/create", entryId, profileId, revision, { media_id: mediaId },
+  );
+}
+
+export async function refreshRequest(
+  hass: Hass, entryId: string, profileId: string, requestId: string,
+): Promise<MutationResult<MediaRequest>> {
+  return hass.callWS({
+    type: "cinetrack/v1/requests/refresh",
+    config_entry_id: entryId,
+    profile_id: profileId,
+    request_id: requestId,
+  });
 }
 
 export async function query<T>(

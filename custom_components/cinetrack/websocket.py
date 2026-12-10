@@ -8,6 +8,16 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
 from .api import COMMANDS, execute
+from .jellyseerr import (
+    JellyseerrAuthenticationError,
+    JellyseerrNotConfiguredError,
+    JellyseerrNotFoundError,
+    JellyseerrOutcomeUnknown,
+    JellyseerrRateLimitError,
+    JellyseerrResponseError,
+    JellyseerrServerChangedError,
+    JellyseerrUnavailableError,
+)
 from .metadata import (
     MetadataAuthenticationError,
     MetadataNotFoundError,
@@ -39,6 +49,40 @@ async def _handle(
     except MetadataResponseError:
         connection.send_error(
             msg["id"], "provider_error", "TMDB returned an invalid response"
+        )
+    except JellyseerrNotConfiguredError:
+        connection.send_error(
+            msg["id"], "provider_not_configured", "Jellyseerr is not configured"
+        )
+    except JellyseerrAuthenticationError:
+        connection.send_error(
+            msg["id"], "provider_auth", "Jellyseerr API key was rejected"
+        )
+    except JellyseerrRateLimitError:
+        connection.send_error(
+            msg["id"], "rate_limited", "Jellyseerr rate limit reached"
+        )
+    except JellyseerrUnavailableError:
+        connection.send_error(
+            msg["id"], "provider_unavailable", "Jellyseerr is unavailable"
+        )
+    except JellyseerrOutcomeUnknown:
+        connection.send_error(
+            msg["id"],
+            "request_outcome_unknown",
+            "Jellyseerr request outcome is unknown; refresh status before retrying",
+        )
+    except JellyseerrNotFoundError:
+        connection.send_error(msg["id"], "not_found", "Jellyseerr request not found")
+    except JellyseerrServerChangedError:
+        connection.send_error(
+            msg["id"],
+            "provider_configuration_changed",
+            "Request belongs to a different Jellyseerr server",
+        )
+    except JellyseerrResponseError:
+        connection.send_error(
+            msg["id"], "provider_error", "Jellyseerr returned an invalid response"
         )
     except HomeAssistantError:
         connection.send_error(
