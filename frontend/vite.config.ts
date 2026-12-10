@@ -1,14 +1,17 @@
 import { defineConfig } from "vite";
 import { fileURLToPath } from "node:url";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   build: {
     outDir: fileURLToPath(new URL("../custom_components/cinetrack/frontend", import.meta.url)),
-    emptyOutDir: true,
+    emptyOutDir: mode !== "cards",
     lib: {
-      entry: fileURLToPath(new URL("./src/cinetrack-panel.ts", import.meta.url)),
+      entry: fileURLToPath(new URL(
+        mode === "cards" ? "./src/cinetrack-cards.ts" : "./src/cinetrack-panel.ts",
+        import.meta.url,
+      )),
       formats: ["es"],
-      fileName: () => "cinetrack-panel.js",
+      fileName: () => mode === "cards" ? "cinetrack-cards.js" : "cinetrack-panel.js",
     },
   },
-});
+}));

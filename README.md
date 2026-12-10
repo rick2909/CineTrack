@@ -8,7 +8,7 @@ M6 adds regional streaming availability and subscription matching. M7 adds an
 optional Jellyseerr connection for server search and movie/TV requests. The
 sidebar includes an overview, TMDB discovery, library, watchlist, media
 details, viewing history, Where to Watch and Requests. M8 provides assisted
-Letterboxd links and diary import. Lovelace cards are not implemented. See
+Letterboxd links and diary import. M9 adds optional dashboard cards. See
 [the architecture](docs/architecture.md).
 
 ## Local data
@@ -171,6 +171,53 @@ user's IP address to that host. The TMDB logo and required attribution notice
 appear where provider metadata is displayed. The panel inherits HA theme
 variables and adapts to its available width.
 
+## Optional dashboard cards
+
+The sidebar remains the primary interface. After installing CineTrack and
+setting it up, add `/cinetrack_static/cinetrack-cards.js` as a **JavaScript
+module** under **Settings > Dashboards > Resources** (enable advanced mode if
+Resources is hidden), then refresh the browser. In YAML-managed dashboards,
+add this module URL under your Lovelace `resources`. HA safe mode does not load
+custom resources. After an update, hard-refresh or change the resource URL's
+query string (for example `?v=2`) to bypass browser caches.
+
+In the dashboard editor, choose **Add card** and select a CineTrack card. Its
+visual editor offers a title, media-type filter, and item limit; the random
+card offers a library/watchlist source instead of a limit. No media or config
+entry IDs need to be entered. YAML types are:
+
+| Type | Shows |
+| --- | --- |
+| `custom:cinetrack-watchlist-card` | Recently added watchlist titles |
+| `custom:cinetrack-recently-watched-card` | Recent viewing sessions, including rewatches |
+| `custom:cinetrack-subscriptions-card` | Library and watchlist titles with matching subscription offers |
+| `custom:cinetrack-random-card` | A randomly selected library or watchlist title |
+| `custom:cinetrack-requests-card` | Pending, approved, and uncertain local Jellyseerr observations |
+
+For example:
+
+```yaml
+type: custom:cinetrack-watchlist-card
+title: My watchlist
+limit: 5
+media_type: movie
+```
+
+`limit` is 1–20 (default 5), `media_type` is `all`, `movie`, or `tv`
+(default `all`), and the random card's `source` is `both`, `library`, or
+`watchlist` (default `both`). Cards discover the single loaded CineTrack
+integration and use its authenticated, administrator-only WebSocket API.
+Non-admin dashboard users will see an error rather than personal data; do not
+rely on hiding a dashboard for access control. Cards refresh on reconnect or
+on their Refresh button, not continuously.
+
+The subscription card checks up to 40 distinct library/watchlist titles with
+TMDB IDs in batches of four. It reports failed, stale, and unchecked results;
+an empty card does not prove a title is unavailable. Requests show last-known
+local status; reconcile them in the sidebar. A continue-watching card is not
+available: TV progress records a position but cannot establish whether a show
+is incomplete or finished.
+
 ## Local development
 
 Use Node.js 26.x with npm 12.2.3 or later, and Python 3.13. The provisional
@@ -195,8 +242,8 @@ npm test
 npm run build
 ```
 
-The Vite build writes the production module to
-`custom_components/cinetrack/frontend/`. Commit the generated module together
+The Vite build writes the panel and cards production modules to
+`custom_components/cinetrack/frontend/`. Commit the generated modules together
 with frontend changes: HACS installs the integration directory, not the
 frontend source. CI rebuilds and checks that the committed module is current.
 Do not put credentials or other private files in that public asset directory.

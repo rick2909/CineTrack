@@ -24,6 +24,7 @@ jobs:
       - name: Check committed bundle
         run: |
           git ls-files --error-unmatch custom_components/cinetrack/frontend/cinetrack-panel.js
+          git ls-files --error-unmatch custom_components/cinetrack/frontend/cinetrack-cards.js
           git diff --exit-code -- custom_components/cinetrack/frontend
 
   python:

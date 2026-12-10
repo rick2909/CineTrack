@@ -1,9 +1,9 @@
 # CineTrack technical architecture
 
-Status: M0–M8 are implemented, including local tracking, HA interfaces, TMDB
+Status: M0–M8 and five M9 cards are implemented, including local tracking, HA interfaces, TMDB
 metadata and watch availability, the panel, optional Jellyseerr requests,
-and assisted Letterboxd links and diary import. Lovelace cards and additional
-models remain proposals. See the [README](../README.md).
+assisted Letterboxd links and diary import, and optional Lovelace cards.
+Additional models remain proposals. See the [README](../README.md).
 
 ## 1. System architecture
 
@@ -88,11 +88,11 @@ more than this sketch. Avoid importing frontend or HA code into the domain.
   HA process, avoid duplicates on reload, and keep only public build assets
   under them. Unload platforms, subscriptions, timers and owned tasks; avoid
   closing HA's shared HTTP session. Keep persisted data on reload/disable.
-- Set up optional cards as a separate JavaScript module and dashboard
-  resource; panel registration does not register a dashboard resource. Give
-  users explicit UI/YAML resource setup instructions and cache-busting release
-  URLs. Test panel/card loading together without duplicate custom-element
-  definitions. HA safe mode does not load dashboard resources.
+- Optional cards ship as a separate JavaScript module and manually registered
+  dashboard resource; panel registration does not register that resource.
+  The README documents UI/YAML setup and cache busting. The card and panel
+  modules guard their custom-element registrations. HA safe mode does not
+  load dashboard resources.
 - Run all I/O asynchronously; move genuinely blocking work to HA's executor.
   Poll only when needed, with bounded timeouts, concurrency, backoff and
   cancellation. A coordinator is appropriate for shared provider-backed
@@ -434,7 +434,15 @@ registrations remain process-wide.
   optimistic writes, or shared reactive client store are implemented. Handle
   HA's frequent `hass` updates without rerendering unrelated content.
 - Dashboard cards validate `setConfig`, receive `hass`, expose appropriate
-  sizing, and unsubscribe when removed. Optional card resource installation
+  sizing, and invalidate in-flight requests when removed. The watchlist,
+  recent viewings, subscriptions, random selection and request cards use the
+  existing admin-only WebSocket API. They discover the single loaded config
+  entry through HA, query the default profile, and refresh explicitly or on
+  reconnection. Subscription checks are limited to 40 distinct titles, with
+  four requests at a time; missing IDs, failures and expired results are not
+  treated as proof of unavailability. Request states are local observations.
+  A continue-watching card is not implemented because TV progress cannot
+  distinguish incomplete from completed shows. Optional card resource installation
   is independent of panel registration. Use `ha-card` cautiously: HA notes
   that `ha-*` components are not a stable public library; avoid reliance on
   undocumented components and check helper availability across supported
@@ -539,7 +547,7 @@ Future implementation should also provide:
 | Letterboxd assistance | Manual links and diary import are implemented; validate against representative official exports, and revisit conservative same-day duplicate handling if users need multiple imported viewings on one day. |
 | Data contract completeness | The local v1 commands are exposed; define pagination and future request selections/versioning. Request submission currently uses explicit reconciliation, not automatic retry or a remote idempotency key. |
 | Storage scale and recovery | Establish data size and latency budgets, migration backup UX, portable export/restore and the threshold for moving beyond a single Store document. |
-| Dashboard distribution | Decide resource installation instructions versus supported automation, and release asset/version strategy for UI and YAML modes. |
+| Dashboard distribution | Resource registration is manual for UI/YAML dashboards; automatic resource management and a release asset/version strategy remain open. |
 | Action/entity privacy | Decide which aggregate entities and actions are useful, whether their recorded states are acceptable, and how no-user automation contexts are authorized. |
 
 ## Official references

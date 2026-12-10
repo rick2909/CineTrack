@@ -35,6 +35,27 @@ async def test_setup_unload_and_reload(
     response = await client.get("/cinetrack_static/cinetrack-panel.js")
     assert response.status == 200
     assert "cinetrack-panel" in await response.text()
+    cards = await client.get("/cinetrack_static/cinetrack-cards.js")
+    assert cards.status == 200
+    assert "cinetrack-watchlist-card" in await cards.text()
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_dashboard_entry_discovery(hass: HomeAssistant, hass_ws_client) -> None:
+    """The dashboard can discover a loaded entry using HA's websocket API."""
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_TMDB_API_KEY: "private-key"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+
+    ws = await hass_ws_client()
+    await ws.send_json_auto_id({"type": "config_entries/get", "domain": DOMAIN})
+    result = await ws.receive_json()
+    assert result["success"]
+    assert any(
+        item["entry_id"] == entry.entry_id and item["state"] == "loaded"
+        for item in result["result"]
+    )
+    assert "private-key" not in str(result)
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
