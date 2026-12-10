@@ -43,13 +43,19 @@ def _request_status(
     remote: JellyseerrRequest | None,
     library_status: RemoteLibraryStatus,
 ) -> RequestStatus:
-    if library_status in {
-        RemoteLibraryStatus.AVAILABLE,
-        RemoteLibraryStatus.PARTIALLY_AVAILABLE,
-    } or remote is not None and remote.library_status in {
-        RemoteLibraryStatus.AVAILABLE,
-        RemoteLibraryStatus.PARTIALLY_AVAILABLE,
-    }:
+    if (
+        library_status
+        in {
+            RemoteLibraryStatus.AVAILABLE,
+            RemoteLibraryStatus.PARTIALLY_AVAILABLE,
+        }
+        or remote is not None
+        and remote.library_status
+        in {
+            RemoteLibraryStatus.AVAILABLE,
+            RemoteLibraryStatus.PARTIALLY_AVAILABLE,
+        }
+    ):
         return RequestStatus.AVAILABLE
     if remote is None:
         return RequestStatus.UNKNOWN
@@ -102,11 +108,15 @@ class RequestService:
     """Prevent duplicate submissions and reconcile uncertain remote outcomes."""
 
     def __init__(
-        self, repository: LibraryRepository, provider: JellyseerrClient
+        self,
+        repository: LibraryRepository,
+        provider: JellyseerrClient,
+        *,
+        lock: asyncio.Lock | None = None,
     ) -> None:
         self._repository = repository
         self._provider = provider
-        self._lock = asyncio.Lock()
+        self._lock = lock if lock is not None else asyncio.Lock()
 
     @property
     def provider_instance(self) -> str:
@@ -362,9 +372,7 @@ class RequestService:
                     True,
                 )
             except JellyseerrError:
-                await self._update(
-                    intent.value, RequestStatus.FAILED, None
-                )
+                await self._update(intent.value, RequestStatus.FAILED, None)
                 raise
 
             updated = await self._update(

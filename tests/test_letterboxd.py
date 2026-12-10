@@ -139,6 +139,9 @@ async def test_matching_uses_prior_year_and_exact_uri_as_hints(hass):
         "Name,Year,Watched Date,Letterboxd URI\n"
         "Alternate title,1999,2025-01-01,https://boxd.it/abc\n"
     )
-    assert preview(await repo.async_load(), profile, renamed, ZONE)[0]["candidates"][
-        0
-    ]["id"] == media.value.id
+    assert (
+        preview(await repo.async_load(), profile, renamed, ZONE)[0]["candidates"][0][
+            "id"
+        ]
+        == media.value.id
+    )

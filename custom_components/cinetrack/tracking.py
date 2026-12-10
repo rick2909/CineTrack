@@ -180,7 +180,11 @@ class TrackingService:
         elif command == "requests":
             media_by_id = {media.id: media for media in library.media}
             requests = sorted(
-                (request for request in library.requests if request.profile_id == profile),
+                (
+                    request
+                    for request in library.requests
+                    if request.profile_id == profile
+                ),
                 key=lambda request: (request.created_at, request.id),
                 reverse=True,
             )

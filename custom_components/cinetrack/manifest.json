@@ -1,12 +1,13 @@
 {
   "domain": "cinetrack",
   "name": "CineTrack",
-  "codeowners": [],
+  "codeowners": ["@rick2909"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
-  "documentation": "https://www.home-assistant.io/",
+  "documentation": "https://github.com/rick2909/CineTrack",
   "integration_type": "service",
   "iot_class": "calculated",
+  "issue_tracker": "https://github.com/rick2909/CineTrack/issues",
   "single_config_entry": true,
   "version": "0.0.1"
 }

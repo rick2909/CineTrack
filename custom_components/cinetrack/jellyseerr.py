@@ -316,10 +316,13 @@ class JellyseerrClient:
                         "Jellyseerr is temporarily unavailable"
                     )
                 if response.status not in (200, 201):
-                    raise JellyseerrResponseError(
-                        "Jellyseerr rejected the request"
+                    raise JellyseerrResponseError("Jellyseerr rejected the request")
+                payload = await response.json(content_type=None)
+                if submission and not isinstance(payload, dict):
+                    raise JellyseerrOutcomeUnknown(
+                        "Jellyseerr submission outcome is unknown"
                     )
-                return _object(await response.json(content_type=None))
+                return _object(payload)
         except JellyseerrError:
             raise
         except (aiohttp.ClientError, TimeoutError, OSError):
@@ -347,9 +350,7 @@ class JellyseerrClient:
     async def async_search(self, query: str) -> tuple[JellyseerrSearchResult, ...]:
         if not isinstance(query, str) or not query.strip() or len(query) > 200:
             raise ValueError("Invalid Jellyseerr search query")
-        payload = await self._request(
-            "GET", "search", params={"query": query.strip()}
-        )
+        payload = await self._request("GET", "search", params={"query": query.strip()})
         results = []
         for raw in _list(payload.get("results")):
             item = _object(raw)
@@ -389,9 +390,7 @@ class JellyseerrClient:
     ) -> JellyseerrTitleStatus:
         _validate_tmdb_id(tmdb_id)
         try:
-            payload = await self._request(
-                "GET", f"{media_type.value}/{tmdb_id}"
-            )
+            payload = await self._request("GET", f"{media_type.value}/{tmdb_id}")
         except JellyseerrNotFoundError:
             return JellyseerrTitleStatus(
                 media_type, tmdb_id, RemoteLibraryStatus.NOT_FOUND, None
@@ -400,9 +399,7 @@ class JellyseerrClient:
 
     async def async_get_request(self, request_id: str) -> JellyseerrRequest:
         _positive_id(request_id)
-        return _parse_request(
-            await self._request("GET", f"request/{request_id}")
-        )
+        return _parse_request(await self._request("GET", f"request/{request_id}"))
 
     async def async_create_request(
         self, media_type: MediaType, tmdb_id: str
@@ -415,9 +412,7 @@ class JellyseerrClient:
         }
         if media_type is MediaType.TV:
             payload["seasons"] = "all"
-        response = await self._request(
-            "POST", "request", body=payload, submission=True
-        )
+        response = await self._request("POST", "request", body=payload, submission=True)
         try:
             return _parse_request(response)
         except JellyseerrResponseError:

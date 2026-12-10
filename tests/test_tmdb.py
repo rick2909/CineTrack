@@ -275,3 +275,58 @@ async def test_availability_cache_uses_region_and_refreshes_explicitly():
         clock.return_value = 100 + 12 * 60 * 60
         await cache.async_get_availability(MediaType.MOVIE, "42", "NL")
         assert session.get.call_count == 4
+
+
+async def test_cache_coalesces_same_key_without_blocking_other_keys():
+    client, _ = client_response({})
+    cache = CachedMetadataProvider(client)
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def fetch(media_type, external_id, language):
+        if external_id == "42":
+            started.set()
+            await release.wait()
+        return external_id
+
+    with patch.object(client, "async_get", side_effect=fetch) as get:
+        first = asyncio.create_task(cache.async_get(MediaType.MOVIE, "42", "en-US"))
+        await asyncio.wait_for(started.wait(), timeout=1)
+        same = asyncio.create_task(cache.async_get(MediaType.MOVIE, "42", "en-US"))
+        try:
+            assert (
+                await asyncio.wait_for(
+                    cache.async_get(MediaType.MOVIE, "43", "en-US"), timeout=1
+                )
+                == "43"
+            )
+        finally:
+            release.set()
+        assert await asyncio.gather(first, same) == ["42", "42"]
+        assert get.await_count == 2
+        assert not cache._locks
+
+
+async def test_cache_cleans_up_cancelled_waiters():
+    client, _ = client_response({})
+    cache = CachedMetadataProvider(client)
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def fetch(*_args):
+        started.set()
+        await release.wait()
+        return "ok"
+
+    with patch.object(client, "async_get", side_effect=fetch) as get:
+        first = asyncio.create_task(cache.async_get(MediaType.MOVIE, "42", "en-US"))
+        await asyncio.wait_for(started.wait(), timeout=1)
+        waiter = asyncio.create_task(cache.async_get(MediaType.MOVIE, "42", "en-US"))
+        await asyncio.sleep(0)
+        waiter.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiter
+        release.set()
+        assert await first == "ok"
+        assert get.await_count == 1
+        assert not cache._locks

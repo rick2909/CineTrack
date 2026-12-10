@@ -27,7 +27,9 @@ def client_response(payload, status=200):
     response.json = AsyncMock(return_value=payload)
     session.request.return_value.__aenter__ = AsyncMock(return_value=response)
     session.request.return_value.__aexit__ = AsyncMock(return_value=False)
-    return JellyseerrClient(session, "https://media.example/jellyseerr/", "private-key"), session
+    return JellyseerrClient(
+        session, "https://media.example/jellyseerr/", "private-key"
+    ), session
 
 
 async def test_auth_validation_and_search_mapping():
@@ -145,6 +147,13 @@ async def test_timeout_and_server_failure_after_submission_are_unknown():
 
     session.request.return_value.__aenter__.side_effect = None
     session.request.return_value.__aenter__.return_value.status = 503
+    with pytest.raises(JellyseerrOutcomeUnknown):
+        await client.async_create_request(MediaType.MOVIE, "42")
+
+
+@pytest.mark.parametrize("payload", [[], None, {"status": 1}])
+async def test_successful_submission_with_invalid_response_is_unknown(payload):
+    client, _ = client_response(payload, status=201)
     with pytest.raises(JellyseerrOutcomeUnknown):
         await client.async_create_request(MediaType.MOVIE, "42")
 

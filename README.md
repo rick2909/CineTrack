@@ -11,6 +11,21 @@ details, viewing history, Where to Watch and Requests. M8 provides assisted
 Letterboxd links and diary import. M9 adds optional dashboard cards. See
 [the architecture](docs/architecture.md).
 
+## Installation and compatibility
+
+Back up Home Assistant before installing or upgrading. In HACS, add
+`https://github.com/rick2909/CineTrack` as a custom **Integration** repository,
+download CineTrack, and restart Home Assistant. Alternatively, copy the
+`custom_components/cinetrack` directory, including its `frontend` directory,
+into your HA configuration's `custom_components` directory and restart.
+Then add CineTrack under **Settings > Devices & services** with a TMDB v3 API
+key. Configure optional Jellyseerr and streaming subscriptions there.
+
+HACS currently declares Home Assistant **2026.11.4** as the minimum. Automated
+tests and a limited live smoke test have used **2025.7.4**, not 2026.11.4;
+the declared minimum and a supported version range must be verified before
+release. Do not interpret the older test baseline as a support promise.
+
 ## Local data
 
 CineTrack stores its local library separately from config-entry credentials in
@@ -306,13 +321,33 @@ When enabling Jellyseerr, enter both its base URL and API key; its API key can
 be left blank when retaining an existing credential. Disable it in Configure
 to remove the provider connection without deleting request history.
 
-## Publishing
+## Troubleshooting
 
-`hacs.json` and the integration layout are prepared for HACS, but publication
-is not ready: the repository has no configured remote. Replace the manifest's
-temporary documentation URL with the project's real HTTPS documentation URL,
-add its real `issue_tracker` and code owners, and supply the required brand
-assets before publishing. HACS validation is available as a manually
-triggered workflow until those publication requirements are in place.
-Until then validation may fail. Update the provisional minimum HA version after
-testing the supported version matrix.
+- **CineTrack is missing:** restart HA after installation, verify the files
+  under `custom_components/cinetrack`, and inspect HA logs for setup errors.
+- **Panel or cards fail to load:** sign in as an administrator, verify the
+  dashboard resource URL above, and hard-refresh after rebuilding/updating.
+  Custom resources do not load in HA safe mode.
+- **Provider errors:** check the key, server URL, region, network access and
+  provider status. Local tracking remains usable during provider outages.
+  Changing options currently requires TMDB's regional provider catalog to be
+  reachable, even when only changing Jellyseerr settings.
+- **Storage error:** do not delete the Store to make setup succeed. Restore a
+  backup or use a compatible version as described under Local data.
+- **Unknown request outcome:** reconcile it in the Requests view before
+  retrying; an approved request does not guarantee media availability.
+
+## Release checklist
+
+- [ ] Test the declared HA minimum and a current supported HA version, including
+      setup, options, unload/reload, sensors, cards and provider failures.
+- [ ] Run CI, hassfest and HACS validation against the release commit.
+- [ ] Add the required integration brand icon; verify repository description
+      and topics, and review TMDB/JustWatch attribution and image licensing.
+- [ ] Smoke-test real light, dark and custom theme changes, keyboard and screen
+      reader navigation, dialogs, mobile layouts, and browser console.
+- [ ] Test supported Jellyseerr/Seerr versions and reverse-proxy arrangements.
+- [ ] Verify backup/restore and migration with representative user data; assess
+      large libraries because local queries currently return complete lists.
+- [ ] Confirm version numbers and bundled assets, write release notes, and
+      obtain approval before creating a tag or publishing.

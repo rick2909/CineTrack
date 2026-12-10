@@ -250,7 +250,8 @@ uses a separate bounded in-memory cache: search 15 minutes, details six hours,
 genres 24 hours and availability 12 hours. Availability cache keys include
 media type, TMDB ID and region; explicit refresh bypasses the cache. Unload,
 restart and key replacement discard the cache. Expired or stale data is never
-presented as current availability. No images are downloaded or proxied.
+presented as current availability. Concurrent lookups for the same key are
+coalesced; unrelated keys do not block one another. No images are downloaded or proxied.
 Provider references are typed by media kind; local UUIDs remain primary
 identifiers. The TMDB watch-provider endpoints are powered by JustWatch and
 require attribution to JustWatch; the UI names and links the source. It uses
@@ -274,7 +275,9 @@ provider instance is identified by its normalized base URL so observations
 from an old server cannot block or be reconciled against a newly configured
 server. Local operation IDs do not make a remote API idempotent. Validate
 remote URLs and disable redirects to avoid forwarding credentials to another
-origin; never accept arbitrary provider URLs from ordinary API calls.
+origin; never accept arbitrary provider URLs from ordinary API calls. A
+process-wide submission lock survives provider reconfiguration and entry
+reload so a replacement service cannot race an in-flight submission.
 
 Provider errors are categorized as authentication, unavailable/timeout,
 rate-limited, invalid response, and not found. Propagate sanitized errors;

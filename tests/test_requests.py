@@ -2,7 +2,7 @@
 
 import asyncio
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -15,6 +15,11 @@ from custom_components.cinetrack.jellyseerr import (
     JellyseerrTitleStatus,
     RemoteLibraryStatus,
     RemoteRequestStatus,
+)
+from custom_components.cinetrack.jellyseerr_runtime import (
+    get_request_service,
+    remove_request_service,
+    set_request_service,
 )
 from custom_components.cinetrack.models import (
     ExternalIdentifier,
@@ -197,9 +202,7 @@ async def test_requests_are_scoped_to_jellyseerr_server_instance(hass):
     provider_b = AsyncMock(spec=JellyseerrClient)
     provider_b.instance_id = "b" * 64
     provider_b.async_get_title_status.return_value = _remote_title(MediaType.MOVIE)
-    provider_b.async_create_request.return_value = _remote_request(
-        request_id="92"
-    )
+    provider_b.async_create_request.return_value = _remote_request(request_id="92")
     service_b = RequestService(repository, provider_b)
     request_b = await service_b.async_create_request(
         profile_id, media.id, expected_revision=request_a.revision
@@ -225,6 +228,45 @@ async def test_concurrent_submission_cannot_create_two_requests(hass):
 
     assert provider.async_create_request.await_count == 1
     assert sum(isinstance(item, RevisionConflict) for item in results) == 1
+
+
+async def test_reconfiguration_keeps_inflight_submissions_serialized(hass):
+    repository, profile_id, media, provider, _ = await _service(hass)
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def submit(*_args):
+        started.set()
+        await release.wait()
+        return _remote_request()
+
+    provider.async_create_request.side_effect = submit
+    with patch(
+        "custom_components.cinetrack.jellyseerr_runtime.JellyseerrClient",
+        return_value=provider,
+    ):
+        set_request_service(hass, "entry", repository, "https://example.com", "key")
+        first_service = get_request_service(hass, "entry")
+        first = asyncio.create_task(
+            first_service.async_create_request(
+                profile_id, media.id, expected_revision=1
+            )
+        )
+        await asyncio.wait_for(started.wait(), timeout=1)
+        remove_request_service(hass, "entry")
+        set_request_service(hass, "entry", repository, "https://example.com", "new-key")
+        second_service = get_request_service(hass, "entry")
+        second = asyncio.create_task(
+            second_service.async_create_request(
+                profile_id, media.id, expected_revision=2
+            )
+        )
+        await asyncio.sleep(0)
+        release.set()
+        results = await asyncio.gather(first, second, return_exceptions=True)
+
+    assert provider.async_create_request.await_count == 1
+    assert sum(isinstance(result, RevisionConflict) for result in results) == 1
 
 
 async def test_missing_tmdb_id_and_wrong_profile_are_rejected(hass):

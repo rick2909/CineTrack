@@ -144,9 +144,7 @@ class CineTrackConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                                 CONF_JELLYSEERR_API_KEY: jellyseerr_key,
                             }
                         )
-                    return self.async_create_entry(
-                        title="CineTrack", data=entry_data
-                    )
+                    return self.async_create_entry(title="CineTrack", data=entry_data)
             else:
                 errors[CONF_TMDB_API_KEY] = "required"
 
@@ -260,9 +258,7 @@ class CineTrackOptionsFlow(config_entries.OptionsFlow):
                     ): selector.TextSelector(
                         selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
                     ),
-                    vol.Optional(
-                        CONF_JELLYSEERR_ENABLED, default=configured
-                    ): bool,
+                    vol.Optional(CONF_JELLYSEERR_ENABLED, default=configured): bool,
                     vol.Optional(
                         CONF_JELLYSEERR_URL, default=configured_url
                     ): _TEXT_SELECTOR,

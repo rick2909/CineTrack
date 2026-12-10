@@ -719,6 +719,15 @@ async def test_events_sensors_services_and_reload(
     assert await hass.config_entries.async_unload(entry.entry_id)
     not_loaded = await send(ws, "overview", config_entry_id=entry.entry_id)
     assert not_loaded["error"]["code"] == "not_found"
+    assert hass.services.has_service(DOMAIN, "add_to_library")
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "add_to_library",
+            {**common, "media_id": media, "expected_revision": 7},
+            context=admin,
+            blocking=True,
+        )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get("sensor.cinetrack_watched_count").state == "1"

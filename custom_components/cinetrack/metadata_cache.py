@@ -27,7 +27,7 @@ class CachedMetadataProvider:
     def __init__(self, provider: MetadataProvider) -> None:
         self._provider = provider
         self._entries: OrderedDict[tuple[Any, ...], tuple[float, Any]] = OrderedDict()
-        self._lock = asyncio.Lock()
+        self._locks: dict[tuple[Any, ...], tuple[asyncio.Lock, int]] = {}
 
     async def _cached[T](
         self,
@@ -37,17 +37,26 @@ class CachedMetadataProvider:
         *,
         refresh: bool = False,
     ) -> T:
-        async with self._lock:
-            cached = self._entries.get(key)
-            if not refresh and cached is not None and cached[0] > time.monotonic():
+        lock, users = self._locks.get(key, (asyncio.Lock(), 0))
+        self._locks[key] = (lock, users + 1)
+        try:
+            async with lock:
+                cached = self._entries.get(key)
+                if not refresh and cached is not None and cached[0] > time.monotonic():
+                    self._entries.move_to_end(key)
+                    return cast(T, cached[1])
+                value = await fetch()
+                self._entries[key] = (time.monotonic() + ttl, value)
                 self._entries.move_to_end(key)
-                return cast(T, cached[1])
-            value = await fetch()
-            self._entries[key] = (time.monotonic() + ttl, value)
-            self._entries.move_to_end(key)
-            if len(self._entries) > _MAX_ENTRIES:
-                self._entries.popitem(last=False)
-            return value
+                if len(self._entries) > _MAX_ENTRIES:
+                    self._entries.popitem(last=False)
+                return value
+        finally:
+            _, users = self._locks[key]
+            if users == 1:
+                del self._locks[key]
+            else:
+                self._locks[key] = (lock, users - 1)
 
     async def async_search(
         self, media_type: MediaType, query: str, language: str, page: int

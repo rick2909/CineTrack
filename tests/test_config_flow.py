@@ -18,12 +18,12 @@ from custom_components.cinetrack.const import (
     DEFAULT_WATCH_REGION,
     DOMAIN,
 )
+from custom_components.cinetrack.diagnostics import async_get_config_entry_diagnostics
 from custom_components.cinetrack.jellyseerr import (
     JellyseerrAuthenticationError,
     JellyseerrNotConfiguredError,
 )
 from custom_components.cinetrack.jellyseerr_runtime import get_request_service
-from custom_components.cinetrack.diagnostics import async_get_config_entry_diagnostics
 from custom_components.cinetrack.metadata import (
     MetadataAuthenticationError,
     MetadataRateLimitError,
@@ -87,9 +87,7 @@ async def test_user_flow_accepts_optional_valid_jellyseerr(hass: HomeAssistant) 
 
     validate_jellyseerr.assert_awaited_once()
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"][CONF_JELLYSEERR_URL] == (
-        "https://media.example/jellyseerr"
-    )
+    assert result["data"][CONF_JELLYSEERR_URL] == ("https://media.example/jellyseerr")
     assert result["data"][CONF_JELLYSEERR_API_KEY] == "jelly-private"
     assert "jelly-private" not in str(result.get("errors", {}))
 
