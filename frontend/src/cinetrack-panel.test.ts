@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CineTrackPanel } from "./cinetrack-panel";
 import { availabilityIsStale } from "./client";
-import type { Hass, Media, MetadataDetails, ViewingHistoryItem } from "./client";
+import type { AvailabilityDetails, Hass, Media, MetadataDetails, ViewingHistoryItem } from "./client";
 import type { CineTrackMediaDetail } from "./media-detail";
 import type { CineTrackMediaTile } from "./media-tile";
 import type { CineTrackViewingRow } from "./viewing-row";
@@ -246,11 +246,16 @@ describe("CineTrack panel", () => {
       const detail = panel.shadowRoot?.querySelector<CineTrackMediaDetail>("cinetrack-media-detail");
       await detail?.updateComplete;
       expect(detail?.shadowRoot?.textContent).toContain("A locally testable film synopsis.");
+      expect(detail?.shadowRoot?.querySelector(".hero h1")?.textContent).toBe("A film");
+      expect(detail?.shadowRoot?.querySelector(".hero .actions")?.textContent).toContain("Add to library");
+      expect(detail?.shadowRoot?.querySelector(".credits")?.textContent).toContain("Actor");
       expect(detail?.shadowRoot?.textContent).toContain("TMDB");
       expect(detail?.shadowRoot?.textContent).toContain("Included in your subscription");
       expect(detail?.shadowRoot?.textContent).toContain("JustWatch");
       expect(detail?.shadowRoot?.textContent).toContain("Free with ads");
       expect(detail?.shadowRoot?.textContent).toContain("Buy");
+      expect(detail?.shadowRoot?.querySelector('.availability a[href*="themoviedb.org"]')).toBeNull();
+      expect(detail?.shadowRoot?.querySelector('.availability a[href="https://www.justwatch.com/"]')).not.toBeNull();
       detail?.shadowRoot?.querySelector<HTMLButtonElement>(".availability button")?.click();
       await settled(panel);
       expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
@@ -271,6 +276,79 @@ describe("CineTrack panel", () => {
         expected_revision: 2,
         media_id: "local-id",
       }));
+  });
+
+  it("keeps the hero and collection actions usable when metadata is unavailable", async () => {
+    const detail = document.createElement("cinetrack-media-detail") as CineTrackMediaDetail;
+    detail.media = { media_type: "movie", title: "Offline film", overview: "Saved summary" };
+    document.body.append(detail);
+    await detail.updateComplete;
+    const action = vi.fn();
+    detail.addEventListener("tracking-action", action);
+    expect(detail.shadowRoot?.querySelector(".hero")?.textContent).toContain("Saved summary");
+    expect(detail.shadowRoot?.querySelector(".poster-empty")).not.toBeNull();
+    detail.shadowRoot?.querySelector<HTMLButtonElement>(".hero .primary")?.click();
+    expect(action).toHaveBeenCalledWith(expect.objectContaining({
+      detail: { action: "collection", kind: "library", present: true },
+    }));
+  });
+
+  it("groups provider icons by subscription, free, rental, and purchase offers", async () => {
+    const detail = document.createElement("cinetrack-media-detail") as CineTrackMediaDetail;
+    detail.media = { media_type: "movie", title: "Film", external_id: "42" };
+    detail.availabilityState = "ready";
+    detail.availability = {
+      region: "NL", fetched_at: new Date().toISOString(), link: null,
+      providers: [
+        { provider_id: 1, name: "Mine", logo_path: "/mine.png", categories: ["subscription", "rent"], included_in_subscription: true },
+        { provider_id: 2, name: "Other", logo_path: null, categories: ["subscription"], included_in_subscription: false },
+        { provider_id: 3, name: "Ads", logo_path: null, categories: ["free_with_ads"], included_in_subscription: false },
+        { provider_id: 4, name: "Shop", logo_path: null, categories: ["buy"], included_in_subscription: false },
+      ],
+    };
+    document.body.append(detail);
+    await detail.updateComplete;
+    const root = detail.shadowRoot!;
+    const group = (name: string) => root.querySelector(`[aria-label="${name}"]`);
+    const mine = group("Included in your subscriptions");
+    const image = mine?.querySelector<HTMLImageElement>("img");
+    expect(image?.alt).toBe("Mine");
+    expect(group("Other subscriptions")?.textContent).toContain("Other");
+    expect(group("Free with ads")?.textContent).toContain("Ads");
+    expect(group("Rent")?.textContent).toContain("Mine");
+    expect(group("Buy")?.textContent).toContain("Shop");
+    expect(group("Free")).toBeNull();
+    expect(root.textContent).not.toContain("Available through a configured subscription.");
+    image?.dispatchEvent(new Event("error"));
+    expect(image?.hidden).toBe(true);
+    expect(image?.nextElementSibling?.hasAttribute("hidden")).toBe(false);
+    image?.dispatchEvent(new Event("load"));
+    expect(image?.hidden).toBe(false);
+    expect(image?.nextElementSibling?.hasAttribute("hidden")).toBe(true);
+  });
+
+  it("explains unmatched and stale subscription offers without implying unavailability", async () => {
+    const detail = document.createElement("cinetrack-media-detail") as CineTrackMediaDetail;
+    const availability: AvailabilityDetails = {
+      region: "NL", fetched_at: new Date().toISOString(), link: null,
+      providers: [{ provider_id: 1, name: "Other", logo_path: null, categories: ["subscription"], included_in_subscription: false }],
+    };
+    detail.media = { media_type: "movie", title: "Film", external_id: "42" };
+    detail.availabilityState = "ready";
+    detail.availability = availability;
+    document.body.append(detail);
+    await detail.updateComplete;
+    expect(detail.shadowRoot?.textContent).toContain("Subscription services are available, but none match your subscriptions.");
+    expect(detail.shadowRoot?.querySelector('[aria-label="Included in your subscriptions"]')).toBeNull();
+    expect(detail.shadowRoot?.querySelector('[aria-label="Other subscriptions"]')?.textContent).toContain("Other");
+
+    detail.availability = {
+      ...availability, fetched_at: "2020-01-01T00:00:00Z",
+      providers: [{ ...availability.providers[0], included_in_subscription: true }],
+    };
+    await detail.updateComplete;
+    expect(detail.shadowRoot?.textContent).toContain("may be out of date");
+    expect(detail.shadowRoot?.querySelector('[aria-label="Included in your subscriptions (last checked)"]')).not.toBeNull();
   });
 
   it("uses the selected TV type when searching TMDB", async () => {

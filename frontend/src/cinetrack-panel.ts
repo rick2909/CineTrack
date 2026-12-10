@@ -277,6 +277,7 @@ export class CineTrackPanel extends LitElement {
       .state p { max-width: 440px; }
       .empty { padding: 18px; color: var(--secondary-text-color); }
       .retry, .refresh, .action { border: 1px solid var(--divider-color); border-radius: 8px; background: var(--card-background-color); padding: 9px 14px; }
+      .detail-back { margin-bottom: 16px; }
       .retry { border-color: var(--primary-color); color: var(--primary-color); }
       .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 20px; }
       .rail { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 16px; }
@@ -1206,7 +1207,7 @@ export class CineTrackPanel extends LitElement {
     }
     return html`
       ${this.notice ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
-      <button class="action" @click=${() => { this.selected = undefined; this.localDetails = undefined; this.metadataDetails = undefined; }}>← Back to ${navigation.find((item) => item.id === this.section)?.label}</button>
+      <button class="action detail-back" @click=${() => { this.selected = undefined; this.localDetails = undefined; this.metadataDetails = undefined; }}>← Back to ${navigation.find((item) => item.id === this.section)?.label}</button>
       <cinetrack-media-detail
         .media=${this.selected}
         .local=${this.localDetails}
@@ -1256,7 +1257,7 @@ export class CineTrackPanel extends LitElement {
           <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${item.label}</span></button>`)}</div>
         </nav>
         <main>
-          <div class="heading"><div><div class="eyebrow">CineTrack / ${selected.label}</div><h1>${selected.label}</h1><p class="subtitle">${this.selected ? "Metadata and personal tracking, kept distinct." : this.section === "overview" ? "A little space for everything you watch." : "Your movies and shows, in one place."}</p></div>${this.state === "ready" && !this.selected ? html`<button class="refresh" @click=${this.refresh}>Refresh</button>` : nothing}</div>
+          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><div><div class="eyebrow">CineTrack / ${selected.label}</div><h1>${selected.label}</h1><p class="subtitle">${this.selected ? "Metadata and personal tracking, kept distinct." : this.section === "overview" ? "A little space for everything you watch." : "Your movies and shows, in one place."}</p></div>${this.state === "ready" && !this.selected ? html`<button class="refresh" @click=${this.refresh}>Refresh</button>` : nothing}</div>` : nothing}
           ${this.notice && !this.selected ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
           ${this.renderContent()}
         </main>

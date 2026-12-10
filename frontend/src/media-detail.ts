@@ -57,15 +57,19 @@ export class CineTrackMediaDetail extends LitElement {
   }
 
   static styles = css`
-    :host { display: block; color: var(--primary-text-color); }
+    :host { display: block; color: var(--primary-text-color); container-type: inline-size; }
     * { box-sizing: border-box; }
     button, input, select { font: inherit; color: inherit; }
     button { cursor: pointer; }
-    .backdrop { width: 100%; max-height: 260px; aspect-ratio: 3.8 / 1; object-fit: cover; border-radius: 14px; background: var(--secondary-background-color, var(--card-background-color)); }
-    .hero { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 28px; margin: -36px 22px 0; position: relative; }
+    .hero { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: clamp(20px, 3vw, 36px); padding: clamp(20px, 3vw, 36px); border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); background: var(--card-background-color); }
+    .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .14; pointer-events: none; }
+    .poster, .hero-copy { position: relative; min-width: 0; }
     .poster { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; border: 1px solid var(--divider-color); background: var(--secondary-background-color, var(--card-background-color)); }
     .poster-empty { display: grid; place-items: center; color: var(--secondary-text-color); }
-    .hero-copy { padding-top: 48px; }
+    .hero-copy { align-self: center; }
+    .hero h1 { margin: 8px 0; font-size: clamp(1.7rem, 3vw, 2.5rem); line-height: 1.15; overflow-wrap: anywhere; }
+    .hero p { line-height: 1.55; }
+    .hero .actions { margin: 20px 0 0; }
     .eyebrow, .muted { color: var(--secondary-text-color); }
     h2 { font-size: 1.15rem; margin: 0 0 14px; }
     h3 { margin: 0 0 10px; }
@@ -73,8 +77,13 @@ export class CineTrackMediaDetail extends LitElement {
     .genres { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 14px; }
     .recommendations { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 14px; margin-top: 12px; }
     .chip { border-radius: 99px; padding: 5px 10px; background: var(--secondary-background-color, var(--card-background-color)); font-size: .8rem; }
-    .sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 30px 0; }
+    .sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 24px 0; }
     section { border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); background: var(--card-background-color); padding: 18px; min-width: 0; }
+    .credits, .recommended { margin-top: 16px; }
+    .credit-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
+    .credit-list li { min-width: 0; overflow-wrap: anywhere; }
+    .credit-list span { display: block; margin-top: 3px; color: var(--secondary-text-color); font-size: .84rem; }
+    .crew-heading { margin-top: 24px; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .action { border: 1px solid var(--divider-color); border-radius: 8px; background: var(--card-background-color); padding: 8px 12px; }
     .action.primary { border-color: var(--primary-color); background: var(--primary-color); color: var(--text-primary-color, var(--primary-text-color)); }
@@ -88,21 +97,24 @@ export class CineTrackMediaDetail extends LitElement {
     .small { font-size: .84rem; }
     .attribution { color: var(--secondary-text-color); font-size: .78rem; margin-top: 24px; }
     .attribution img { display: inline-block; vertical-align: middle; width: 120px; height: auto; margin-right: 7px; }
-    .availability-list { display: grid; gap: 10px; margin: 14px 0; }
-    .availability-provider { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--divider-color); border-radius: 8px; }
-    .provider-logo { width: 36px; height: 36px; object-fit: cover; border-radius: 7px; }
-    .provider-categories { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
-    .category { border-radius: 99px; padding: 3px 8px; background: var(--secondary-background-color, var(--card-background-color)); color: var(--secondary-text-color); font-size: .76rem; }
-    .subscription-match { color: var(--success-color, var(--primary-color)); }
+    .provider-group { margin: 14px 0; }
+    .provider-group h3 { margin: 0 0 8px; color: var(--secondary-text-color); font-size: .85rem; }
+    .provider-list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+    .provider-logo { display: block; width: 40px; height: 40px; object-fit: cover; border-radius: 7px; }
+    .provider-fallback { display: inline-flex; min-height: 40px; align-items: center; max-width: 180px; padding: 6px 9px; border: 1px solid var(--divider-color); border-radius: 7px; font-size: .8rem; overflow-wrap: anywhere; }
+    .provider-fallback[hidden], .provider-logo[hidden] { display: none; }
     .availability-status { margin: 8px 0; }
     a { color: var(--primary-color); }
     :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
-    @media (max-width: 560px) {
-      .hero { grid-template-columns: 110px minmax(0, 1fr); gap: 14px; margin: -24px 12px 0; }
-      .hero-copy { padding-top: 28px; }
+    @container (max-width: 640px) {
+      .hero { grid-template-columns: minmax(90px, 130px) minmax(0, 1fr); gap: 16px; padding: 16px; }
       .sections { grid-template-columns: 1fr; margin-top: 20px; }
-      .backdrop { max-height: 160px; }
       input[type="datetime-local"] { min-width: 0; width: 100%; }
+    }
+    @container (max-width: 400px) {
+      .hero { grid-template-columns: 1fr; }
+      .poster { width: min(45%, 150px); }
+      .credit-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   `;
 
@@ -157,7 +169,7 @@ export class CineTrackMediaDetail extends LitElement {
     if (!this.media) return nothing;
     const summary = this.metadata?.summary;
     const title = summary?.title ?? this.media.title;
-    const overview = summary?.overview;
+    const overview = summary?.overview ?? this.media.overview;
     const poster = artworkUrl(summary?.poster_path ?? this.media.poster_path);
     const backdrop = artworkUrl(summary?.backdrop_path ?? this.media.backdrop_path, "w500");
     const mediaId = this.local?.media.id;
@@ -175,20 +187,34 @@ export class CineTrackMediaDetail extends LitElement {
     const hasSubscription = this.availability?.providers.some(
       (provider) => provider.categories.includes("subscription"),
     );
-    const hasFree = this.availability?.providers.some(
-      (provider) => provider.categories.includes("free") ||
-        provider.categories.includes("free_with_ads"),
-    );
-    const hasTransactional = this.availability?.providers.some(
-      (provider) => provider.categories.includes("rent") ||
-        provider.categories.includes("buy"),
-    );
     const matchedSubscription = this.availability?.providers.some(
-      (provider) => provider.included_in_subscription,
+      (provider) => provider.included_in_subscription && provider.categories.includes("subscription"),
     );
     const availabilityStale = this.availability
       ? availabilityIsStale(this.availability)
       : false;
+    const providers = this.availability?.providers ?? [];
+    const providerGroups = [
+      {
+        title: availabilityStale ? "Included in your subscriptions (last checked)" : "Included in your subscriptions",
+        providers: providers.filter((provider) =>
+          provider.included_in_subscription && provider.categories.includes("subscription")),
+      },
+      {
+        title: "Other subscriptions",
+        providers: providers.filter((provider) =>
+          !provider.included_in_subscription && provider.categories.includes("subscription")),
+      },
+      ...([
+        ["Free", "free"],
+        ["Free with ads", "free_with_ads"],
+        ["Rent", "rent"],
+        ["Buy", "buy"],
+      ] as const).map(([title, category]) => ({
+        title,
+        providers: providers.filter((provider) => provider.categories.includes(category)),
+      })),
+    ];
     const requestStatus = this.jellyseerr?.local_request_status ??
       this.jellyseerr?.request_status ?? null;
     const activeRequest = ["pending", "approved", "available", "unknown"].includes(
@@ -203,14 +229,24 @@ export class CineTrackMediaDetail extends LitElement {
       unknown: "Outcome not confirmed",
     };
     return html`
-      ${backdrop ? html`<img class="backdrop" src=${backdrop} alt="" loading="lazy" referrerpolicy="no-referrer">` : nothing}
       <div class="hero">
+        ${backdrop ? html`<img class="backdrop" src=${backdrop} alt="" loading="lazy" referrerpolicy="no-referrer">` : nothing}
         ${poster ? html`<img class="poster" src=${poster} alt="Poster for ${title}" loading="lazy" referrerpolicy="no-referrer">` : html`<div class="poster poster-empty" aria-hidden="true"><ha-icon icon="mdi:movie-open-outline"></ha-icon></div>`}
         <div class="hero-copy">
           <div class="eyebrow">${this.media.media_type === "movie" ? "Movie" : "TV show"}${date ? ` · ${date.slice(0, 4)}` : ""}${watched ? " · Watched" : ""}</div>
           <h1>${title}</h1>
-          <p>${overview || "No overview is available for this title."}</p>
           ${this.metadata?.genres.length ? html`<div class="genres">${this.metadata.genres.map((genre) => html`<span class="chip">${genre.name}</span>`)}</div>` : nothing}
+          <p>${overview || "No overview is available for this title."}</p>
+          <div class="actions">
+            <button class="action ${this.local?.in_library ? "" : "primary"}" ?disabled=${this.busy}
+              @click=${() => this.emit({ action: "collection", kind: "library", present: !this.local?.in_library })}>
+              ${this.local?.in_library ? "Remove from library" : "Add to library"}
+            </button>
+            <button class="action" ?disabled=${this.busy}
+              @click=${() => this.emit({ action: "collection", kind: "watchlist", present: !this.local?.in_watchlist })}>
+              ${this.local?.in_watchlist ? "Remove from watchlist" : "Add to watchlist"}
+            </button>
+          </div>
           <div class="metadata-line">
             ${this.media.media_type === "tv" && progress
               ? html`<span>Currently watching · Season ${progress.season}, episode ${progress.episode}</span>`
@@ -288,25 +324,18 @@ export class CineTrackMediaDetail extends LitElement {
             : nothing}
           ${this.availabilityState === "ready" && this.availability?.providers.length
             ? html`
-              <p class="muted availability-status">
-                ${availabilityStale
-                  ? "Provider listings are shown from the last check and need refreshing."
-                  : matchedSubscription
-                  ? "Available through a configured subscription."
-                  : hasSubscription
-                    ? "Subscription services are available, but none match your subscriptions."
-                    : hasFree
-                      ? "Free options are available."
-                      : hasTransactional
-                        ? "Only rental or purchase options are listed."
-                        : "Provider information is available."}
-              </p>
-              <div class="availability-list">
-                ${this.availability.providers.map((provider) =>
-                  this.renderProvider(provider, availabilityStale),
-                )}
-              </div>
-              ${this.availability.link ? html`<a href=${this.availability.link} target="_blank" rel="noopener noreferrer">View options on TMDB ↗</a>` : nothing}
+              ${hasSubscription && !matchedSubscription
+                ? html`<p class="muted availability-status">${availabilityStale
+                  ? "At the last check, subscription services were listed, but none matched your subscriptions."
+                  : "Subscription services are available, but none match your subscriptions."}</p>`
+                : nothing}
+              ${providerGroups.filter((group) => group.providers.length).map((group) => html`
+                <div class="provider-group">
+                  <h3>${group.title}</h3>
+                  <ul class="provider-list" aria-label=${group.title}>
+                    ${group.providers.map((provider) => this.renderProvider(provider))}
+                  </ul>
+                </div>`)}
             `
             : this.availabilityState === "ready"
               ? html`<p class="muted">${availabilityStale
@@ -322,16 +351,6 @@ export class CineTrackMediaDetail extends LitElement {
         <section>
           <h2>Your tracking</h2>
           ${!mediaId ? html`<p class="muted">Add this title to your CineTrack library to start tracking it.</p>` : nothing}
-          <div class="actions">
-            <button class="action ${this.local?.in_library ? "" : "primary"}" ?disabled=${this.busy}
-              @click=${() => this.emit({ action: "collection", kind: "library", present: !this.local?.in_library })}>
-              ${this.local?.in_library ? "Remove from library" : "Add to library"}
-            </button>
-            <button class="action" ?disabled=${this.busy}
-              @click=${() => this.emit({ action: "collection", kind: "watchlist", present: !this.local?.in_watchlist })}>
-              ${this.local?.in_watchlist ? "Remove from watchlist" : "Add to watchlist"}
-            </button>
-          </div>
           ${mediaId ? html`
             <p class="muted">${this.local?.in_library ? "In your library" : "Not in your library"} · ${this.local?.in_watchlist ? "On your watchlist" : "Not on your watchlist"}</p>
             <form @submit=${this.setRating}>
@@ -378,34 +397,32 @@ export class CineTrackMediaDetail extends LitElement {
             ${this.local?.viewings.length ? html`<div class="history">${this.local.viewings.map((viewing) => html`<div class="viewing"><span class="small">${viewing.diary_date ? `Letterboxd diary date ${viewing.diary_date}${viewing.updated_at !== viewing.created_at ? ` · Updated viewing: ${new Date(viewing.watched_at).toLocaleString()}` : ""}` : new Date(viewing.watched_at).toLocaleString()}${viewing.diary_rating != null ? ` · Diary rating ${viewing.diary_rating / 2} / 5` : ""}${viewing.season !== null ? ` · S${viewing.season} E${viewing.episode}` : ""}</span><button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "remove-viewing", viewingId: viewing.id })}>Remove</button></div>`)}</div>` : html`<p class="muted">No viewings recorded.</p>`}
           </section>` : nothing}
       </div>
-      ${this.metadata ? html`<section><h2>Cast & crew</h2><p>${this.metadata.cast.slice(0, 8).map((credit) => credit.role ? `${credit.name} as ${credit.role}` : credit.name).join(" · ") || "No cast information available."}</p><p class="muted small">${this.metadata.crew.slice(0, 4).map((credit) => credit.role ? `${credit.name} · ${credit.role}` : credit.name).join(" · ")}</p></section>` : nothing}
-      ${this.metadata?.recommendations.length ? html`<section><h2>Recommended</h2><div class="recommendations">${this.metadata.recommendations.slice(0, 6).map((item) => html`<cinetrack-media-tile .media=${metadataMediaCard(item)} compact></cinetrack-media-tile>`)}</div></section>` : nothing}
+      ${this.metadata ? html`<section class="credits" aria-label="Cast and crew">
+        <h2>Cast</h2>
+        ${this.metadata.cast.length ? html`<ul class="credit-list">${this.metadata.cast.slice(0, 8).map((credit) => html`<li><strong>${credit.name}</strong>${credit.role ? html`<span>${credit.role}</span>` : nothing}</li>`)}</ul>` : html`<p class="muted">No cast information available.</p>`}
+        ${this.metadata.crew.length ? html`<h2 class="crew-heading">Crew</h2><ul class="credit-list">${this.metadata.crew.slice(0, 4).map((credit) => html`<li><strong>${credit.name}</strong>${credit.role ? html`<span>${credit.role}</span>` : nothing}</li>`)}</ul>` : nothing}
+      </section>` : nothing}
+      ${this.metadata?.recommendations.length ? html`<section class="recommended"><h2>Recommended</h2><div class="recommendations">${this.metadata.recommendations.slice(0, 6).map((item) => html`<cinetrack-media-tile .media=${metadataMediaCard(item)} compact></cinetrack-media-tile>`)}</div></section>` : nothing}
       ${this.metadata ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · This product uses the TMDB API but is not endorsed or certified by TMDB. Artwork is loaded from TMDB and may disclose your IP address to its image host.</p>` : nothing}
     `;
   }
 
-  private renderProvider(provider: AvailabilityProvider, stale: boolean) {
-    const categories = [
-      ["subscription", "Subscription"],
-      ["free", "Free"],
-      ["free_with_ads", "Free with ads"],
-      ["rent", "Rent"],
-      ["buy", "Buy"],
-    ] as const;
-    const labels = categories.filter(([value]) => provider.categories.includes(value));
+  private renderProvider(provider: AvailabilityProvider) {
     const logo = artworkUrl(provider.logo_path, "w92");
-    return html`<div class="availability-provider">
-      ${logo ? html`<img class="provider-logo" src=${logo} alt="" loading="lazy" referrerpolicy="no-referrer">` : nothing}
-      <div>
-        <strong>${provider.name}</strong>
-        ${provider.included_in_subscription
-          ? html`<div class="small subscription-match">${stale ? "Matched to your subscription when checked" : "Included in your subscription"}</div>`
-          : provider.categories.includes("subscription")
-            ? html`<div class="small muted">Not in your configured subscriptions</div>`
-            : nothing}
-        <div class="provider-categories">${labels.map(([, label]) => html`<span class="category">${label}</span>`)}</div>
-      </div>
-    </div>`;
+    return html`<li title=${provider.name}>
+      ${logo ? html`<img class="provider-logo" src=${logo} alt=${provider.name} loading="lazy" referrerpolicy="no-referrer" @load=${(event: Event) => {
+        const image = event.currentTarget as HTMLImageElement;
+        image.hidden = false;
+        const fallback = image.nextElementSibling;
+        if (fallback instanceof HTMLElement) fallback.hidden = true;
+      }} @error=${(event: Event) => {
+        const image = event.currentTarget as HTMLImageElement;
+        image.hidden = true;
+        const fallback = image.nextElementSibling;
+        if (fallback instanceof HTMLElement) fallback.hidden = false;
+      }}>` : nothing}
+      <span class="provider-fallback" ?hidden=${Boolean(logo)}>${provider.name}</span>
+    </li>`;
   }
 }
 
