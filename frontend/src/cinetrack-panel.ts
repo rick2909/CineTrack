@@ -41,6 +41,7 @@ import "./media-tile";
 import "./media-detail";
 import "./viewing-row";
 import "./letterboxd-import";
+import "./quick-log";
 
 type Section =
   | "overview"
@@ -143,6 +144,10 @@ export class CineTrackPanel extends LitElement {
     selectedJellyseerr: { state: true },
     selectedJellyseerrState: { state: true },
     selectedJellyseerrError: { state: true },
+    previewKey: { state: true },
+    quickLogMedia: { state: true },
+    quickLogResult: { state: true },
+    quickLogMessage: { state: true },
   };
 
   declare hass?: Hass;
@@ -190,6 +195,10 @@ export class CineTrackPanel extends LitElement {
   declare private selectedJellyseerr?: JellyseerrStatus;
   declare private selectedJellyseerrState: "idle" | "loading" | "ready" | "unconfigured" | "error";
   declare private selectedJellyseerrError?: string;
+  declare private previewKey?: string;
+  declare private quickLogMedia?: MediaCard;
+  declare private quickLogResult: "form" | "saved" | "uncertain";
+  declare private quickLogMessage: string;
 
   private requestId = 0;
   private detailRequestId = 0;
@@ -236,6 +245,8 @@ export class CineTrackPanel extends LitElement {
     this.jellyseerrSearchState = "idle";
     this.jellyseerrSearchError = "";
     this.selectedJellyseerrState = "idle";
+    this.quickLogResult = "form";
+    this.quickLogMessage = "";
   }
 
   static styles = [
@@ -280,6 +291,7 @@ export class CineTrackPanel extends LitElement {
       .detail-back { margin-bottom: 16px; }
       .retry { border-color: var(--primary-color); color: var(--primary-color); }
       .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 20px; }
+      .media-grid.discover-grid { grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); }
       .rail { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 16px; }
       .toolbar, .search-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 20px; }
       .search-form { margin-bottom: 18px; }
@@ -425,6 +437,7 @@ export class CineTrackPanel extends LitElement {
     this.localDetails = undefined;
     this.metadataDetails = undefined;
     this.notice = "";
+    this.previewKey = undefined;
     this.section = section;
     if (this.state === "ready" && section === "overview") {
       const hass = this.hass;
@@ -450,6 +463,7 @@ export class CineTrackPanel extends LitElement {
   }
 
   private async openMedia(media: MediaCard): Promise<void> {
+    this.previewKey = undefined;
     this.selected = media;
     this.localDetails = undefined;
     this.metadataDetails = undefined;
@@ -544,6 +558,7 @@ export class CineTrackPanel extends LitElement {
       return;
     }
     this.searchState = "loading";
+    this.previewKey = undefined;
     this.searchError = "";
     this.searchPage = page;
     try {
@@ -599,6 +614,111 @@ export class CineTrackPanel extends LitElement {
   private onSelectMedia(event: Event): void {
     const detail = (event as CustomEvent<{ media: MediaCard }>).detail;
     if (detail?.media) void this.openMedia(detail.media);
+  }
+
+  private mediaKey(media: MediaCard): string {
+    return `${media.media_type}:${media.external_id ?? media.id ?? ""}`;
+  }
+
+  private async handleQuickAction(event: Event): Promise<void> {
+    const { media, action } = (event as CustomEvent<{
+      media: MediaCard; action: "watchlist" | "request" | "log";
+    }>).detail;
+    if (this.busy) return;
+    if (action === "log") {
+      this.quickLogMedia = media;
+      this.quickLogResult = "form";
+      this.quickLogMessage = "";
+      return;
+    }
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    const profileId = this.profileId;
+    if (!hass || !entryId || !profileId || !hass.connected) {
+      this.notice = "Home Assistant is disconnected. Reconnect and try again.";
+      return;
+    }
+    this.busy = true;
+    this.notice = "";
+    let requestAttempted = false;
+    try {
+      if (action === "request") {
+        if (!media.external_id) throw new Error("Missing TMDB reference");
+        const status = await getJellyseerrStatus(hass, entryId, profileId, media.media_type, media.external_id);
+        if (!status.configured) {
+          this.notice = "Jellyseerr is not configured. Configure it in CineTrack options to request titles.";
+          return;
+        }
+      }
+      const target = await this.resolveLocalMedia(hass, entryId, profileId, media);
+      if (action === "watchlist") {
+        await mutate(hass, "watchlist/add", entryId, profileId, target.revision, { media_id: target.mediaId });
+        this.notice = `${media.title} is on your watchlist.`;
+      } else {
+        requestAttempted = true;
+        const result = await createRequest(hass, entryId, profileId, target.revision, target.mediaId);
+        const status = result.value?.status ?? "unknown";
+        this.notice = status === "unknown"
+          ? "The request outcome is unknown. Check Requests and refresh its status before trying again."
+          : `Jellyseerr request status for ${media.title}: ${status}.`;
+      }
+      await this.loadWorkspace();
+    } catch {
+      this.notice = action === "request"
+        ? requestAttempted
+          ? "Could not confirm the Jellyseerr request. Check Requests and refresh its status before retrying."
+          : "Jellyseerr could not be reached or the title could not be prepared. No request was submitted."
+        : "Could not add this title to your watchlist. Refresh and try again.";
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async saveQuickLog(event: Event): Promise<void> {
+    const media = this.quickLogMedia;
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    const profileId = this.profileId;
+    if (!media || !hass || !entryId || !profileId || this.busy) return;
+    const detail = (event as CustomEvent<{
+      watchedAt: string; rating?: number; season?: number; episode?: number;
+    }>).detail;
+    this.busy = true;
+    this.quickLogMessage = "";
+    let attempted = false;
+    let saved = false;
+    try {
+      const target = await this.resolveLocalMedia(hass, entryId, profileId, media);
+      const local = await getLocalDetails(hass, entryId, profileId, target.mediaId);
+      attempted = true;
+      const viewing = await mutate(hass, "viewing/record", entryId, profileId, local.revision, {
+        media_id: target.mediaId,
+        watched_at: detail.watchedAt,
+        ...(detail.season !== undefined ? { season: detail.season, episode: detail.episode } : {}),
+      });
+      saved = true;
+      this.quickLogResult = "saved";
+      this.quickLogMessage = "Viewing saved in CineTrack.";
+      if (detail.rating !== undefined) {
+        await mutate(hass, local.rating ? "rating/update" : "rating/set", entryId, profileId, viewing.revision, {
+          media_id: target.mediaId, value: detail.rating,
+        });
+        this.quickLogMessage = "Viewing and personal rating saved in CineTrack.";
+      }
+      await this.loadWorkspace();
+    } catch {
+      if (saved) {
+        this.quickLogMessage = "The viewing was saved, but the rating could not be confirmed. Check your personal rating before changing it again.";
+        await this.loadWorkspace();
+      } else if (attempted) {
+        this.quickLogResult = "uncertain";
+        this.quickLogMessage = "The viewing could not be confirmed. Check History before trying again to avoid a duplicate.";
+      } else {
+        this.quickLogMessage = "Could not prepare this title for logging. Check the connection and try again.";
+      }
+    } finally {
+      this.busy = false;
+    }
   }
 
   private async handleTrackingAction(event: Event): Promise<void> {
@@ -737,11 +857,17 @@ export class CineTrackPanel extends LitElement {
       return { mediaId: this.localDetails.media.id, revision: this.overview!.revision };
     }
     if (!this.selected) throw new Error("Missing selected title");
-    const external = this.selected.external_ids?.find((id) => id.namespace === "tmdb")
-      ?? (this.selected.external_id ? { namespace: "tmdb", value: this.selected.external_id } : undefined);
+    return this.resolveLocalMedia(hass, entryId, profileId, this.selected);
+  }
+
+  private async resolveLocalMedia(
+    hass: Hass, entryId: string, profileId: string, media: MediaCard,
+  ): Promise<{ mediaId: string; revision: number }> {
+    const external = media.external_ids?.find((id) => id.namespace === "tmdb")
+      ?? (media.external_id ? { namespace: "tmdb", value: media.external_id } : undefined);
     if (!external) throw new Error("A provider reference is required for this title");
     const found = await findLocalMedia(
-      hass, entryId, profileId, this.selected.media_type, external,
+      hass, entryId, profileId, media.media_type, external,
     );
     if (found.media) return { mediaId: found.media.id, revision: found.revision };
     const created = await mutate<Media>(
@@ -751,8 +877,8 @@ export class CineTrackPanel extends LitElement {
       profileId,
       found.revision,
       {
-        title: this.selected.title,
-        media_type: this.selected.media_type,
+        title: media.title,
+        media_type: media.media_type,
         external_ids: [external],
       },
     );
@@ -977,7 +1103,14 @@ export class CineTrackPanel extends LitElement {
       ${this.searchState === "loading" ? this.renderState("mdi:loading", "Searching TMDB", "Looking for matching titles.") : nothing}
       ${this.searchState === "error" ? html`<div class="empty error" role="alert">${this.searchError}<button class="retry" @click=${() => this.search()}>Try again</button></div>` : nothing}
       ${this.searchState === "ready" && this.searchResults?.items.length
-        ? html`<div class="media-grid">${this.searchResults.items.map((item) => html`<cinetrack-media-tile .media=${this.cardFromSummary(item)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>
+        ? html`<div class="media-grid discover-grid">${this.searchResults.items.map((item) => {
+            const media = this.cardFromSummary(item);
+            return html`<cinetrack-media-tile .media=${media} .quickActions=${true}
+              .preview=${this.previewKey === this.mediaKey(media)} .busy=${this.busy}
+              @preview-media=${() => { this.previewKey = this.mediaKey(media); }}
+              @quick-action=${this.handleQuickAction}
+              @select-media=${this.onSelectMedia}></cinetrack-media-tile>`;
+          })}</div>
           <div class="pagination"><button class="action" ?disabled=${this.searchPage <= 1} @click=${() => this.search(undefined, this.searchPage - 1)}>Previous</button><span>Page ${this.searchResults.page} of ${this.searchResults.total_pages}</span><button class="action" ?disabled=${this.searchPage >= this.searchResults.total_pages} @click=${() => this.search(undefined, this.searchPage + 1)}>Next</button></div>` : nothing}
       ${this.searchState === "ready" && !this.searchResults?.items.length ? html`<div class="empty">No results found. Try another title.</div>` : nothing}
       ${this.searchState === "idle" ? html`<div class="empty">Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.</div>` : nothing}
@@ -1261,7 +1394,13 @@ export class CineTrackPanel extends LitElement {
           ${this.notice && !this.selected ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
           ${this.renderContent()}
         </main>
-      </div>`;
+      </div>
+      ${this.quickLogMedia ? html`<cinetrack-quick-log
+        .media=${this.quickLogMedia} .busy=${this.busy}
+        .result=${this.quickLogResult} .message=${this.quickLogMessage}
+        @quick-log-save=${this.saveQuickLog}
+        @quick-close=${() => { this.quickLogMedia = undefined; }}
+      ></cinetrack-quick-log>` : nothing}`;
   }
 }
 

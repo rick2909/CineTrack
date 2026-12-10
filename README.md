@@ -173,6 +173,13 @@ progress, and edit or remove viewing sessions. TV episode viewings do not
 count the show as watched; completed and paused statuses are not represented
 by the current domain. Refresh fetches updates from other clients, and the
 panel reloads after HA reconnects.
+Discover cards reveal quick actions on hover or keyboard focus; on touch,
+tap once to preview and again to open details. The cards can add a title to
+the watchlist, request it through configured Jellyseerr, or log a viewing.
+Quick logging can optionally replace the title's personal rating; it does not
+store a separate viewing rating. After saving a movie viewing, the Letterboxd
+link opens a search for a manual diary entry. If a save outcome is uncertain,
+check History before retrying.
 The detail view uses available artwork for a theme-aware backdrop and keeps
 library and watchlist actions near the title; missing artwork or provider
 metadata does not prevent local tracking.

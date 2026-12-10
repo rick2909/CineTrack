@@ -6,14 +6,24 @@ export class CineTrackMediaTile extends LitElement {
     media: { attribute: false },
     status: { type: String },
     compact: { type: Boolean },
+    quickActions: { type: Boolean },
+    preview: { type: Boolean },
+    busy: { type: Boolean },
   };
   declare media?: MediaCard;
   declare status?: string;
   declare compact: boolean;
+  declare quickActions: boolean;
+  declare preview: boolean;
+  declare busy: boolean;
+  private touchPointer = false;
 
   constructor() {
     super();
     this.compact = false;
+    this.quickActions = false;
+    this.preview = false;
+    this.busy = false;
   }
 
   static styles = css`
@@ -28,10 +38,35 @@ export class CineTrackMediaTile extends LitElement {
     .overview { margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
     button:hover h3 { color: var(--primary-color); }
     button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; border-radius: 8px; }
+    .search-card { position: relative; }
+    .search-card .poster { display: block; }
+    .open-card { position: absolute; inset: 0; z-index: 1; }
+    .fallback-icon { position: absolute; inset: 0; display: grid; place-items: center; }
+    .overlay { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: 96px 10px 56px; color: var(--primary-text-color); background: linear-gradient(transparent, color-mix(in srgb, var(--card-background-color) 96%, transparent) 40%); pointer-events: none; opacity: 0; transition: opacity .15s; }
+    .overlay h3 { margin: 3px 0; font-size: 1rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .overlay .overview { -webkit-line-clamp: 2; }
+    .quick-controls { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .15s; }
+    .search-card:hover .overlay, .search-card:focus-within .overlay, .search-card.active .overlay,
+    .search-card:hover .quick-controls, .search-card:focus-within .quick-controls, .search-card.active .quick-controls { opacity: 1; }
+    .quick-controls button { pointer-events: auto; position: absolute; display: flex; align-items: center; justify-content: center; border: 1px solid var(--divider-color); border-radius: 8px; background: var(--card-background-color); color: var(--primary-text-color); }
+    .quick-controls button:disabled { opacity: .6; cursor: wait; }
+    .quick-controls ha-icon { --mdc-icon-size: 20px; }
+    .icon-action { right: 8px; width: 40px; height: 40px; }
+    .watchlist { top: 8px; }
+    .request { top: 54px; }
+    .quick-controls .log { right: 8px; bottom: 8px; left: 8px; width: auto; min-height: 40px; gap: 6px; background: var(--primary-color); color: var(--text-primary-color, var(--primary-text-color)); }
+    .type-badge { position: absolute; z-index: 2; top: 8px; left: 8px; padding: 4px 8px; border-radius: 8px; background: var(--card-background-color); color: var(--primary-text-color); font-size: .75rem; font-weight: 600; pointer-events: none; }
+    @media (hover: none) { .search-card:not(.active):not(:focus-within) .quick-controls { visibility: hidden; } }
   `;
 
-  private select(): void {
+  private select(event?: MouseEvent): void {
     if (!this.media) return;
+    if (this.quickActions && this.touchPointer && event?.detail !== 0 && !this.preview) {
+      this.dispatchEvent(new CustomEvent("preview-media", {
+        detail: { media: this.media }, bubbles: true, composed: true,
+      }));
+      return;
+    }
     this.dispatchEvent(new CustomEvent("select-media", {
       detail: { media: this.media },
       bubbles: true,
@@ -39,10 +74,37 @@ export class CineTrackMediaTile extends LitElement {
     }));
   }
 
+  private quickAction(action: "watchlist" | "request" | "log"): void {
+    if (!this.media || this.busy) return;
+    this.dispatchEvent(new CustomEvent("quick-action", {
+      detail: { media: this.media, action }, bubbles: true, composed: true,
+    }));
+  }
+
   protected render() {
     if (!this.media) return nothing;
     const poster = artworkUrl(this.media.poster_path);
     const year = this.media.release_date?.slice(0, 4);
+    if (this.quickActions) return html`<div class="search-card ${this.preview ? "active" : ""}">
+      <div class="poster">
+        <div class="fallback-icon"><ha-icon icon="mdi:movie-open-outline"></ha-icon></div>
+        ${poster ? html`<img src=${poster} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${(event: Event) => ((event.currentTarget as HTMLImageElement).hidden = true)}>` : nothing}
+        <button class="open-card" type="button" aria-label="View details for ${this.media.title}"
+          @pointerdown=${(event: PointerEvent) => { this.touchPointer = event.pointerType === "touch" || event.pointerType === "pen"; }}
+          @click=${this.select}></button>
+        <span class="type-badge">${this.media.media_type === "movie" ? "Movie" : "TV show"}</span>
+        <div class="overlay" aria-hidden="true">
+          ${year ? html`<p>${year}</p>` : nothing}
+          <h3>${this.media.title}</h3>
+          ${this.media.overview ? html`<p class="overview">${this.media.overview}</p>` : nothing}
+        </div>
+        <div class="quick-controls">
+          <button type="button" class="icon-action watchlist" aria-label="Add ${this.media.title} to watchlist" title="Add to watchlist" ?disabled=${this.busy} @click=${() => this.quickAction("watchlist")}><ha-icon icon="mdi:bookmark-plus-outline"></ha-icon></button>
+          <button type="button" class="icon-action request" aria-label="Request ${this.media.title} on Jellyseerr" title="Request on Jellyseerr" ?disabled=${this.busy} @click=${() => this.quickAction("request")}><ha-icon icon="mdi:download-outline"></ha-icon></button>
+          <button type="button" class="log" ?disabled=${this.busy} @click=${() => this.quickAction("log")}><ha-icon icon="mdi:eye-check-outline"></ha-icon>Log viewing</button>
+        </div>
+      </div>
+    </div>`;
     return html`<button type="button" aria-label="View details for ${this.media.title}" @click=${this.select}>
       <div class="poster">
         <ha-icon icon="mdi:movie-open-outline"></ha-icon>

@@ -5,8 +5,13 @@ import { availabilityIsStale } from "./client";
 import type { AvailabilityDetails, Hass, Media, MetadataDetails, ViewingHistoryItem } from "./client";
 import type { CineTrackMediaDetail } from "./media-detail";
 import type { CineTrackMediaTile } from "./media-tile";
+import type { CineTrackQuickLog } from "./quick-log";
 import type { CineTrackViewingRow } from "./viewing-row";
 import { themeStyles } from "./theme";
+
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+}
 
 const overview = {
   revision: 1,
@@ -174,6 +179,21 @@ function click(panel: CineTrackPanel, label: string): void {
   button.click();
 }
 
+async function searchResult(panel: CineTrackPanel): Promise<CineTrackMediaTile> {
+  click(panel, "Discover");
+  await settled(panel);
+  const input = panel.shadowRoot!.querySelector<HTMLInputElement>('input[type="search"]')!;
+  input.value = "A film";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  panel.shadowRoot!.querySelector<HTMLFormElement>("form.search-form")!.dispatchEvent(
+    new Event("submit", { bubbles: true, cancelable: true }),
+  );
+  await settled(panel);
+  const tile = panel.shadowRoot!.querySelector<CineTrackMediaTile>("cinetrack-media-tile")!;
+  await tile.updateComplete;
+  return tile;
+}
+
 describe("CineTrack panel", () => {
   afterEach(() => {
     document.body.replaceChildren();
@@ -236,7 +256,8 @@ describe("CineTrack panel", () => {
       });
       const result = panel.shadowRoot?.querySelector<CineTrackMediaTile>("cinetrack-media-tile");
       await result?.updateComplete;
-      expect(result?.shadowRoot?.textContent).toContain("Movie · 2025");
+      expect(result?.shadowRoot?.textContent).toContain("Movie");
+      expect(result?.shadowRoot?.textContent).toContain("2025");
       result?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.click();
       await settled(panel);
       expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/media/lookup")).toHaveLength(1);
@@ -291,6 +312,189 @@ describe("CineTrack panel", () => {
     expect(action).toHaveBeenCalledWith(expect.objectContaining({
       detail: { action: "collection", kind: "library", present: true },
     }));
+  });
+
+  it("previews a search card on first touch and opens details on the second", async () => {
+    const callWS = vi.fn(async (message: Record<string, unknown>) =>
+      message.type === "cinetrack/v1/metadata/search"
+        ? { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } }
+        : responseFor(message));
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    const open = tile.shadowRoot!.querySelector<HTMLButtonElement>(".open-card")!;
+    const tap = () => {
+      const pointer = new Event("pointerdown");
+      Object.defineProperty(pointer, "pointerType", { value: "touch" });
+      open.dispatchEvent(pointer);
+      open.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    };
+    tap();
+    await settled(panel);
+    await tile.updateComplete;
+    expect(tile.preview).toBe(true);
+    expect(tile.shadowRoot?.querySelector(".overlay")?.textContent).toContain(metadataSummary.overview);
+    expect(panel.shadowRoot?.querySelector("cinetrack-media-detail")).toBeNull();
+    tap();
+    await settled(panel);
+    expect(panel.shadowRoot?.querySelector("cinetrack-media-detail")).not.toBeNull();
+  });
+
+  it("adds a search result to the watchlist without opening its detail page", async () => {
+    const callWS = vi.fn(async (message: Record<string, unknown>) =>
+      message.type === "cinetrack/v1/metadata/search"
+        ? { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } }
+        : responseFor(message));
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    tile.shadowRoot!.querySelector<HTMLButtonElement>(".watchlist")!.click();
+    await settled(panel);
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/watchlist/add", media_id: "local-id", expected_revision: 2,
+    }));
+    expect(panel.shadowRoot?.textContent).toContain("A film is on your watchlist");
+    expect(panel.shadowRoot?.querySelector("cinetrack-media-detail")).toBeNull();
+  });
+
+  it("handles unconfigured Jellyseerr and preserves unknown request outcomes", async () => {
+    let configured = false;
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/jellyseerr/status") return { status: { configured } };
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    let tile = await searchResult(panel);
+    tile.shadowRoot!.querySelector<HTMLButtonElement>(".request")!.click();
+    await settled(panel);
+    expect(panel.shadowRoot?.textContent).toContain("Jellyseerr is not configured");
+    expect(callWS.mock.calls.some(([message]) => message.type === "cinetrack/v1/request/create")).toBe(false);
+    configured = true;
+    tile = panel.shadowRoot!.querySelector<CineTrackMediaTile>("cinetrack-media-tile")!;
+    await tile.updateComplete;
+    tile.shadowRoot!.querySelector<HTMLButtonElement>(".request")!.click();
+    await settled(panel);
+    expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/request/create")).toHaveLength(1);
+    expect(panel.shadowRoot?.textContent).toContain("request outcome is unknown");
+  });
+
+  it("records a viewing and updates the chosen personal rating before offering Letterboxd", async () => {
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/details") {
+        return { ...localDetails, revision: 2, rating: { profile_id: "profile", media_id: "local-id", value: 4, updated_at: "" } };
+      }
+      if (message.type === "cinetrack/v1/viewing/record") return { revision: 3, changed: true, value: {} };
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    tile.shadowRoot!.querySelector<HTMLButtonElement>(".log")!.click();
+    await panel.updateComplete;
+    const dialog = panel.shadowRoot!.querySelector<CineTrackQuickLog>("cinetrack-quick-log")!;
+    await dialog.updateComplete;
+    const date = dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="watched_at"]')!;
+    date.value = "2026-03-05T20:30";
+    dialog.shadowRoot!.querySelector<HTMLSelectElement>('[name="rating"]')!.value = "8";
+    dialog.shadowRoot!.querySelector<HTMLFormElement>("form")!.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+    await settled(panel);
+    await dialog.updateComplete;
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/viewing/record", media_id: "local-id", expected_revision: 2,
+      watched_at: new Date("2026-03-05T20:30").toISOString(),
+    }));
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/rating/update", media_id: "local-id", expected_revision: 3, value: 8,
+    }));
+    expect(dialog.shadowRoot?.textContent).toContain("Viewing and personal rating saved");
+    expect(dialog.shadowRoot?.textContent).toContain("complete the diary entry there");
+    expect(dialog.shadowRoot?.querySelector('a[href^="https://letterboxd.com/search/"]')).not.toBeNull();
+  });
+
+  it("does not offer a retry after an uncertain viewing or imply a failed rating lost the viewing", async () => {
+    let failViewing = true;
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/viewing/record") {
+        if (failViewing) throw new Error("timeout");
+        return { revision: 3, changed: true, value: {} };
+      }
+      if (message.type === "cinetrack/v1/rating/set") throw new Error("timeout");
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    tile.shadowRoot!.querySelector<HTMLButtonElement>(".log")!.click();
+    await panel.updateComplete;
+    let dialog = panel.shadowRoot!.querySelector<CineTrackQuickLog>("cinetrack-quick-log")!;
+    await dialog.updateComplete;
+    dialog.shadowRoot!.querySelector<HTMLFormElement>("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await settled(panel);
+    await dialog.updateComplete;
+    expect(dialog.shadowRoot?.textContent).toContain("Check History before trying again");
+    expect(dialog.shadowRoot?.querySelector("form")).toBeNull();
+    dialog.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
+    await panel.updateComplete;
+    failViewing = false;
+    tile.shadowRoot!.querySelector<HTMLButtonElement>(".log")!.click();
+    await panel.updateComplete;
+    dialog = panel.shadowRoot!.querySelector<CineTrackQuickLog>("cinetrack-quick-log")!;
+    await dialog.updateComplete;
+    dialog.shadowRoot!.querySelector<HTMLSelectElement>('[name="rating"]')!.value = "8";
+    dialog.shadowRoot!.querySelector<HTMLFormElement>("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await settled(panel);
+    await dialog.updateComplete;
+    expect(dialog.shadowRoot?.textContent).toContain("viewing was saved, but the rating could not be confirmed");
+    expect(dialog.shadowRoot?.querySelector("form")).toBeNull();
+  });
+
+  it("logs TV episodes without a rating or Letterboxd prompt and prevents duplicate submissions", async () => {
+    let finishViewing!: () => void;
+    const pending = new Promise<void>((resolve) => { finishViewing = resolve; });
+    const show = {
+      ...metadataSummary,
+      reference: { media_type: "tv" as const, external_id: { namespace: "tmdb", value: "43" } },
+      title: "A series",
+    };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [show], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/viewing/record") {
+        await pending;
+        return { revision: 3, changed: true, value: {} };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    tile.shadowRoot!.querySelector<HTMLButtonElement>(".log")!.click();
+    await panel.updateComplete;
+    const dialog = panel.shadowRoot!.querySelector<CineTrackQuickLog>("cinetrack-quick-log")!;
+    await dialog.updateComplete;
+    dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="season"]')!.value = "2";
+    dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="episode"]')!.value = "3";
+    const form = dialog.shadowRoot!.querySelector<HTMLFormElement>("form")!;
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await settled(panel);
+    expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/viewing/record")).toHaveLength(1);
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/viewing/record", season: 2, episode: 3,
+    }));
+    finishViewing();
+    await settled(panel);
+    await dialog.updateComplete;
+    expect(dialog.shadowRoot?.textContent).toContain("Viewing saved");
+    expect(dialog.shadowRoot?.textContent).not.toContain("Letterboxd");
+    expect(callWS.mock.calls.some(([message]) => String(message.type).includes("rating/"))).toBe(false);
   });
 
   it("groups provider icons by subscription, free, rental, and purchase offers", async () => {
@@ -381,7 +585,8 @@ describe("CineTrack panel", () => {
     }));
     const result = panel.shadowRoot?.querySelector<CineTrackMediaTile>("cinetrack-media-tile");
     await result?.updateComplete;
-    expect(result?.shadowRoot?.textContent).toContain("TV show · 2025");
+    expect(result?.shadowRoot?.textContent).toContain("TV show");
+    expect(result?.shadowRoot?.textContent).toContain("2025");
     result?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.click();
     await settled(panel);
     expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
