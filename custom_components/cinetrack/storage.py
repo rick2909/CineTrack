@@ -157,7 +157,15 @@ def _decode(data: Any) -> Library:
                     "created_at",
                     "updated_at",
                 },
-                {"notes", "season", "episode"},
+                {
+                    "notes",
+                    "season",
+                    "episode",
+                    "diary_date",
+                    "diary_rating",
+                    "diary_url",
+                    "diary_year",
+                },
             )
             viewings.append(
                 Viewing(
@@ -170,6 +178,10 @@ def _decode(data: Any) -> Library:
                     item.get("notes"),
                     item.get("season"),
                     item.get("episode"),
+                    item.get("diary_date"),
+                    item.get("diary_rating"),
+                    item.get("diary_url"),
+                    item.get("diary_year"),
                 )
             )
         ratings = []
@@ -326,6 +338,7 @@ _MIGRATIONS: dict[
     (1, 1): ((2, 1), _migrate_1_1_to_2_1),
     (2, 1): ((2, 2), _migrate_2_1_to_2_2),
     (2, 2): ((2, 3), _migrate_2_2_to_2_3),
+    (2, 3): ((2, 4), lambda data: _encode(_decode(data))),
 }
 
 

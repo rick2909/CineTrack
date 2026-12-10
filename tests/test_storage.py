@@ -304,6 +304,35 @@ async def test_schema_2_2_migration_retains_request_without_server_identity(
     assert saved["data"]["requests"][0]["provider_instance"] is None
 
 
+async def test_schema_2_3_migration_preserves_existing_viewings(
+    real_hass: HomeAssistant, tmp_path: Path, schema_2_1_store: dict
+) -> None:
+    store = json.loads(json.dumps(schema_2_1_store))
+    store["minor_version"] = 3
+    store["data"]["requests"] = []
+    store["data"]["viewings"] = [
+        {
+            "id": "23025e90-caa8-456a-a2c9-7cdd39799c2e",
+            "profile_id": store["data"]["default_profile"]["id"],
+            "media_id": store["data"]["media"][0]["id"],
+            "watched_at": "2025-01-01T10:00:00+00:00",
+            "created_at": "2025-01-01T10:00:00+00:00",
+            "updated_at": "2025-01-01T10:00:00+00:00",
+            "notes": "kept",
+        }
+    ]
+    path = tmp_path / ".storage" / STORAGE_KEY
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(store), encoding="utf-8")
+    library = await LibraryRepository(real_hass).async_load()
+    assert library.viewings[0].notes == "kept"
+    assert library.viewings[0].diary_date is None
+    assert library.viewings[0].diary_rating is None
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["minor_version"] == STORAGE_MINOR_VERSION
+    assert saved["data"]["viewings"][0]["notes"] == "kept"
+
+
 async def test_failed_migration_preserves_original_store(
     real_hass: HomeAssistant, tmp_path: Path, legacy_store: dict
 ) -> None:

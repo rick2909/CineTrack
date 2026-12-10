@@ -1,9 +1,9 @@
 # CineTrack technical architecture
 
-Status: M0–M7 are implemented, including local tracking, HA interfaces, TMDB
-metadata and watch availability, the panel, and optional Jellyseerr search
-and requests. Letterboxd, Lovelace cards, and additional models remain
-proposals, not existing capabilities. See the [README](../README.md).
+Status: M0–M8 are implemented, including local tracking, HA interfaces, TMDB
+metadata and watch availability, the panel, optional Jellyseerr requests,
+and assisted Letterboxd links and diary import. Lovelace cards and additional
+models remain proposals. See the [README](../README.md).
 
 ## 1. System architecture
 
@@ -110,13 +110,13 @@ remain future design work.
 | `Profile` | ID, name | One default profile; every personal record references it. A profile is not an HA user or security boundary. |
 | `Media` | ID, type (`movie` or `tv`), locally supplied title, optional `ExternalIdentifier` values | References are provider-neutral and unique per `(type, namespace, value)`; they are never primary IDs. The provider metadata cache is separate and in-memory. |
 | `CollectionEntry` | ID, profile ID, media ID, kind (`library` or `watchlist`), added time | At most one entry per profile/media/kind; memberships are independent. |
-| `Viewing` | ID, profile ID, media ID, watched/created/updated timestamps, optional notes and TV season/episode | Multiple distinct viewings and rewatches are valid, including on the same date. A TV episode requires both season and episode. |
+| `Viewing` | ID, profile ID, media ID, watched/created/updated timestamps, optional notes, TV season/episode, and imported diary date, rating, URI and year | Multiple distinct viewings and rewatches are valid, including on the same date. Imported ratings are source observations, not the profile's current rating. A TV episode requires both season and episode. |
 | `Rating` | profile ID, media ID, value, updated time | At most one per profile/media; integer half-star units 1–10. Absence means unrated. Independent of viewings. |
 | `TVProgress` | profile ID, media ID, season, episode, updated time | Latest user-selected position for a show; season is non-negative, episode is positive. It does not create a viewing. |
 | Metadata details | provider reference, metadata, fetched time and language | Replaceable in-memory provider cache, separate from personal records. |
 | Availability snapshot | region, provider IDs, offer categories, TMDB watch link and fetch time | Region-specific, cached provider observation; never a local playback guarantee or personal tracking record. |
 | `MediaRequest` | ID, profile ID, media ID, request type, provider, server fingerprint, optional external request ID, status, created/updated timestamps | Local provider observation, not a viewing or availability guarantee. The fingerprint isolates server histories and is omitted from API DTOs. Approval and availability are separate. |
-| Future `ImportJob` / `ImportCandidate` | staged import evidence | Import matching requires user confirmation. |
+| Diary import preview | transient parsed CSV rows, suggestions and library revision | User confirms selections; no persistent import job or external access. |
 
 One media item can have multiple external references and personal records;
 only the default profile is currently supported. Removing an entry does not
@@ -152,13 +152,17 @@ episode but does not mark the entire show watched; a title-wide TV viewing
 without an episode position does. The model has no completed, paused, or
 abandoned state, nor episode-count data to infer completion from progress.
 
-The Letterboxd-assisted baseline is manual: display enough local information
-for a user to open Letterboxd and log a film themselves; offer user-initiated
-import/export only after the actual supported formats are validated. No
-automated login, scraping, or assumed write access. Letterboxd API access is
-by application and not guaranteed; a sanctioned API adapter requires approval
-and a separate design. Do not claim a deep-link format or CSV mapping until
-verified against official documentation and real fixtures.
+Letterboxd logging is manual: open the exported film URI when available,
+otherwise the public title search, then complete the diary entry on Letterboxd.
+The user can upload the diary CSV, preview suggestions, and explicitly select
+existing or new movie identities before a single atomic import. The CSV's
+`Watched Date` is a calendar date, retained separately; the timestamp is noon
+in the HA configured timezone converted to UTC. The per-row diary rating is
+preserved with the viewing and never replaces the profile's current rating.
+Exact URI and title matching are hints; year narrows title matches only when
+previously imported year evidence exists. Duplicate checks reject same-movie
+same-calendar-date viewings, including within a batch. There is no automatic
+login, scraping, private API, diary write, RSS feed, or export.
 
 ## 4. Storage and migrations
 
@@ -186,25 +190,26 @@ verified against official documentation and real fixtures.
 - Version Store data independently of HA ConfigFlow `VERSION` and
   `MINOR_VERSION`, using the HA Store envelope's `version` and
   `minor_version` (an absent minor version means 1). The current schema is
-  2.3. Required data fields are `revision`, `default_profile`, `media`,
+  2.4. Required data fields are `revision`, `default_profile`, `media`,
   `collections`, `viewings`, `ratings`, `tv_progress`, and `requests`.
   Records require their identity, relationship, and timestamp fields;
-  `external_ids` on media and `notes`, `season`, and `episode` on viewings
-  may be omitted and default to empty or null. Unknown fields, invalid
+  `external_ids` on media and `notes`, `season`, `episode`, and diary fields
+  on viewings may be omitted and default to empty or null. Unknown fields, invalid
   records, and missing required fields fail closed rather than being
   discarded.
-- Supported migrations are 1.1 → 2.1, 2.1 → 2.2, and 2.2 → 2.3. The first
+- Supported migrations are 1.1 → 2.1, 2.1 → 2.2, 2.2 → 2.3, and 2.3 → 2.4. The first
   validates the profile-only document, preserves its profile and revision, and
   adds empty tracking collections. The second validates the 2.1 document and
   adds an empty `requests` collection. The 2.2 → 2.3 migration preserves
-  request observations and marks their server fingerprint unknown.
+  request observations and marks their server fingerprint unknown. The last
+  migration adds optional diary evidence to existing viewings.
   Transitions run sequentially in memory; the complete validated result is
   saved once, atomically, and verified. Current documents are not migrated or
   rewritten on load. A migration failure before
   replacement leaves the original intact; failed verification after
   replacement may leave the complete new document in place. Reload and
   inspect or restore from backup when the outcome is uncertain. Back up HA
-  before upgrading: older code cannot read schema 2.3, and no separate
+  before upgrading: older code cannot read schema 2.4, and no separate
   migration backup is created. Store does not provide cross-file transactions.
 - HA backups are the primary disaster recovery path; document how the config
   and `.storage` are backed up and restored together. A future portable export
@@ -310,6 +315,8 @@ are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 | `requests` | `profile_id` | `{revision, items}`; default-profile local request observations joined with local media |
 | `request/create` | `profile_id`, `media_id`, `expected_revision` | Mutation result; checks existing provider state, persists intent, and submits |
 | `requests/refresh` | `profile_id`, `request_id` | Mutation result; reconcile a local request with Jellyseerr |
+| `letterboxd/preview` | `profile_id`, UTF-8 `csv` | `{revision, rows, media}`; parsed diary rows and local match suggestions, without writes |
+| `letterboxd/import` | `profile_id`, `expected_revision`, `csv`, `selections` of `{index, media_id}` (`media_id` is a local UUID or `new`) | `{revision, changed, count}`; revalidates the file and commits selected rows atomically |
 
 Metadata commands do not require a profile or revision and return `{metadata: ...}`.
 Each requires `config_entry_id`, `media_type` (`movie` or `tv`) and optional
@@ -409,6 +416,9 @@ registrations remain process-wide.
   directly. Unknown outcomes are shown distinctly and require explicit
   reconciliation. Requests remain visible locally if the provider is
   unconfigured.
+  Movie details and history offer manual Letterboxd links. History hosts a
+  bounded diary CSV preview and confirmation interface; no Letterboxd
+  credentials or network requests are used by CineTrack.
 - Strict TypeScript and Lit; Vite produces locally served ES modules. A panel
   entry registers a custom element; a separate optional card entry shares
   components and typed API code without relying on the panel being open.
@@ -479,7 +489,8 @@ action authorization, events, aggregate sensors, failures, and lifecycle.
 M7 adds request schema migration, server-instance isolation, mocked API
 authentication/search/status/request behavior, duplicate prevention, timeout
 reconciliation, and frontend configured/unconfigured and uncertain-request
-flows.
+flows. M8 tests diary parsing, matching, per-viewing ratings, duplicate
+checks, storage migration, the WebSocket contract, and frontend confirmation.
 Future implementation should also provide:
 
 1. **Domain/unit:** duplicate membership, rating bounds/clear, rewatch
@@ -525,7 +536,7 @@ Future implementation should also provide:
 | Identity reconciliation | Specify user-confirmed merge/split, provider ID changes, collision handling, orphan cleanup and how they preserve personal record IDs. |
 | TMDB rights and availability | Watch-provider region, categories, 12-hour cache, TMDB watch link and JustWatch attribution are implemented from the official API contract. Continue reviewing data/image licensing and attribution presentation for release. |
 | Jellyseerr/Seerr compatibility | API v1 routes and basic status mapping follow current Seerr documentation; test a specific Jellyseerr release matrix and reverse-proxy arrangements before release. |
-| Letterboxd assistance | Choose a compliant manual handoff and supported import/export format; access to its API is not guaranteed. Define matching, consent and deduplication with real official fixtures. |
+| Letterboxd assistance | Manual links and diary import are implemented; validate against representative official exports, and revisit conservative same-day duplicate handling if users need multiple imported viewings on one day. |
 | Data contract completeness | The local v1 commands are exposed; define pagination and future request selections/versioning. Request submission currently uses explicit reconciliation, not automatic retry or a remote idempotency key. |
 | Storage scale and recovery | Establish data size and latency budgets, migration backup UX, portable export/restore and the threshold for moving beyond a single Store document. |
 | Dashboard distribution | Decide resource installation instructions versus supported automation, and release asset/version strategy for UI and YAML modes. |
@@ -553,4 +564,6 @@ Future implementation should also provide:
   [movie provider catalog](https://developer.themoviedb.org/reference/watch-providers-movie-list),
   [TV provider catalog](https://developer.themoviedb.org/reference/watch-provider-tv-list),
   [Seerr API](https://docs.seerr.dev/api/seerr-api/),
-  [Letterboxd API access](https://letterboxd.com/api-beta/access/).
+  [Letterboxd API access](https://letterboxd.com/api-beta/access/),
+  [Letterboxd importing data](https://letterboxd.com/about/importing-data/),
+  [Letterboxd account export help](https://support.letterboxd.com/hc/en-us/articles/15178773269263-I-ve-been-marking-films-watched-instead-of-logging-them-to-my-Diary-How-can-I-fix-this).

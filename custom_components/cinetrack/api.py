@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
@@ -19,6 +20,16 @@ from .const import (
 )
 from .jellyseerr import RemoteLibraryStatus
 from .jellyseerr_runtime import get_request_service
+from .letterboxd import (
+    MAX_ROWS,
+    parse_diary,
+)
+from .letterboxd import (
+    commit as commit_diary,
+)
+from .letterboxd import (
+    preview as preview_diary,
+)
 from .metadata import (
     Credit,
     Genre,
@@ -175,6 +186,25 @@ COMMANDS: dict[str, dict] = {
     },
     "request/create": {**MUTATION, **MEDIA},
     "requests/refresh": {**COMMON, vol.Required("request_id"): UUID},
+    "letterboxd/preview": {
+        **COMMON,
+        vol.Required("csv"): vol.All(str, vol.Length(min=1, max=1_000_000)),
+    },
+    "letterboxd/import": {
+        **MUTATION,
+        vol.Required("csv"): vol.All(str, vol.Length(min=1, max=1_000_000)),
+        vol.Required("selections"): vol.All(
+            [
+                {
+                    vol.Required("index"): vol.All(
+                        strict_int, vol.Range(min=0, max=MAX_ROWS - 1)
+                    ),
+                    vol.Required("media_id"): vol.Any("new", UUID),
+                }
+            ],
+            vol.Length(max=MAX_ROWS),
+        ),
+    },
     "movie/watched": {**MUTATION, **MEDIA, vol.Required("watched_at"): aware_datetime},
     "metadata/search": {
         **METADATA_COMMON,
@@ -211,6 +241,10 @@ _DTO_FIELDS = {
         "notes",
         "season",
         "episode",
+        "diary_date",
+        "diary_rating",
+        "diary_url",
+        "diary_year",
     ),
     Rating: ("profile_id", "media_id", "value", "updated_at"),
     TVProgress: ("profile_id", "media_id", "season", "episode", "updated_at"),
@@ -292,6 +326,43 @@ async def execute(
 ) -> dict[str, Any]:
     """Execute a validated request and emit events only after a changed commit."""
     service = TrackingService(repository_for(hass, data["config_entry_id"]))
+    if command in {"letterboxd/preview", "letterboxd/import"}:
+        rows = await hass.async_add_executor_job(parse_diary, data["csv"])
+        profile = data["profile_id"]
+        timezone = ZoneInfo(hass.config.time_zone)
+        if command == "letterboxd/preview":
+            snapshot = await service.async_snapshot(profile)
+            rows_preview = await hass.async_add_executor_job(
+                preview_diary, snapshot, profile, rows, timezone
+            )
+            return {
+                "revision": snapshot.revision,
+                "rows": rows_preview,
+                "media": serialize(
+                    [
+                        media
+                        for media in snapshot.media
+                        if media.media_type is MediaType.MOVIE
+                    ]
+                ),
+            }
+        selected = data["selections"]
+        selections = {item["index"]: item["media_id"] for item in selected}
+        if len(selections) != len(selected):
+            raise ValueError("Duplicate diary selection")
+        result = await commit_diary(
+            repository_for(hass, data["config_entry_id"]),
+            profile,
+            rows,
+            selections,
+            timezone,
+            data["expected_revision"],
+        )
+        return {
+            "revision": result.revision,
+            "changed": result.changed,
+            "count": result.value,
+        }
     if command == "jellyseerr/search":
         entry = hass.config_entries.async_get_entry(data["config_entry_id"])
         if entry is None:
@@ -301,9 +372,9 @@ async def execute(
             and entry.data.get(CONF_JELLYSEERR_API_KEY)
         ):
             return {"configured": False, "items": []}
-        results = await get_request_service(
-            hass, data["config_entry_id"]
-        ).async_search(data["query"])
+        results = await get_request_service(hass, data["config_entry_id"]).async_search(
+            data["query"]
+        )
         return {
             "configured": True,
             "items": [
@@ -318,7 +389,7 @@ async def execute(
                     "request_status": item.request_status,
                 }
                 for item in results
-            ]
+            ],
         }
     if command == "jellyseerr/status":
         entry = hass.config_entries.async_get_entry(data["config_entry_id"])
@@ -487,9 +558,7 @@ async def execute(
     elif command == "request/create":
         result = await get_request_service(
             hass, data["config_entry_id"]
-        ).async_create_request(
-            profile, media_id, expected_revision=revision
-        )
+        ).async_create_request(profile, media_id, expected_revision=revision)
         event = "request_changed"
         extra = {"request_id": result.value.id, "status": result.value.status}
     elif command in {"library/add", "watchlist/add"}:

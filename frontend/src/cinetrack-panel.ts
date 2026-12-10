@@ -39,6 +39,7 @@ import {
 import "./media-tile";
 import "./media-detail";
 import "./viewing-row";
+import "./letterboxd-import";
 
 type Section =
   | "overview"
@@ -713,7 +714,9 @@ export class CineTrackPanel extends LitElement {
           { viewing_id: detail.viewingId },
         );
       }
-      this.notice = "Your changes have been saved.";
+      this.notice = detail.action === "record-viewing" && this.selected?.media_type === "movie"
+        ? "Viewing saved in CineTrack. To log it on Letterboxd, use the Letterboxd link and complete the entry there."
+        : "Your changes have been saved.";
       await this.loadWorkspace();
       if (this.selected) await this.openMedia(this.selected);
     } catch {
@@ -937,7 +940,7 @@ export class CineTrackPanel extends LitElement {
     return html`
       <div class="summary">${stats.map((stat) => html`<div class="stat"><ha-icon icon=${stat.icon}></ha-icon><strong>${stat.value}</strong><span>${stat.label}</span></div>`)}</div>
       <div class="subhead"><h2>Recently watched</h2><button @click=${() => this.navigate("history")}>All history</button></div>
-      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .media=${localMediaCard(entry.media)} status=${new Date(entry.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your viewing history will show up here after your first viewing.</div>`}
+      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .media=${localMediaCard(entry.media)} status=${entry.viewing.diary_date ?? new Date(entry.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your viewing history will show up here after your first viewing.</div>`}
       <div class="subhead"><h2>Watchlist highlights</h2><button @click=${() => this.navigate("watchlist")}>View watchlist</button></div>
       ${this.recentWatchlist.length ? html`<div class="rail">${this.recentWatchlist.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${localMediaCard(entry.media)} status="Watchlist" @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your watchlist is empty. Search for a title in Discover to add one.</div>`}
       <div class="subhead"><h2>Recently added</h2><button @click=${() => this.navigate("library")}>Open library</button></div>
@@ -981,10 +984,17 @@ export class CineTrackPanel extends LitElement {
   }
 
   private renderHistory() {
-    if (!this.history.length) {
-      return html`<div class="empty">No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.</div>`;
-    }
-    return html`<div class="history-list">${this.history.map((item) => html`<cinetrack-viewing-row .item=${item} .busy=${this.historyBusy} @open-media=${this.onSelectMedia} @remove-viewing=${this.onHistoryRemove} @edit-viewing=${this.onHistoryEdit}></cinetrack-viewing-row>`)}</div>`;
+    return html`
+      <cinetrack-letterboxd-import .hass=${this.hass}
+        .entryId=${this.entryId} .profileId=${this.profileId}
+        @diary-imported=${(event: CustomEvent<{ count: number }>) => {
+          this.notice = `Imported ${event.detail.count} viewing sessions. Personal ratings were not changed.`;
+          void this.loadWorkspace();
+        }}></cinetrack-letterboxd-import>
+      ${this.history.length
+        ? html`<div class="history-list">${this.history.map((item) => html`<cinetrack-viewing-row .item=${item} .busy=${this.historyBusy} @open-media=${this.onSelectMedia} @remove-viewing=${this.onHistoryRemove} @edit-viewing=${this.onHistoryEdit}></cinetrack-viewing-row>`)}</div>`
+        : html`<div class="empty">No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.</div>`}
+    `;
   }
 
   private renderRequests() {

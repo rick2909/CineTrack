@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
-import { dateTimeLocal, localMediaCard, type ViewingHistoryItem } from "./client";
+import { dateTimeLocal, letterboxdLink, localMediaCard, type ViewingHistoryItem } from "./client";
 
 export class CineTrackViewingRow extends LitElement {
   static properties = {
@@ -26,6 +26,7 @@ export class CineTrackViewingRow extends LitElement {
     .meta { color: var(--secondary-text-color); font-size: .84rem; margin-top: 5px; }
     .actions { display: flex; gap: 6px; }
     .action { border: 1px solid var(--divider-color); background: var(--card-background-color); border-radius: 7px; padding: 7px 10px; }
+    a { color: var(--primary-color); }
     form { grid-column: 1 / -1; display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
     label { display: grid; gap: 4px; color: var(--secondary-text-color); font-size: .8rem; }
     input { min-height: 36px; border: 1px solid var(--divider-color); border-radius: 6px; padding: 6px; background: var(--card-background-color); }
@@ -54,7 +55,8 @@ export class CineTrackViewingRow extends LitElement {
     return html`<article>
       <div>
         <button class="title" @click=${() => this.emit("open-media", { media: localMediaCard(media) })}>${media.title}</button>
-        <div class="meta">${media.media_type === "movie" ? "Movie" : "TV show"} · ${new Date(viewing.watched_at).toLocaleString()}${viewing.season !== null ? ` · Season ${viewing.season}, episode ${viewing.episode}` : ""}${rating ? ` · ${rating.value / 2} / 5 stars` : ""}</div>
+        <div class="meta">${media.media_type === "movie" ? "Movie" : "TV show"} · ${viewing.diary_date ? `Letterboxd diary date ${viewing.diary_date}${viewing.updated_at !== viewing.created_at ? ` · Updated viewing: ${new Date(viewing.watched_at).toLocaleString()}` : ""}` : new Date(viewing.watched_at).toLocaleString()}${viewing.season !== null ? ` · Season ${viewing.season}, episode ${viewing.episode}` : ""}${rating ? ` · Personal rating ${rating.value / 2} / 5` : ""}${viewing.diary_rating != null ? ` · Diary rating ${viewing.diary_rating / 2} / 5` : ""}</div>
+        ${media.media_type === "movie" ? html`<a href=${letterboxdLink(media.title, viewing.diary_url)} target="_blank" rel="noopener noreferrer">Open Letterboxd to log manually ↗</a>` : nothing}
       </div>
       <div class="actions">
         <button class="action" ?disabled=${this.busy} @click=${() => { this.editing = !this.editing; }}>Edit</button>

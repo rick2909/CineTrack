@@ -7,8 +7,9 @@ WebSocket commands and actions, plus aggregate sensors. M3 adds TMDB metadata.
 M6 adds regional streaming availability and subscription matching. M7 adds an
 optional Jellyseerr connection for server search and movie/TV requests. The
 sidebar includes an overview, TMDB discovery, library, watchlist, media
-details, viewing history, Where to Watch and Requests. Lovelace cards and
-Letterboxd are not implemented. See [the architecture](docs/architecture.md).
+details, viewing history, Where to Watch and Requests. M8 provides assisted
+Letterboxd links and diary import. Lovelace cards are not implemented. See
+[the architecture](docs/architecture.md).
 
 ## Local data
 
@@ -21,8 +22,8 @@ Storage is not encrypted by CineTrack. If data is corrupt or from an
 unsupported version, setup fails rather than overwriting it. For corruption,
 restore a backup; for a newer version, use a compatible CineTrack version or
 restore an appropriate backup.
-The current Store schema is 2.3. Supported upgrades run sequentially from
-version 1.1 to 2.1 to 2.2 to 2.3. They preserve existing records, add only
+The current Store schema is 2.4. Supported upgrades run sequentially from
+version 1.1 to 2.1 to 2.2 to 2.3 to 2.4. They preserve existing records, add only
 the structures required by each schema, and write the complete migrated
 document atomically. Make an HA backup before upgrading: older CineTrack
 versions cannot read the new schema, and CineTrack does not create a separate
@@ -107,6 +108,39 @@ The adapter follows the Jellyseerr/Seerr API v1 contract documented by the
 Seerr project. Individual Jellyseerr releases and custom reverse-proxy
 setups should be tested before deployment. CineTrack does not configure
 Radarr/Sonarr profiles, request 4K versions, or select individual TV seasons.
+
+## Letterboxd assisted logging and diary import
+
+CineTrack does not log in to Letterboxd or write diary entries there. Movie
+details and history include a link to the original film when an imported
+Letterboxd URI is available, otherwise a public title search. After recording a
+viewing in CineTrack, open that link and complete the diary entry on Letterboxd.
+
+Export your Letterboxd account data in Letterboxd settings, extract
+`diary.csv`, and choose it under **History > Import Letterboxd diary**. Review
+each entry and select an existing movie, create a movie, or skip it; no rows
+are imported until confirmation. Suggestions use an exact imported URI or
+title, with release year narrowing matches when an earlier imported year is
+known. Local movie records do not otherwise contain a release year; title and
+year are hints, not proof of identity.
+
+The UTF-8 CSV must contain `Name`, `Year`, and `Watched Date` columns;
+`Rating` and `Letterboxd URI` are optional. Limits are 1 MB and 500 rows per
+file. Diary calendar dates and half-star ratings are retained on the viewing,
+not applied to the separate current personal rating. Letterboxd's logged
+`Date`, review, tags, and rewatch flag are not imported. CineTrack represents
+a date-only viewing internally at noon in HA's configured timezone; the
+original diary date is retained separately.
+
+To prevent accidental duplicates, the import rejects any selected movie/date
+that already has a viewing, including another selected row. This is
+conservative: legitimately separate viewings of the same movie on the same
+day must be recorded manually. Creating a movie is also blocked while a
+possible existing match needs review. The entire selection is committed atomically;
+if the library changes after preview, select the file again to recheck it.
+The CSV is sent only to your authenticated HA instance for preview and import.
+No public activity feed, private API, scraping, or automatic diary writing is
+implemented.
 
 The [HA API and action contract](docs/architecture.md#6-websocket-api-contracts)
 lists the commands, fields, events, and sensors. Actions require an admin user

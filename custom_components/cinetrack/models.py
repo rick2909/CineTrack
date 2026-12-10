@@ -1,7 +1,7 @@
 """Provider-independent data owned by CineTrack."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from uuid import UUID
 
@@ -81,6 +81,10 @@ class Viewing:
     notes: str | None = None
     season: int | None = None
     episode: int | None = None
+    diary_date: str | None = None
+    diary_rating: int | None = None
+    diary_url: str | None = None
+    diary_year: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -224,6 +228,28 @@ def validate_library(library: Library) -> None:
             validate_timestamp(timestamp)
         if viewing.notes is not None and not isinstance(viewing.notes, str):
             raise ValueError("Viewing notes must be text")
+        if viewing.diary_date is not None:
+            if not isinstance(viewing.diary_date, str):
+                raise ValueError("Invalid diary date")
+            try:
+                parsed_date = date.fromisoformat(viewing.diary_date)
+            except ValueError:
+                raise ValueError("Invalid diary date") from None
+            if parsed_date.isoformat() != viewing.diary_date:
+                raise ValueError("Invalid diary date")
+        if viewing.diary_rating is not None and (
+            type(viewing.diary_rating) is not int or not 1 <= viewing.diary_rating <= 10
+        ):
+            raise ValueError("Invalid diary rating")
+        if viewing.diary_year is not None and (
+            type(viewing.diary_year) is not int
+            or not 1800 <= viewing.diary_year <= 9999
+        ):
+            raise ValueError("Invalid diary year")
+        if viewing.diary_url is not None and (
+            not isinstance(viewing.diary_url, str) or len(viewing.diary_url) > 500
+        ):
+            raise ValueError("Invalid diary URL")
         if viewing.season is not None or viewing.episode is not None:
             validate_position(viewing.season, viewing.episode)
             if media.media_type is not MediaType.TV:

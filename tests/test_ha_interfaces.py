@@ -61,6 +61,44 @@ async def send(ws, command: str, **fields):
     return await ws.receive_json()
 
 
+async def test_letterboxd_preview_and_import_websocket(hass, hass_ws_client, entry):
+    ws = await hass_ws_client()
+    overview = (await send(ws, "overview", config_entry_id=entry.entry_id))["result"]
+    profile = overview["profile"]["id"]
+    common = {"config_entry_id": entry.entry_id, "profile_id": profile}
+    csv = (
+        "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
+        "2025-03-01,Film,1999,https://boxd.it/abc,4.5,,,2025-02-28\n"
+    )
+    initial = await send(ws, "letterboxd/preview", **common, csv=csv)
+    assert initial["success"]
+    assert initial["result"]["rows"][0]["rating"] == 9
+    assert (await entry.runtime_data.async_load()).viewings == ()
+    result = await send(
+        ws,
+        "letterboxd/import",
+        **common,
+        csv=csv,
+        expected_revision=initial["result"]["revision"],
+        selections=[{"index": 0, "media_id": "new"}],
+    )
+    assert result["success"]
+    assert result["result"]["count"] == 1
+    history = await send(ws, "history/detailed", **common)
+    assert history["result"]["items"][0]["viewing"]["diary_date"] == "2025-02-28"
+    assert history["result"]["items"][0]["viewing"]["diary_rating"] == 9
+    duplicate = await send(
+        ws,
+        "letterboxd/import",
+        **common,
+        csv=csv,
+        expected_revision=result["result"]["revision"],
+        selections=[{"index": 0, "media_id": "new"}],
+    )
+    assert not duplicate["success"]
+    assert duplicate["error"]["code"] == "invalid_format"
+
+
 async def test_metadata_interfaces_keep_personal_data_separate(
     hass, hass_ws_client, hass_admin_user, entry
 ) -> None:
@@ -240,23 +278,26 @@ async def test_jellyseerr_websocket_search_status_and_request_workflow(
         external_ids=(ExternalIdentifier("tmdb", "42"),),
         expected_revision=0,
     )
-    with patch(
-        "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_get_title_status",
-        new_callable=AsyncMock,
-        return_value=JellyseerrTitleStatus(
-            MediaType.MOVIE, "42", RemoteLibraryStatus.NOT_FOUND, None
+    with (
+        patch(
+            "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_get_title_status",
+            new_callable=AsyncMock,
+            return_value=JellyseerrTitleStatus(
+                MediaType.MOVIE, "42", RemoteLibraryStatus.NOT_FOUND, None
+            ),
         ),
-    ), patch(
-        "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_create_request",
-        new_callable=AsyncMock,
-        return_value=JellyseerrRequest(
-            "81",
-            RemoteRequestStatus.PENDING,
-            RemoteLibraryStatus.UNKNOWN,
-            None,
-            None,
-        ),
-    ) as create:
+        patch(
+            "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_create_request",
+            new_callable=AsyncMock,
+            return_value=JellyseerrRequest(
+                "81",
+                RemoteRequestStatus.PENDING,
+                RemoteLibraryStatus.UNKNOWN,
+                None,
+                None,
+            ),
+        ) as create,
+    ):
         created = await send(
             ws,
             "request/create",
@@ -295,16 +336,19 @@ async def test_jellyseerr_websocket_search_status_and_request_workflow(
     assert requests["success"]
     assert requests["result"]["items"][0]["media"]["id"] == media.value.id
     assert "provider_instance" not in requests["result"]["items"][0]["request"]
-    with patch(
-        "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_get_title_status",
-        new_callable=AsyncMock,
-        return_value=JellyseerrTitleStatus(
-            MediaType.MOVIE, "42", RemoteLibraryStatus.NOT_FOUND, None
+    with (
+        patch(
+            "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_get_title_status",
+            new_callable=AsyncMock,
+            return_value=JellyseerrTitleStatus(
+                MediaType.MOVIE, "42", RemoteLibraryStatus.NOT_FOUND, None
+            ),
         ),
-    ), patch(
-        "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_get_request",
-        new_callable=AsyncMock,
-        side_effect=JellyseerrNotFoundError("missing"),
+        patch(
+            "custom_components.cinetrack.jellyseerr.JellyseerrClient.async_get_request",
+            new_callable=AsyncMock,
+            side_effect=JellyseerrNotFoundError("missing"),
+        ),
     ):
         refreshed = await send(
             ws,

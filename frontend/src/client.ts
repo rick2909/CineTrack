@@ -63,6 +63,10 @@ export interface Viewing {
   notes: string | null;
   season: number | null;
   episode: number | null;
+  diary_date?: string | null;
+  diary_rating?: number | null;
+  diary_url?: string | null;
+  diary_year?: number | null;
 }
 
 export interface LocalDetails {
@@ -395,4 +399,22 @@ export function dateTimeLocal(value: string): string {
   const date = new Date(value);
   const offset = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+export function letterboxdLink(title: string, url?: string | null): string {
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "https:" && !parsed.username && !parsed.password &&
+        !parsed.port && !parsed.search && !parsed.hash &&
+        ((["letterboxd.com", "www.letterboxd.com"].includes(parsed.hostname) &&
+          /^\/film\/[a-zA-Z0-9-]+\/?$/.test(parsed.pathname)) ||
+         (parsed.hostname === "boxd.it" && /^\/[a-zA-Z0-9]+$/.test(parsed.pathname)))) {
+        return parsed.href;
+      }
+    } catch {
+      // Fall back to the public search page.
+    }
+  }
+  return `https://letterboxd.com/search/${encodeURIComponent(title)}/`;
 }

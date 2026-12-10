@@ -3,6 +3,7 @@ import {
   availabilityIsStale,
   artworkUrl,
   dateTimeLocal,
+  letterboxdLink,
   type AvailabilityDetails,
   type AvailabilityProvider,
   type LocalDetails,
@@ -217,10 +218,16 @@ export class CineTrackMediaDetail extends LitElement {
                 : nothing}
             ${this.media.media_type === "tv" && this.local?.viewings.length ? html`<span>Viewing history recorded · episode sessions do not mark the show watched</span>` : nothing}
             ${externalUrl ? html`<a href=${externalUrl} target="_blank" rel="noopener noreferrer">View on TMDB ↗</a>` : nothing}
+            ${this.media.media_type === "movie" ? html`<a href=${letterboxdLink(title, this.local?.viewings.find((viewing) => viewing.diary_url)?.diary_url)} target="_blank" rel="noopener noreferrer">Open Letterboxd ↗</a>` : nothing}
           </div>
         </div>
       </div>
       <div class="sections">
+        ${this.media.media_type === "movie" ? html`<section aria-label="Letterboxd assisted logging">
+          <h2>Letterboxd</h2>
+          <p class="muted">CineTrack does not write to Letterboxd. Open Letterboxd and complete your diary entry there.</p>
+          <a href=${letterboxdLink(title, this.local?.viewings.find((viewing) => viewing.diary_url)?.diary_url)} target="_blank" rel="noopener noreferrer">Open Letterboxd ↗</a>
+        </section>` : nothing}
         <section class="jellyseerr" aria-label="Jellyseerr request status">
           <h2>Media server requests</h2>
           ${this.jellyseerrState === "loading"
@@ -367,7 +374,7 @@ export class CineTrackMediaDetail extends LitElement {
           </section>
           <section>
             <h2>Viewing history</h2>
-            ${this.local?.viewings.length ? html`<div class="history">${this.local.viewings.map((viewing) => html`<div class="viewing"><span class="small">${new Date(viewing.watched_at).toLocaleString()}${viewing.season !== null ? ` · S${viewing.season} E${viewing.episode}` : ""}</span><button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "remove-viewing", viewingId: viewing.id })}>Remove</button></div>`)}</div>` : html`<p class="muted">No viewings recorded.</p>`}
+            ${this.local?.viewings.length ? html`<div class="history">${this.local.viewings.map((viewing) => html`<div class="viewing"><span class="small">${viewing.diary_date ? `Letterboxd diary date ${viewing.diary_date}${viewing.updated_at !== viewing.created_at ? ` · Updated viewing: ${new Date(viewing.watched_at).toLocaleString()}` : ""}` : new Date(viewing.watched_at).toLocaleString()}${viewing.diary_rating != null ? ` · Diary rating ${viewing.diary_rating / 2} / 5` : ""}${viewing.season !== null ? ` · S${viewing.season} E${viewing.episode}` : ""}</span><button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "remove-viewing", viewingId: viewing.id })}>Remove</button></div>`)}</div>` : html`<p class="muted">No viewings recorded.</p>`}
           </section>` : nothing}
       </div>
       ${this.metadata ? html`<section><h2>Cast & crew</h2><p>${this.metadata.cast.slice(0, 8).map((credit) => credit.role ? `${credit.name} as ${credit.role}` : credit.name).join(" · ") || "No cast information available."}</p><p class="muted small">${this.metadata.crew.slice(0, 4).map((credit) => credit.role ? `${credit.name} · ${credit.role}` : credit.name).join(" · ")}</p></section>` : nothing}
