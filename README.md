@@ -167,6 +167,46 @@ with frontend changes: HACS installs the integration directory, not the
 frontend source. CI rebuilds and checks that the committed module is current.
 Do not put credentials or other private files in that public asset directory.
 
+### Home Assistant test container with Podman on Windows
+
+This runs a separate Home Assistant Container, not Home Assistant OS. It does
+not include HA apps or Supervisor, and device discovery may be limited. Start
+your Podman machine first. From the repository root in PowerShell, create the
+test container once:
+
+```powershell
+$podman = Join-Path $env:LOCALAPPDATA 'Programs\Podman\podman.exe'
+$source = Join-Path (Get-Location) 'custom_components\cinetrack'
+& $podman run -d --name cinetrack-homeassistant --stop-timeout 60 `
+  -p 127.0.0.1:8123:8123 `
+  --mount 'type=volume,source=cinetrack-ha-config,destination=/config' `
+  --mount "type=bind,source=$source,destination=/config/custom_components/cinetrack,readonly" `
+  ghcr.io/home-assistant/home-assistant:2025.7.4
+```
+
+Adjust `$podman` if it is installed elsewhere. The image is pinned to the
+project's provisional HA baseline; other HA versions still need testing.
+Open [Home Assistant](http://127.0.0.1:8123), complete onboarding, and add
+CineTrack under **Settings > Devices & services** using a TMDB v3 API key.
+The web interface is bound to this computer's loopback address.
+
+The named `cinetrack-ha-config` volume persists the test configuration,
+credentials, and library across container restarts; treat it as private.
+The integration is mounted directly from the workspace read-only. After Python
+changes, restart the container; after frontend changes, run `npm run build` in
+`frontend`, restart the container, and hard-refresh the browser.
+
+```powershell
+& $podman restart cinetrack-homeassistant
+& $podman logs --tail 100 cinetrack-homeassistant
+& $podman stop cinetrack-homeassistant
+& $podman start cinetrack-homeassistant
+```
+
+Use `start` rather than running the creation command again. If the Podman
+machine has been stopped, start it first. Deleting the container does not delete
+the named volume; deleting the volume removes the test HA data.
+
 For a manual smoke test, copy `custom_components/cinetrack` into a test Home
 Assistant configuration's `custom_components/` directory, restart HA, then add
 CineTrack under **Settings > Devices & services**. Enter a valid TMDB v3 API key.
