@@ -339,6 +339,14 @@ WebSocket command registrations remain process-wide.
 
 ## 8. Frontend component architecture
 
+- The implemented admin panel receives the non-secret config entry ID via panel
+  configuration and uses HA's existing `hass.callWS` connection. Overview,
+  library and watchlist are read-only; a refresh button fetches current data.
+  The remaining sections are placeholders. Connection loss and reconnection
+  clear stale results and reload; there are no live data subscriptions yet.
+  Poster-shaped placeholders do not fetch external artwork or display TMDB
+  metadata. Responsive container queries handle a narrow panel within a wide
+  browser; inherited HA theme tokens update while the panel is open.
 - Strict TypeScript and Lit; Vite produces locally served ES modules. A panel
   entry registers a custom element; a separate optional card entry shares
   components and typed API code without relying on the panel being open.

@@ -22,6 +22,7 @@ async def test_setup_unload_and_reload(
     assert await hass.config_entries.async_setup(entry.entry_id)
     panel = hass.data[DATA_PANELS][DOMAIN]
     assert panel.require_admin
+    assert panel.config["config_entry_id"] == entry.entry_id
     assert panel.config["_panel_custom"]["module_url"] == (
         "/cinetrack_static/cinetrack-panel.js"
     )

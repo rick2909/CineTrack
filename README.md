@@ -4,8 +4,9 @@ CineTrack is an early Home Assistant custom integration for tracking films and
 TV. M0 provides configuration and an admin-only sidebar panel. M1 implements
 local tracking for one default profile. M2 exposes it through admin-only HA
 WebSocket commands and actions, plus aggregate sensors. M3 adds TMDB metadata.
-The sidebar does not yet expose tracking or metadata. CineTrack does not
-implement requests, cards, or Letterboxd functionality. See
+The sidebar shows an overview and local library and watchlist. Other sections
+are placeholders; editing, discovery, requests, cards, and Letterboxd are not
+implemented in the frontend. See
 [the architecture](docs/architecture.md).
 
 ## Local data
@@ -55,13 +56,20 @@ is not served if TMDB is unavailable. Artwork is not downloaded or proxied.
 
 Before displaying TMDB data in a release, add the required TMDB logo and the
 notice: “This product uses the TMDB API but is not endorsed or certified by
-TMDB.” An About/Credits UI is not implemented.
+TMDB.” An About/Credits UI is not implemented; the shell does not display TMDB
+metadata or load provider artwork.
 
 The [HA API and action contract](docs/architecture.md#6-websocket-api-contracts)
 lists the commands, fields, events, and sensors. Actions require an admin user
 context; user-less automations are not authorized. Sensor states are ordinary
 HA entities and may be visible to other users or recorded by HA. Configure
 entity permissions and recorder exclusions if these aggregates are sensitive.
+
+The admin-only sidebar uses HA's authenticated WebSocket connection. Overview
+shows local counts; My Library and Watchlist show local titles with placeholder
+artwork. Use Refresh to fetch changes made elsewhere. The shell automatically
+reloads after reconnection; other navigation sections describe future work.
+It inherits HA theme variables and adapts to its available panel width.
 
 ## Local development
 
@@ -98,7 +106,9 @@ Assistant configuration's `custom_components/` directory, restart HA, then add
 CineTrack under **Settings > Devices & services**. Enter a valid TMDB v3 API key.
 Open the CineTrack sidebar as an administrator,
 switch light/dark/custom themes, and check a narrow viewport and the sidebar
-menu button. Reload or disable the config entry to check panel lifecycle.
+menu button. While the panel remains open, change themes and disconnect and
+reconnect HA to verify the theme and connection states. Test a narrow panel
+even on a wide viewport. Reload or disable the config entry to check lifecycle.
 Rebuild and recopy the integration after changing frontend code, then hard
 refresh the browser. The Configure button can replace the key; leave it blank
 to retain the current key. Keys stay in HA configuration, not the bundle.
