@@ -65,9 +65,9 @@ entity permissions and recorder exclusions if these aggregates are sensitive.
 
 ## Local development
 
-Use Node.js 22.12+ (or 24+) and Python 3.13. The provisional Home Assistant baseline is
-2025.7.4; test on a Linux Home Assistant development environment because HA's
-test dependencies are platform-specific.
+Use Node.js 26.x with npm 12.2.3 or later, and Python 3.13. The provisional
+Home Assistant baseline is 2025.7.4; test on a Linux Home Assistant development
+environment because HA's test dependencies are platform-specific.
 
 ```shell
 python -m venv .venv
