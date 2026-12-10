@@ -73,6 +73,112 @@ async def test_optional_fields_and_invalid_response():
         await client.async_search(MediaType.MOVIE, "bad", "en-US", 1)
 
 
+@pytest.mark.parametrize(
+    ("kind", "endpoint"),
+    [
+        (MediaType.MOVIE, "/3/movie/42/watch/providers"),
+        (MediaType.TV, "/3/tv/42/watch/providers"),
+    ],
+)
+async def test_watch_provider_mapping_is_region_scoped(kind, endpoint):
+    payload = {
+        "id": 42,
+        "results": {
+            "NL": {
+                "link": "https://www.themoviedb.org/movie/42/watch?locale=NL",
+                "flatrate": [
+                    {"provider_id": 8, "provider_name": "Stream", "logo_path": "/x.jpg"}
+                ],
+                "free": [{"provider_id": 9, "provider_name": "Free"}],
+                "ads": [{"provider_id": 9, "provider_name": "Free"}],
+                "rent": [{"provider_id": 8, "provider_name": "Stream"}],
+                "buy": [{"provider_id": 10, "provider_name": "Store"}],
+            },
+            "US": {"flatrate": [{"provider_id": 11, "provider_name": "US only"}]},
+        },
+    }
+    client, session = client_response(payload)
+
+    result = await client.async_get_availability(kind, "42", "NL")
+
+    assert result.region == "NL"
+    assert result.link == payload["results"]["NL"]["link"]
+    assert [
+        (provider.provider_id, provider.categories) for provider in result.providers
+    ] == [
+        (9, ("free", "free_with_ads")),
+        (10, ("buy",)),
+        (8, ("subscription", "rent")),
+    ]
+    assert session.get.call_args.args[0].endswith(endpoint)
+
+
+async def test_missing_region_is_a_successful_empty_snapshot():
+    client, _ = client_response({"id": 42, "results": {"US": {}}})
+
+    result = await client.async_get_availability(MediaType.MOVIE, "42", "NL")
+
+    assert result.providers == ()
+    assert result.link is None
+
+
+async def test_invalid_watch_link_and_region_are_rejected():
+    client, _ = client_response(
+        {
+            "id": 42,
+            "results": {
+                "NL": {
+                    "link": "https://example.com/watch",
+                    "flatrate": [],
+                }
+            },
+        }
+    )
+    with pytest.raises(MetadataResponseError):
+        await client.async_get_availability(MediaType.MOVIE, "42", "NL")
+    with pytest.raises(ValueError):
+        await client.async_get_availability(MediaType.MOVIE, "42", "NLD")
+
+
+async def test_watch_provider_options_merge_movie_and_tv_services():
+    client, _ = client_response({})
+    with patch.object(
+        client,
+        "_request",
+        new_callable=AsyncMock,
+        side_effect=[
+            {
+                "results": [
+                    {"provider_id": 8, "provider_name": "Stream"},
+                    {"provider_id": 2, "provider_name": "Store"},
+                ]
+            },
+            {
+                "results": [
+                    {
+                        "provider_id": 8,
+                        "provider_name": "Stream",
+                        "logo_path": "/x.jpg",
+                    },
+                    {"provider_id": 9, "provider_name": "Other"},
+                ]
+            },
+        ],
+    ) as request:
+        options = await client.async_watch_provider_options("NL")
+
+    assert [(option.provider_id, option.name) for option in options] == [
+        (9, "Other"),
+        (2, "Store"),
+        (8, "Stream"),
+    ]
+    assert options[-1].logo_path == "/x.jpg"
+    assert {call.args[0] for call in request.await_args_list} == {
+        "/watch/providers/movie",
+        "/watch/providers/tv",
+    }
+
+
 async def test_key_validation_and_malformed_json():
     client, session = client_response({"images": {}})
     await client.async_validate_key()
@@ -152,3 +258,20 @@ async def test_cache_expiration_refresh_concurrency_and_failures():
         response.status = 200
         await cache.async_get(MediaType.MOVIE, "42", "en-US", refresh=True)
         assert session.get.call_count == 5
+
+
+async def test_availability_cache_uses_region_and_refreshes_explicitly():
+    client, session = client_response({"id": 42, "results": {}})
+    cache = CachedMetadataProvider(client)
+    with patch(
+        "custom_components.cinetrack.metadata_cache.time.monotonic", return_value=100
+    ) as clock:
+        await cache.async_get_availability(MediaType.MOVIE, "42", "NL")
+        await cache.async_get_availability(MediaType.MOVIE, "42", "NL")
+        await cache.async_get_availability(MediaType.MOVIE, "42", "US")
+        assert session.get.call_count == 2
+        await cache.async_get_availability(MediaType.MOVIE, "42", "NL", refresh=True)
+        assert session.get.call_count == 3
+        clock.return_value = 100 + 12 * 60 * 60
+        await cache.async_get_availability(MediaType.MOVIE, "42", "NL")
+        assert session.get.call_count == 4

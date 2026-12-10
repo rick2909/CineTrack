@@ -3,11 +3,21 @@
 import re
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Literal, Protocol
 
 from .models import ExternalIdentifier, MediaType
 
 _LANGUAGE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
+_REGION = re.compile(r"^[A-Z]{2}$")
+
+AvailabilityCategory = Literal["subscription", "free", "free_with_ads", "rent", "buy"]
+
+
+def validate_region(value: str) -> str:
+    """Require an ISO 3166-1 alpha-2 region code."""
+    if not isinstance(value, str) or not _REGION.fullmatch(value):
+        raise ValueError("Invalid watch region")
+    return value
 
 
 def validate_language(value: str) -> str:
@@ -98,6 +108,35 @@ class MetadataDetails:
     language: str
 
 
+@dataclass(frozen=True, slots=True)
+class WatchProviderOption:
+    """A provider available for subscription preference selection."""
+
+    provider_id: int
+    name: str
+    logo_path: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class WatchProvider:
+    """A provider and its available viewing categories for one title."""
+
+    provider_id: int
+    name: str
+    logo_path: str | None
+    categories: tuple[AvailabilityCategory, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderAvailability:
+    """A region-specific snapshot supplied by the metadata provider."""
+
+    region: str
+    fetched_at: datetime
+    link: str | None
+    providers: tuple[WatchProvider, ...]
+
+
 class MetadataProvider(Protocol):
     """Operations offered by a metadata provider."""
 
@@ -112,3 +151,11 @@ class MetadataProvider(Protocol):
     async def async_genres(
         self, media_type: MediaType, language: str
     ) -> tuple[Genre, ...]: ...
+
+    async def async_get_availability(
+        self, media_type: MediaType, external_id: str, region: str
+    ) -> ProviderAvailability: ...
+
+    async def async_watch_provider_options(
+        self, region: str
+    ) -> tuple[WatchProviderOption, ...]: ...

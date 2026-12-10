@@ -1,10 +1,13 @@
 import { LitElement, css, html, nothing } from "lit";
 import { themeStyles } from "./theme";
 import {
+  availabilityIsStale,
   findLocalMedia,
+  getAvailability,
   getCollection,
   getDetailedHistory,
   getLocalDetails,
+  getMediaList,
   getMetadata,
   getOverview,
   getRecentCollection,
@@ -12,6 +15,8 @@ import {
   mutate,
   searchMetadata,
   type CollectionKind,
+  type AvailabilityDetails,
+  type AvailabilityProvider,
   type Hass,
   type LocalDetails,
   type Media,
@@ -40,6 +45,18 @@ type PanelConfig = { config?: { config_entry_id?: string } };
 type LoadState = "loading" | "ready" | "error" | "offline";
 type DetailState = "loading" | "ready" | "error";
 type SortOrder = "recent" | "title" | "type";
+type AvailabilityFilter =
+  | "all"
+  | "my-subscriptions"
+  | "other-subscriptions"
+  | "free"
+  | "transactional"
+  | "no-known"
+  | "not-checked";
+type AvailabilityCheck =
+  | { state: "loading" }
+  | { state: "error" }
+  | { state: "ready"; availability: AvailabilityDetails };
 
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "Overview", icon: "mdi:view-dashboard-outline" },
@@ -105,6 +122,14 @@ export class CineTrackPanel extends LitElement {
     filterQuery: { state: true },
     sortOrder: { state: true },
     historyBusy: { state: true },
+    availabilityMedia: { state: true },
+    availabilityState: { state: true },
+    availabilityChecks: { state: true },
+    availabilityFilter: { state: true },
+    availabilityQuery: { state: true },
+    selectedAvailability: { state: true },
+    selectedAvailabilityState: { state: true },
+    selectedAvailabilityError: { state: true },
   };
 
   declare hass?: Hass;
@@ -136,9 +161,19 @@ export class CineTrackPanel extends LitElement {
   declare private filterQuery: string;
   declare private sortOrder: SortOrder;
   declare private historyBusy: boolean;
+  declare private availabilityMedia: Media[];
+  declare private availabilityState: "loading" | "ready" | "error";
+  declare private availabilityChecks: Record<string, AvailabilityCheck>;
+  declare private availabilityFilter: AvailabilityFilter;
+  declare private availabilityQuery: string;
+  declare private selectedAvailability?: AvailabilityDetails;
+  declare private selectedAvailabilityState: "idle" | "loading" | "ready" | "error";
+  declare private selectedAvailabilityError?: string;
 
   private requestId = 0;
   private detailRequestId = 0;
+  private availabilityRequestId = 0;
+  private availabilityCheckIds = new Map<string, number>();
   private connection?: Hass["connection"];
   private connected?: boolean;
   private entryId?: string;
@@ -168,6 +203,12 @@ export class CineTrackPanel extends LitElement {
     this.filterQuery = "";
     this.sortOrder = "recent";
     this.historyBusy = false;
+    this.availabilityMedia = [];
+    this.availabilityState = "loading";
+    this.availabilityChecks = {};
+    this.availabilityFilter = "all";
+    this.availabilityQuery = "";
+    this.selectedAvailabilityState = "idle";
   }
 
   static styles = [
@@ -227,6 +268,13 @@ export class CineTrackPanel extends LitElement {
       .subhead button { background: transparent; border: 0; color: var(--primary-color); }
       .attribution { color: var(--secondary-text-color); font-size: .78rem; margin-top: 28px; }
       .attribution img { display: inline-block; vertical-align: middle; width: 120px; height: auto; margin-right: 7px; }
+      .availability-list { display: grid; gap: 12px; }
+      .availability-card { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 10px); background: var(--card-background-color); }
+      .availability-title { border: 0; padding: 0; background: transparent; color: var(--primary-color); font: inherit; font-weight: 600; text-align: left; }
+      .availability-card p { margin: 5px 0 0; color: var(--secondary-text-color); font-size: .86rem; }
+      .availability-card .action { flex: none; }
+      .provider-list { display: grid; gap: 3px; margin-top: 6px; }
+      .provider-list p { margin: 0; }
       :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
       @container (max-width: 800px) {
         .layout { display: block; }
@@ -313,6 +361,9 @@ export class CineTrackPanel extends LitElement {
       this.recentWatchlist = recentWatchlist;
       this.state = "ready";
       if (this.section === "overview") void this.loadSuggestions(hass, entryId, history);
+      if (this.section === "availability") {
+        void this.loadAvailabilityItems(hass, entryId, profileId);
+      }
     } catch {
       if (requestId !== this.requestId || !this.isConnected) return;
       this.state = this.hass?.connected ? "error" : "offline";
@@ -350,6 +401,13 @@ export class CineTrackPanel extends LitElement {
       const entryId = this.panel?.config?.config_entry_id;
       if (hass && entryId) void this.loadSuggestions(hass, entryId, this.history);
     }
+    if (this.state === "ready" && section === "availability") {
+      const hass = this.hass;
+      const entryId = this.panel?.config?.config_entry_id;
+      if (hass && entryId && this.profileId) {
+        void this.loadAvailabilityItems(hass, entryId, this.profileId);
+      }
+    }
   }
 
   private async refresh(): Promise<void> {
@@ -365,6 +423,9 @@ export class CineTrackPanel extends LitElement {
     this.selected = media;
     this.localDetails = undefined;
     this.metadataDetails = undefined;
+    this.selectedAvailability = undefined;
+    this.selectedAvailabilityError = undefined;
+    this.selectedAvailabilityState = "idle";
     this.notice = "";
     this.detailState = "loading";
     const requestId = ++this.detailRequestId;
@@ -389,10 +450,27 @@ export class CineTrackPanel extends LitElement {
       const metadataPromise = external
         ? getMetadata(hass, entryId, media.media_type, external.value).catch(() => undefined)
         : Promise.resolve(undefined);
-      const [local, metadata] = await Promise.all([localPromise, metadataPromise]);
+      const availabilityPromise: Promise<{
+        availability?: AvailabilityDetails;
+        error?: string;
+      }> = external
+        ? getAvailability(hass, entryId, media.media_type, external.value)
+            .then((availability) => ({ availability }))
+            .catch(() => ({ error: "Availability could not be checked. Try refreshing." }))
+        : Promise.resolve({});
+      const [local, metadata, availabilityResult] = await Promise.all([
+        localPromise, metadataPromise, availabilityPromise,
+      ]);
       if (requestId !== this.detailRequestId || !this.isConnected) return;
       this.localDetails = local;
       this.metadataDetails = metadata;
+      if (availabilityResult.availability) {
+        this.selectedAvailability = availabilityResult.availability;
+        this.selectedAvailabilityState = "ready";
+      } else if (availabilityResult.error) {
+        this.selectedAvailabilityError = availabilityResult.error;
+        this.selectedAvailabilityState = "error";
+      }
       this.detailState = "ready";
       if (external && !metadata) {
         this.notice = "TMDB details are unavailable. Your local tracking data is still available.";
@@ -435,6 +513,10 @@ export class CineTrackPanel extends LitElement {
   private async handleTrackingAction(event: Event): Promise<void> {
     const detail = (event as CustomEvent<Record<string, unknown>>).detail;
     if (!detail || !this.selected || this.busy) return;
+    if (detail.action === "availability-refresh") {
+      await this.refreshSelectedAvailability();
+      return;
+    }
     if (
       detail.action === "collection" &&
       detail.present === false &&
@@ -554,6 +636,78 @@ export class CineTrackPanel extends LitElement {
     );
     if (!created.value) throw new Error("Media creation returned no record");
     return { mediaId: created.value.id, revision: created.revision };
+  }
+
+  private async refreshSelectedAvailability(): Promise<void> {
+    if (!this.selected) return;
+    const external = this.selected.external_ids?.find((id) => id.namespace === "tmdb")
+      ?? (this.selected.external_id
+        ? { namespace: "tmdb", value: this.selected.external_id }
+        : undefined);
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    if (!external || !hass || !entryId || !hass.connected) return;
+    const requestId = this.detailRequestId;
+    this.selectedAvailabilityState = "loading";
+    this.selectedAvailabilityError = undefined;
+    try {
+      const availability = await getAvailability(
+        hass, entryId, this.selected.media_type, external.value, true,
+      );
+      if (requestId !== this.detailRequestId || !this.isConnected) return;
+      this.selectedAvailability = availability;
+      this.selectedAvailabilityState = "ready";
+    } catch {
+      if (requestId !== this.detailRequestId || !this.isConnected) return;
+      this.selectedAvailabilityError = "Availability could not be refreshed. Try again later.";
+      this.selectedAvailabilityState = "error";
+    }
+  }
+
+  private async loadAvailabilityItems(
+    hass: Hass, entryId: string, profileId: string,
+  ): Promise<void> {
+    const requestId = ++this.availabilityRequestId;
+    this.availabilityState = "loading";
+    this.availabilityChecks = {};
+    try {
+      const media = await getMediaList(hass, entryId, profileId);
+      if (requestId !== this.availabilityRequestId || !this.isConnected) return;
+      this.availabilityMedia = media;
+      this.availabilityState = "ready";
+    } catch {
+      if (requestId !== this.availabilityRequestId || !this.isConnected) return;
+      this.availabilityState = "error";
+    }
+  }
+
+  private async checkAvailability(media: Media, refresh = false): Promise<void> {
+    const external = media.external_ids.find((id) => id.namespace === "tmdb");
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    if (!external || !hass || !entryId || !hass.connected) return;
+    const requestId = (this.availabilityCheckIds.get(media.id) ?? 0) + 1;
+    this.availabilityCheckIds.set(media.id, requestId);
+    this.availabilityChecks = {
+      ...this.availabilityChecks,
+      [media.id]: { state: "loading" },
+    };
+    try {
+      const availability = await getAvailability(
+        hass, entryId, media.media_type, external.value, refresh,
+      );
+      if (this.availabilityCheckIds.get(media.id) !== requestId || !this.isConnected) return;
+      this.availabilityChecks = {
+        ...this.availabilityChecks,
+        [media.id]: { state: "ready", availability },
+      };
+    } catch {
+      if (this.availabilityCheckIds.get(media.id) !== requestId || !this.isConnected) return;
+      this.availabilityChecks = {
+        ...this.availabilityChecks,
+        [media.id]: { state: "error" },
+      };
+    }
   }
 
   private async onHistoryRemove(event: Event): Promise<void> {
@@ -716,6 +870,130 @@ export class CineTrackPanel extends LitElement {
     return html`<div class="history-list">${this.history.map((item) => html`<cinetrack-viewing-row .item=${item} .busy=${this.historyBusy} @open-media=${this.onSelectMedia} @remove-viewing=${this.onHistoryRemove} @edit-viewing=${this.onHistoryEdit}></cinetrack-viewing-row>`)}</div>`;
   }
 
+  private availabilitySummary(media: Media, check?: AvailabilityCheck): string {
+    if (!media.external_ids.some((id) => id.namespace === "tmdb")) return "No TMDB reference";
+    if (!check) return "Availability not yet checked";
+    if (check.state === "loading") return "Checking availability…";
+    if (check.state === "error") return "Could not check availability";
+    if (availabilityIsStale(check.availability)) {
+      return `Last checked ${new Date(check.availability.fetched_at).toLocaleString()}; refresh to confirm`;
+    }
+    const providers = check.availability.providers;
+    if (!providers.length) return `No known availability in ${check.availability.region}`;
+    if (providers.some((provider) => provider.included_in_subscription)) {
+      return `Available through your subscription in ${check.availability.region}`;
+    }
+    if (providers.some((provider) => provider.categories.includes("subscription"))) {
+      return `Other subscription services in ${check.availability.region}`;
+    }
+    if (providers.some((provider) =>
+      provider.categories.includes("free") || provider.categories.includes("free_with_ads"),
+    )) {
+      return `Free options in ${check.availability.region}`;
+    }
+    return `Rental or purchase options in ${check.availability.region}`;
+  }
+
+  private availabilityMatchesFilter(media: Media): boolean {
+    if (this.availabilityQuery &&
+      !media.title.toLocaleLowerCase().includes(this.availabilityQuery.toLocaleLowerCase())) {
+      return false;
+    }
+    const check = this.availabilityChecks[media.id];
+    if (this.availabilityFilter === "all") return true;
+    if (this.availabilityFilter === "not-checked") return check === undefined;
+    if (!check || check.state !== "ready") return false;
+    if (availabilityIsStale(check.availability)) return false;
+    const providers = check.availability.providers;
+    if (this.availabilityFilter === "no-known") return providers.length === 0;
+    if (this.availabilityFilter === "my-subscriptions") {
+      return providers.some((provider) => provider.included_in_subscription);
+    }
+    if (this.availabilityFilter === "other-subscriptions") {
+      return providers.some((provider) => provider.categories.includes("subscription") &&
+        !provider.included_in_subscription);
+    }
+    if (this.availabilityFilter === "free") {
+      return providers.some((provider) =>
+        provider.categories.includes("free") ||
+        provider.categories.includes("free_with_ads"),
+      );
+    }
+    return providers.some((provider) =>
+      provider.categories.includes("rent") || provider.categories.includes("buy"),
+    );
+  }
+
+  private renderAvailability() {
+    if (this.availabilityState === "loading") {
+      return this.renderState("mdi:loading", "Loading titles", "Getting your local CineTrack titles.");
+    }
+    if (this.availabilityState === "error") {
+      return this.renderState("mdi:alert-circle-outline", "Could not load titles", "Your local titles could not be loaded. Try again.", true);
+    }
+    const items = this.availabilityMedia.filter((media) => this.availabilityMatchesFilter(media));
+    const filters: [AvailabilityFilter, string][] = [
+      ["all", "All titles"],
+      ["my-subscriptions", "My subscriptions"],
+      ["other-subscriptions", "Other subscription services"],
+      ["free", "Free options"],
+      ["transactional", "Rent or buy"],
+      ["no-known", "No known availability"],
+      ["not-checked", "Not checked"],
+    ];
+    return html`
+      <div class="toolbar">
+        <label>Search titles<input type="search" .value=${this.availabilityQuery}
+          @input=${(event: InputEvent) => { this.availabilityQuery = (event.target as HTMLInputElement).value; }}></label>
+        <label>Availability<select @change=${(event: Event) => {
+          this.availabilityFilter = (event.target as HTMLSelectElement).value as AvailabilityFilter;
+        }}>
+          ${filters.map(([value, label]) => html`<option value=${value} ?selected=${value === this.availabilityFilter}>${label}</option>`)}
+        </select></label>
+      </div>
+      ${items.length ? html`<div class="availability-list">
+        ${items.map((media) => {
+          const check = this.availabilityChecks[media.id];
+          const hasTmdb = media.external_ids.some((id) => id.namespace === "tmdb");
+          const canRefresh = check?.state === "ready";
+          const forceRefresh = check?.state === "ready" || check?.state === "error";
+          return html`<article class="availability-card">
+            <div>
+              <button class="availability-title" @click=${() => this.openMedia(localMediaCard(media))}>${media.title}</button>
+              <p>${media.media_type === "movie" ? "Movie" : "TV show"} · ${this.availabilitySummary(media, check)}</p>
+              ${check?.state === "ready" && check.availability.providers.length
+                ? html`<div class="provider-list">${check.availability.providers.map((provider) => html`
+                    <p><strong>${provider.name}</strong> · ${provider.categories.map((category) => ({
+                      subscription: "Subscription",
+                      free: "Free",
+                      free_with_ads: "Free with ads",
+                      rent: "Rent",
+                      buy: "Buy",
+                    })[category]).join(", ")}${provider.included_in_subscription ? " · Included in your subscription" : ""}</p>
+                  `)}</div>
+                  ${check.availability.link ? html`<a href=${check.availability.link} target="_blank" rel="noopener noreferrer">View options on TMDB ↗</a>` : nothing}`
+                : nothing}
+              ${check?.state === "error" ? html`<p role="alert">Provider data could not be refreshed; no availability conclusion is available.</p>` : nothing}
+            </div>
+            <button class="action" ?disabled=${!hasTmdb || check?.state === "loading"}
+              @click=${() => this.checkAvailability(media, forceRefresh)}>
+              ${check?.state === "loading" ? "Checking…" : canRefresh ? "Refresh" : hasTmdb ? "Check availability" : "No TMDB ID"}
+            </button>
+          </article>`;
+        })}
+      </div>` : html`<div class="empty">${this.availabilityMedia.length
+        ? "No titles match this availability filter."
+        : "No local media yet. Add titles in Discover to check their availability."}</div>`}
+      <p class="attribution">
+        <a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a>
+        · ${tmdbNotice} Streaming availability data provided by
+        <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.
+        Availability varies by region and may be incomplete. Provider logos
+        load from TMDB's image host and may disclose your IP address.
+      </p>
+    `;
+  }
+
   private renderDetails() {
     if (this.detailState === "loading") {
       return this.renderState("mdi:loading", "Loading title", "Getting metadata and personal tracking details.");
@@ -730,6 +1008,9 @@ export class CineTrackPanel extends LitElement {
         .media=${this.selected}
         .local=${this.localDetails}
         .metadata=${this.metadataDetails}
+        .availability=${this.selectedAvailability}
+        .availabilityState=${this.selectedAvailabilityState}
+        .availabilityError=${this.selectedAvailabilityError}
         .busy=${this.busy}
         @tracking-action=${this.handleTrackingAction}
         @select-media=${this.onSelectMedia}
@@ -746,6 +1027,7 @@ export class CineTrackPanel extends LitElement {
     if (this.section === "discover") return this.renderDiscover();
     if (this.section === "library" || this.section === "watchlist") return this.renderCollection();
     if (this.section === "history") return this.renderHistory();
+    if (this.section === "availability") return this.renderAvailability();
     const placeholder = placeholders[this.section];
     return placeholder
       ? this.renderState(placeholder.icon, placeholder.title, placeholder.text)

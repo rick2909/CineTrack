@@ -1,7 +1,10 @@
 import { LitElement, css, html, nothing } from "lit";
 import {
+  availabilityIsStale,
   artworkUrl,
   dateTimeLocal,
+  type AvailabilityDetails,
+  type AvailabilityProvider,
   type LocalDetails,
   type MediaCard,
   type MetadataDetails,
@@ -9,12 +12,12 @@ import {
 import "./media-tile";
 
 const tmdbLogoUrl = new URL("./tmdb-logo.svg", import.meta.url).href;
-
 type DetailAction =
   | { action: "collection"; kind: "library" | "watchlist"; present: boolean }
   | { action: "rating"; value: number }
   | { action: "record-viewing"; watchedAt: string; season?: number; episode?: number }
   | { action: "progress"; season: number; episode: number }
+  | { action: "availability-refresh" }
   | { action: "edit-viewing"; viewingId: string; watchedAt: string }
   | { action: "remove-viewing"; viewingId: string };
 
@@ -23,12 +26,18 @@ export class CineTrackMediaDetail extends LitElement {
     media: { attribute: false },
     local: { attribute: false },
     metadata: { attribute: false },
+    availability: { attribute: false },
+    availabilityState: { type: String },
+    availabilityError: { type: String },
     busy: { type: Boolean },
   };
 
   declare media?: MediaCard;
   declare local?: LocalDetails;
   declare metadata?: MetadataDetails;
+  declare availability?: AvailabilityDetails;
+  declare availabilityState: "idle" | "loading" | "ready" | "error";
+  declare availabilityError?: string;
   declare busy: boolean;
 
   constructor() {
@@ -68,6 +77,13 @@ export class CineTrackMediaDetail extends LitElement {
     .small { font-size: .84rem; }
     .attribution { color: var(--secondary-text-color); font-size: .78rem; margin-top: 24px; }
     .attribution img { display: inline-block; vertical-align: middle; width: 120px; height: auto; margin-right: 7px; }
+    .availability-list { display: grid; gap: 10px; margin: 14px 0; }
+    .availability-provider { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--divider-color); border-radius: 8px; }
+    .provider-logo { width: 36px; height: 36px; object-fit: cover; border-radius: 7px; }
+    .provider-categories { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+    .category { border-radius: 99px; padding: 3px 8px; background: var(--secondary-background-color, var(--card-background-color)); color: var(--secondary-text-color); font-size: .76rem; }
+    .subscription-match { color: var(--success-color, var(--primary-color)); }
+    .availability-status { margin: 8px 0; }
     a { color: var(--primary-color); }
     :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
     @media (max-width: 560px) {
@@ -145,6 +161,23 @@ export class CineTrackMediaDetail extends LitElement {
           (viewing) => viewing.season === null && viewing.episode === null,
         ));
     const progress = this.local?.progress;
+    const hasSubscription = this.availability?.providers.some(
+      (provider) => provider.categories.includes("subscription"),
+    );
+    const hasFree = this.availability?.providers.some(
+      (provider) => provider.categories.includes("free") ||
+        provider.categories.includes("free_with_ads"),
+    );
+    const hasTransactional = this.availability?.providers.some(
+      (provider) => provider.categories.includes("rent") ||
+        provider.categories.includes("buy"),
+    );
+    const matchedSubscription = this.availability?.providers.some(
+      (provider) => provider.included_in_subscription,
+    );
+    const availabilityStale = this.availability
+      ? availabilityIsStale(this.availability)
+      : false;
     return html`
       ${backdrop ? html`<img class="backdrop" src=${backdrop} alt="" loading="lazy" referrerpolicy="no-referrer">` : nothing}
       <div class="hero">
@@ -166,6 +199,48 @@ export class CineTrackMediaDetail extends LitElement {
         </div>
       </div>
       <div class="sections">
+        <section class="availability" aria-label="Streaming availability">
+          <h2>Where to watch</h2>
+          <p class="muted availability-status">Region: ${this.availability?.region ?? "your configured region"}</p>
+          ${this.availabilityState === "loading" ? html`<p role="status">Checking provider availability…</p>` : nothing}
+          ${this.availabilityState === "error" ? html`<p class="muted" role="alert">${this.availabilityError ?? "Availability could not be checked. Try again."}</p>` : nothing}
+          ${this.availabilityState === "idle" && !tmdbId ? html`<p class="muted">This title has no TMDB reference, so availability has not been checked.</p>` : nothing}
+          ${this.availabilityState === "ready" && availabilityStale
+            ? html`<p class="muted availability-status" role="status">Last checked ${new Date(this.availability!.fetched_at).toLocaleString()}. This availability data may be out of date.</p>`
+            : nothing}
+          ${this.availabilityState === "ready" && this.availability?.providers.length
+            ? html`
+              <p class="muted availability-status">
+                ${availabilityStale
+                  ? "Provider listings are shown from the last check and need refreshing."
+                  : matchedSubscription
+                  ? "Available through a configured subscription."
+                  : hasSubscription
+                    ? "Subscription services are available, but none match your subscriptions."
+                    : hasFree
+                      ? "Free options are available."
+                      : hasTransactional
+                        ? "Only rental or purchase options are listed."
+                        : "Provider information is available."}
+              </p>
+              <div class="availability-list">
+                ${this.availability.providers.map((provider) =>
+                  this.renderProvider(provider, availabilityStale),
+                )}
+              </div>
+              ${this.availability.link ? html`<a href=${this.availability.link} target="_blank" rel="noopener noreferrer">View options on TMDB ↗</a>` : nothing}
+            `
+            : this.availabilityState === "ready"
+              ? html`<p class="muted">${availabilityStale
+                ? "No providers were listed at the last check; refresh to confirm."
+                : `No known availability in ${this.availability?.region}.`}</p>`
+              : nothing}
+          <button class="action" ?disabled=${this.availabilityState === "loading" || !tmdbId}
+            @click=${() => this.emit({ action: "availability-refresh" })}>
+            ${this.availabilityState === "ready" ? "Refresh availability" : "Check availability"}
+          </button>
+          <p class="muted small">Streaming availability data provided by <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>. Regional listings can be incomplete or change over time.</p>
+        </section>
         <section>
           <h2>Your tracking</h2>
           ${!mediaId ? html`<p class="muted">Add this title to your CineTrack library to start tracking it.</p>` : nothing}
@@ -229,6 +304,30 @@ export class CineTrackMediaDetail extends LitElement {
       ${this.metadata?.recommendations.length ? html`<section><h2>Recommended</h2><div class="recommendations">${this.metadata.recommendations.slice(0, 6).map((item) => html`<cinetrack-media-tile .media=${{ ...item, external_id: item.reference.external_id.value }} compact></cinetrack-media-tile>`)}</div></section>` : nothing}
       ${this.metadata ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · This product uses the TMDB API but is not endorsed or certified by TMDB. Artwork is loaded from TMDB and may disclose your IP address to its image host.</p>` : nothing}
     `;
+  }
+
+  private renderProvider(provider: AvailabilityProvider, stale: boolean) {
+    const categories = [
+      ["subscription", "Subscription"],
+      ["free", "Free"],
+      ["free_with_ads", "Free with ads"],
+      ["rent", "Rent"],
+      ["buy", "Buy"],
+    ] as const;
+    const labels = categories.filter(([value]) => provider.categories.includes(value));
+    const logo = artworkUrl(provider.logo_path, "w92");
+    return html`<div class="availability-provider">
+      ${logo ? html`<img class="provider-logo" src=${logo} alt="" loading="lazy" referrerpolicy="no-referrer">` : nothing}
+      <div>
+        <strong>${provider.name}</strong>
+        ${provider.included_in_subscription
+          ? html`<div class="small subscription-match">${stale ? "Matched to your subscription when checked" : "Included in your subscription"}</div>`
+          : provider.categories.includes("subscription")
+            ? html`<div class="small muted">Not in your configured subscriptions</div>`
+            : nothing}
+        <div class="provider-categories">${labels.map(([, label]) => html`<span class="category">${label}</span>`)}</div>
+      </div>
+    </div>`;
   }
 }
 

@@ -11,7 +11,10 @@ from .metadata import (
     MetadataDetails,
     MetadataPage,
     MetadataProvider,
+    ProviderAvailability,
+    WatchProviderOption,
     validate_language,
+    validate_region,
 )
 from .models import MediaType
 
@@ -94,3 +97,31 @@ class CachedMetadataProvider:
             24 * 60 * 60,
             lambda: self._provider.async_genres(media_type, language),
         )
+
+    async def async_get_availability(
+        self,
+        media_type: MediaType,
+        external_id: str,
+        region: str,
+        *,
+        refresh: bool = False,
+    ) -> ProviderAvailability:
+        if not isinstance(media_type, MediaType):
+            raise ValueError("Invalid media type")
+        if not isinstance(external_id, str) or not external_id:
+            raise ValueError("Invalid external identifier")
+        validate_region(region)
+        return await self._cached(
+            ("availability", media_type, external_id, region),
+            12 * 60 * 60,
+            lambda: self._provider.async_get_availability(
+                media_type, external_id, region
+            ),
+            refresh=refresh,
+        )
+
+    async def async_watch_provider_options(
+        self, region: str
+    ) -> tuple[WatchProviderOption, ...]:
+        validate_region(region)
+        return await self._provider.async_watch_provider_options(region)

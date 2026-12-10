@@ -8,13 +8,20 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.cinetrack.const import CONF_TMDB_API_KEY, DOMAIN
+from custom_components.cinetrack.const import (
+    CONF_SUBSCRIPTION_PROVIDER_IDS,
+    CONF_TMDB_API_KEY,
+    CONF_WATCH_REGION,
+    DEFAULT_WATCH_REGION,
+    DOMAIN,
+)
 from custom_components.cinetrack.diagnostics import async_get_config_entry_diagnostics
 from custom_components.cinetrack.metadata import (
     MetadataAuthenticationError,
     MetadataRateLimitError,
     MetadataResponseError,
     MetadataUnavailableError,
+    WatchProviderOption,
 )
 from custom_components.cinetrack.models import MediaType
 from custom_components.cinetrack.provider_runtime import get_provider
@@ -59,20 +66,45 @@ async def test_options_keep_or_replace_key(hass: HomeAssistant) -> None:
     saved = await entry.runtime_data.async_load()
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    with patch(
+        "custom_components.cinetrack.tmdb.TMDBClient.async_watch_provider_options",
+        new_callable=AsyncMock,
+        return_value=(WatchProviderOption(8, "Stream", None),),
+    ):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {CONF_TMDB_API_KEY: "", CONF_WATCH_REGION: DEFAULT_WATCH_REGION},
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "subscriptions"
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_TMDB_API_KEY: ""}
+        result["flow_id"], {CONF_SUBSCRIPTION_PROVIDER_IDS: ["8"]}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.data[CONF_TMDB_API_KEY] == "old-key"
+    assert entry.options[CONF_WATCH_REGION] == "NL"
+    assert entry.options[CONF_SUBSCRIPTION_PROVIDER_IDS] == ["8"]
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    with patch(
-        "custom_components.cinetrack.tmdb.TMDBClient.async_validate_key",
-        new_callable=AsyncMock,
+    with (
+        patch(
+            "custom_components.cinetrack.tmdb.TMDBClient.async_validate_key",
+            new_callable=AsyncMock,
+        ),
+        patch(
+            "custom_components.cinetrack.tmdb.TMDBClient.async_watch_provider_options",
+            new_callable=AsyncMock,
+            return_value=(WatchProviderOption(8, "Stream", None),),
+        ),
     ):
         result = await hass.config_entries.options.async_configure(
-            result["flow_id"], {CONF_TMDB_API_KEY: "new-key"}
+            result["flow_id"],
+            {CONF_TMDB_API_KEY: "new-key", CONF_WATCH_REGION: "NL"},
         )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_SUBSCRIPTION_PROVIDER_IDS: ["8"]}
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.data[CONF_TMDB_API_KEY] == "new-key"
     assert get_provider(hass, entry.entry_id) is not original_provider
@@ -80,6 +112,33 @@ async def test_options_keep_or_replace_key(hass: HomeAssistant) -> None:
     assert await async_get_config_entry_diagnostics(hass, entry) == {
         "status": "configured"
     }
+
+
+async def test_region_is_normalized_and_rejects_invalid_values(hass: HomeAssistant):
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_TMDB_API_KEY: "old-key"})
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_WATCH_REGION: "nld"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"][CONF_WATCH_REGION] == "invalid_region"
+    assert entry.options == {}
+
+    with patch(
+        "custom_components.cinetrack.tmdb.TMDBClient.async_watch_provider_options",
+        new_callable=AsyncMock,
+        return_value=(),
+    ):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {CONF_WATCH_REGION: "ca"}
+        )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_SUBSCRIPTION_PROVIDER_IDS: []}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_WATCH_REGION] == "CA"
 
 
 async def test_rejected_replacement_preserves_key_and_provider(

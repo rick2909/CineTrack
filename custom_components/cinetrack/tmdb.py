@@ -1,11 +1,14 @@
 """TMDB v3 metadata client. Provider payloads never enter personal storage."""
 
+import asyncio
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 import aiohttp
 
 from .metadata import (
+    AvailabilityCategory,
     Credit,
     Genre,
     MetadataAuthenticationError,
@@ -17,7 +20,11 @@ from .metadata import (
     MetadataResponseError,
     MetadataSummary,
     MetadataUnavailableError,
+    ProviderAvailability,
+    WatchProvider,
+    WatchProviderOption,
     validate_language,
+    validate_region,
 )
 from .models import ExternalIdentifier, MediaType
 
@@ -112,6 +119,23 @@ def _credits(value: Any, role_key: str) -> tuple[Credit, ...]:
             raise MetadataResponseError("Invalid TMDB credit")
         result.append(Credit(name, _optional_text(item.get(role_key))))
     return tuple(result)
+
+
+def _watch_link(value: Any) -> str | None:
+    link = _optional_text(value)
+    if link is None:
+        return None
+    try:
+        parsed = urlsplit(link)
+    except ValueError:
+        raise MetadataResponseError("Invalid TMDB watch provider link") from None
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname != "www.themoviedb.org"
+        or not parsed.path.startswith(("/movie/", "/tv/"))
+    ):
+        raise MetadataResponseError("Invalid TMDB watch provider link")
+    return link
 
 
 class TMDBClient:
@@ -220,3 +244,102 @@ class TMDBClient:
         validate_language(language)
         data = await self._request(f"/genre/{media_type}/list", {"language": language})
         return _genres(data.get("genres"))
+
+    async def async_get_availability(
+        self, media_type: MediaType, external_id: str, region: str
+    ) -> ProviderAvailability:
+        """Return TMDB's JustWatch-powered watch-provider data for a title."""
+        if not isinstance(media_type, MediaType):
+            raise ValueError("Invalid media type")
+        validate_external_id(external_id)
+        validate_region(region)
+        data = await self._request(f"/{media_type}/{external_id}/watch/providers")
+        if _positive_id(data.get("id")) != int(external_id):
+            raise MetadataResponseError("TMDB returned a different title")
+        regions = _object(data.get("results"))
+        region_data = regions.get(region)
+        providers: dict[int, tuple[str, str | None, list[AvailabilityCategory]]] = {}
+        link = None
+        if region_data is not None:
+            region_result = _object(region_data)
+            link = _watch_link(region_result.get("link"))
+            categories: dict[str, AvailabilityCategory] = {
+                "flatrate": "subscription",
+                "free": "free",
+                "ads": "free_with_ads",
+                "rent": "rent",
+                "buy": "buy",
+            }
+            for source_category, category in categories.items():
+                entries = region_result.get(source_category, [])
+                if entries is None:
+                    entries = []
+                for raw in _list(entries):
+                    provider = _object(raw)
+                    provider_id = _positive_id(provider.get("provider_id"))
+                    name = _optional_text(provider.get("provider_name"))
+                    if name is None:
+                        raise MetadataResponseError("TMDB provider name is missing")
+                    logo_path = _optional_text(provider.get("logo_path"))
+                    if provider_id not in providers:
+                        providers[provider_id] = (name, logo_path, [])
+                    (
+                        current_name,
+                        current_logo,
+                        current_categories,
+                    ) = providers[provider_id]
+                    if current_name != name:
+                        raise MetadataResponseError("Inconsistent TMDB provider data")
+                    if category not in current_categories:
+                        current_categories.append(category)
+                    if current_logo is None and logo_path is not None:
+                        providers[provider_id] = (
+                            current_name,
+                            logo_path,
+                            current_categories,
+                        )
+        return ProviderAvailability(
+            region=region,
+            fetched_at=datetime.now(UTC),
+            link=link,
+            providers=tuple(
+                WatchProvider(provider_id, name, logo_path, tuple(categories))
+                for provider_id, (name, logo_path, categories) in sorted(
+                    providers.items(), key=lambda item: item[1][0].casefold()
+                )
+            ),
+        )
+
+    async def async_watch_provider_options(
+        self, region: str
+    ) -> tuple[WatchProviderOption, ...]:
+        """List TMDB provider names available in a region for OptionsFlow."""
+        validate_region(region)
+        responses = await asyncio.gather(
+            *(
+                self._request(
+                    f"/watch/providers/{media_type}", {"watch_region": region}
+                )
+                for media_type in ("movie", "tv")
+            )
+        )
+        options: dict[int, WatchProviderOption] = {}
+        for response in responses:
+            for raw in _list(response.get("results")):
+                provider = _object(raw)
+                provider_id = _positive_id(provider.get("provider_id"))
+                name = _optional_text(provider.get("provider_name"))
+                if name is None:
+                    raise MetadataResponseError("TMDB provider name is missing")
+                logo_path = _optional_text(provider.get("logo_path"))
+                current = options.get(provider_id)
+                if current is not None and current.name != name:
+                    raise MetadataResponseError("Inconsistent TMDB provider data")
+                options[provider_id] = WatchProviderOption(
+                    provider_id,
+                    name,
+                    current.logo_path if current and current.logo_path else logo_path,
+                )
+        return tuple(
+            sorted(options.values(), key=lambda option: option.name.casefold())
+        )

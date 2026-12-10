@@ -8,7 +8,13 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import DOMAIN
+from .availability import AvailabilityProvider, AvailabilityResult, match_subscriptions
+from .const import (
+    CONF_SUBSCRIPTION_PROVIDER_IDS,
+    CONF_WATCH_REGION,
+    DEFAULT_WATCH_REGION,
+    DOMAIN,
+)
 from .metadata import (
     Credit,
     Genre,
@@ -16,6 +22,10 @@ from .metadata import (
     MetadataPage,
     MetadataReference,
     MetadataSummary,
+    ProviderAvailability,
+    WatchProvider,
+    WatchProviderOption,
+    validate_region,
 )
 from .models import (
     CollectionEntry,
@@ -154,6 +164,12 @@ COMMANDS: dict[str, dict] = {
         vol.Optional("refresh", default=False): bool,
     },
     "metadata/genres": METADATA_COMMON,
+    "metadata/availability": {
+        vol.Required("config_entry_id"): TEXT,
+        vol.Required("media_type"): vol.In(["movie", "tv"]),
+        vol.Required("external_id"): vol.All(str, vol.Length(min=1, max=12)),
+        vol.Optional("refresh", default=False): bool,
+    },
 }
 
 
@@ -189,6 +205,17 @@ _DTO_FIELDS = {
         "backdrop_path",
     ),
     MetadataPage: ("items", "page", "total_pages"),
+    WatchProviderOption: ("provider_id", "name", "logo_path"),
+    WatchProvider: ("provider_id", "name", "logo_path", "categories"),
+    ProviderAvailability: ("region", "fetched_at", "link", "providers"),
+    AvailabilityProvider: (
+        "provider_id",
+        "name",
+        "logo_path",
+        "categories",
+        "included_in_subscription",
+    ),
+    AvailabilityResult: ("region", "fetched_at", "link", "providers"),
     MetadataDetails: (
         "summary",
         "genres",
@@ -230,6 +257,34 @@ async def execute(
 ) -> dict[str, Any]:
     """Execute a validated request and emit events only after a changed commit."""
     service = TrackingService(repository_for(hass, data["config_entry_id"]))
+    if command == "metadata/availability":
+        entry = hass.config_entries.async_get_entry(data["config_entry_id"])
+        if entry is None:
+            raise LookupError("CineTrack entry is not loaded")
+        region = validate_region(
+            entry.options.get(CONF_WATCH_REGION, DEFAULT_WATCH_REGION)
+        )
+        configured_ids = entry.options.get(CONF_SUBSCRIPTION_PROVIDER_IDS, [])
+        if not isinstance(configured_ids, list) or any(
+            not isinstance(value, str)
+            or not value.isascii()
+            or not value.isdecimal()
+            or len(value) > 12
+            for value in configured_ids
+        ):
+            raise ValueError("Invalid subscription settings")
+        availability = await get_provider(
+            hass, data["config_entry_id"]
+        ).async_get_availability(
+            MediaType(data["media_type"]),
+            data["external_id"],
+            region,
+            refresh=data["refresh"],
+        )
+        availability_result = match_subscriptions(
+            availability, frozenset(int(value) for value in configured_ids)
+        )
+        return {"availability": serialize(availability_result)}
     if command.startswith("metadata/"):
         provider = get_provider(hass, data["config_entry_id"])
         kind = MediaType(data["media_type"])

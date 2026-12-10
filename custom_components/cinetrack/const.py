@@ -2,6 +2,9 @@
 
 DOMAIN = "cinetrack"
 CONF_TMDB_API_KEY = "tmdb_api_key"
+CONF_WATCH_REGION = "watch_region"
+CONF_SUBSCRIPTION_PROVIDER_IDS = "subscription_provider_ids"
+DEFAULT_WATCH_REGION = "NL"
 PANEL_URL = "cinetrack"
 PANEL_COMPONENT = "cinetrack-panel"
 STATIC_URL = "/cinetrack_static"

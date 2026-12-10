@@ -99,6 +99,36 @@ export interface MetadataDetails {
   language: string;
 }
 
+export type AvailabilityCategory =
+  | "subscription"
+  | "free"
+  | "free_with_ads"
+  | "rent"
+  | "buy";
+
+export interface AvailabilityProvider {
+  provider_id: number;
+  name: string;
+  logo_path: string | null;
+  categories: AvailabilityCategory[];
+  included_in_subscription: boolean;
+}
+
+export interface AvailabilityDetails {
+  region: string;
+  fetched_at: string;
+  link: string | null;
+  providers: AvailabilityProvider[];
+}
+
+export function availabilityIsStale(
+  availability: AvailabilityDetails,
+  now = Date.now(),
+): boolean {
+  const fetchedAt = Date.parse(availability.fetched_at);
+  return !Number.isFinite(fetchedAt) || now - fetchedAt >= 12 * 60 * 60 * 1000;
+}
+
 export interface ViewingHistoryItem {
   viewing: Viewing;
   media: Media;
@@ -209,6 +239,23 @@ export async function getMetadata(
   return result.metadata;
 }
 
+export async function getAvailability(
+  hass: Hass,
+  entryId: string,
+  mediaType: MediaType,
+  externalId: string,
+  refresh = false,
+): Promise<AvailabilityDetails> {
+  const result = await hass.callWS<{ availability: AvailabilityDetails }>({
+    type: "cinetrack/v1/metadata/availability",
+    config_entry_id: entryId,
+    media_type: mediaType,
+    external_id: externalId,
+    refresh,
+  });
+  return result.availability;
+}
+
 export async function query<T>(
   hass: Hass, command: string, entryId: string, profileId: string,
 ): Promise<QueryResult<T>> {
@@ -232,7 +279,10 @@ export async function mutate<T>(
   });
 }
 
-export function artworkUrl(path?: string | null, size: "w342" | "w500" = "w342"): string | undefined {
+export function artworkUrl(
+  path?: string | null,
+  size: "w92" | "w342" | "w500" = "w342",
+): string | undefined {
   if (!path || !/^\/[A-Za-z0-9._/-]+$/.test(path) || path.includes("..")) return undefined;
   return `https://image.tmdb.org/t/p/${size}${path}`;
 }

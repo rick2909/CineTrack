@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CineTrackPanel } from "./cinetrack-panel";
+import { availabilityIsStale } from "./client";
 import type { Hass, Media, MetadataDetails, ViewingHistoryItem } from "./client";
 import type { CineTrackMediaDetail } from "./media-detail";
 import type { CineTrackMediaTile } from "./media-tile";
@@ -24,6 +25,46 @@ function responseFor(message: Record<string, unknown>) {
   if (message.type === "cinetrack/v1/metadata/details") {
     return { metadata: metadataDetails };
   }
+  if (message.type === "cinetrack/v1/metadata/availability") {
+    return {
+      availability: {
+        region: "NL",
+        fetched_at: new Date().toISOString(),
+        link: "https://www.themoviedb.org/movie/42/watch?locale=NL",
+        providers: [
+          {
+            provider_id: 8,
+            name: "Stream",
+            logo_path: null,
+            categories: ["subscription", "rent"],
+            included_in_subscription: true,
+          },
+          {
+            provider_id: 9,
+            name: "Other subscription",
+            logo_path: null,
+            categories: ["subscription"],
+            included_in_subscription: false,
+          },
+          {
+            provider_id: 10,
+            name: "Free channel",
+            logo_path: null,
+            categories: ["free_with_ads"],
+            included_in_subscription: false,
+          },
+          {
+            provider_id: 11,
+            name: "Store",
+            logo_path: null,
+            categories: ["rent", "buy"],
+            included_in_subscription: false,
+          },
+        ],
+      },
+    };
+  }
+  if (message.type === "cinetrack/v1/media/list") return { items: [] };
   if (message.type === "cinetrack/v1/media/lookup") {
     return { revision: 1, media: null };
   }
@@ -114,6 +155,19 @@ describe("CineTrack panel", () => {
     vi.restoreAllMocks();
   });
 
+  it("marks invalid and expired availability timestamps as stale", () => {
+    const now = Date.parse("2026-12-10T00:00:00Z");
+    expect(availabilityIsStale({
+      region: "NL", fetched_at: "2026-12-09T11:59:59Z", link: null, providers: [],
+    }, now)).toBe(true);
+    expect(availabilityIsStale({
+      region: "NL", fetched_at: "2026-12-09T12:00:01Z", link: null, providers: [],
+    }, now)).toBe(false);
+    expect(availabilityIsStale({
+      region: "NL", fetched_at: "invalid", link: null, providers: [],
+    }, now)).toBe(true);
+  });
+
   it("uses the HA connection and shows real overview and library data", async () => {
     const hass = makeHass();
     const panel = await mount(hass);
@@ -163,6 +217,18 @@ describe("CineTrack panel", () => {
       await detail?.updateComplete;
       expect(detail?.shadowRoot?.textContent).toContain("A locally testable film synopsis.");
       expect(detail?.shadowRoot?.textContent).toContain("TMDB");
+      expect(detail?.shadowRoot?.textContent).toContain("Included in your subscription");
+      expect(detail?.shadowRoot?.textContent).toContain("JustWatch");
+      expect(detail?.shadowRoot?.textContent).toContain("Free with ads");
+      expect(detail?.shadowRoot?.textContent).toContain("Buy");
+      detail?.shadowRoot?.querySelector<HTMLButtonElement>(".availability button")?.click();
+      await settled(panel);
+      expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+        type: "cinetrack/v1/metadata/availability",
+        media_type: "movie",
+        external_id: "42",
+        refresh: true,
+      }));
       detail?.shadowRoot?.querySelector<HTMLButtonElement>("button.primary")?.click();
       await settled(panel);
       expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
@@ -195,6 +261,42 @@ describe("CineTrack panel", () => {
       media_type: "tv",
       query: "A series",
     }));
+  });
+
+  it("checks local availability on demand and filters by subscription match", async () => {
+    const film: Media = {
+      ...localMedia,
+      external_ids: [{ namespace: "tmdb", value: "42" }],
+    };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/media/list") return { items: [film] };
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    click(panel, "Where to Watch");
+    await settled(panel);
+    expect(panel.shadowRoot?.textContent).toContain("Availability not yet checked");
+    const check = panel.shadowRoot?.querySelector<HTMLButtonElement>(
+      ".availability-card button.action",
+    );
+    check?.click();
+    await settled(panel);
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/metadata/availability",
+      config_entry_id: "entry",
+      media_type: "movie",
+      external_id: "42",
+      refresh: false,
+    }));
+    expect(panel.shadowRoot?.textContent).toContain("Available through your subscription");
+
+    const filter = panel.shadowRoot?.querySelector<HTMLSelectElement>(".toolbar select");
+    for (const value of ["my-subscriptions", "other-subscriptions", "free", "transactional"]) {
+      filter!.value = value;
+      filter!.dispatchEvent(new Event("change", { bubbles: true }));
+      await settled(panel);
+      expect(panel.shadowRoot?.querySelector(".availability-card")).not.toBeNull();
+    }
   });
 
   it("sets a personal rating through the tracking API", async () => {

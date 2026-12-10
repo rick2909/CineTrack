@@ -32,14 +32,23 @@
     "step": {
       "init": {
         "title": "CineTrack options",
-        "description": "Enter a replacement TMDB API key, or leave this field empty to keep the current key.",
+        "description": "Set your watch region using its two-letter ISO country code and optionally enter a replacement TMDB API key.",
         "data": {
-          "tmdb_api_key": "New TMDB API key"
+          "tmdb_api_key": "New TMDB API key",
+          "watch_region": "Watch region (for example NL)"
+        }
+      },
+      "subscriptions": {
+        "title": "Streaming subscriptions",
+        "description": "Select the services included in your subscriptions for this region.",
+        "data": {
+          "subscription_provider_ids": "My subscription services"
         }
       }
     },
     "error": {
-      "required": "Enter a non-empty API key or leave the field out.",
+      "invalid_region": "Enter a two-letter ISO country code, such as NL or US.",
+      "invalid_subscriptions": "Choose services from the available list.",
       "invalid_auth": "The TMDB API key was rejected.",
       "cannot_connect": "Could not connect to TMDB.",
       "rate_limited": "TMDB is rate limiting requests. Try again later.",

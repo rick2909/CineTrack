@@ -1,8 +1,8 @@
 # CineTrack technical architecture
 
-Status: M0–M5 are implemented, including local tracking, HA interfaces, the
-TMDB metadata adapter, the panel shell, and the primary tracking screens.
-Jellyseerr, Letterboxd, availability, requests, Lovelace cards, and additional
+Status: M0–M6 are implemented, including local tracking, HA interfaces, TMDB
+metadata and watch availability, the panel shell, and the primary tracking
+screens. Jellyseerr, Letterboxd, requests, Lovelace cards, and additional
 models remain proposals, not existing capabilities. See the
 [README](../README.md).
 
@@ -69,8 +69,8 @@ more than this sketch. Avoid importing frontend or HA code into the domain.
 
 - Initially one config entry per HA instance (`single_config_entry`); one
   default local profile. ConfigFlow requires a user-supplied TMDB key; optional
-  Jellyseerr settings are separate. OptionsFlow supports credential updates and
-  behavior settings, with reauth/reconfigure flows where appropriate.
+  Jellyseerr settings are separate. OptionsFlow supports TMDB key updates,
+  ISO country region, and subscription-provider preferences.
 - Manifest declares custom-integration version, `config_flow`, required
   dependencies and a verified integration type and IoT class. Pin any external
   Python requirements; prefer HA's shared asynchronous HTTP session.
@@ -115,6 +115,7 @@ remain future design work.
 | `Rating` | profile ID, media ID, value, updated time | At most one per profile/media; integer half-star units 1–10. Absence means unrated. Independent of viewings. |
 | `TVProgress` | profile ID, media ID, season, episode, updated time | Latest user-selected position for a show; season is non-negative, episode is positive. It does not create a viewing. |
 | Metadata details | provider reference, metadata, fetched time and language | Replaceable in-memory provider cache, separate from personal records. |
+| Availability snapshot | region, provider IDs, offer categories, TMDB watch link and fetch time | Region-specific, cached provider observation; never a local playback guarantee or personal tracking record. |
 | Future `RequestObservation`, `ImportJob` / `ImportCandidate` | provider request observation or staged import evidence | Observations are not personal tracking records; import matching requires user confirmation. |
 
 One media item can have multiple external references and personal records;
@@ -222,23 +223,30 @@ The metadata protocol returns typed normalized values and typed failures, not
 raw HTTP responses. The adapter owns provider-specific
 schemas, authentication, rate limiting, and error mapping.
 
-| Port | Proposed operations | Semantics |
+| Port / adapter | Operations | Semantics |
 | --- | --- | --- |
 | `MetadataProvider` | search, details, genres | Typed references, metadata and errors; no personal fields. Details include fetch time and language. |
-| `AvailabilityProvider` | `get_availability(reference, region)` | Optional, advisory region-specific snapshot with source/time; not proof of playability or collection ownership. Verify coverage and licensing. |
+| TMDB watch-provider adapter (implemented) | movie/TV watch providers by external ID and region | Maps subscription, free, ad-supported, rent and buy categories; exposes the TMDB-supplied watch link. Provider data is advisory, not proof of playability. |
+| `AvailabilityProvider` port | `get_availability(reference, region)` | Future provider-neutral port for additional availability sources; no second source is implemented. |
 | `RequestProvider` | `create_request(reference, selection)`, `get_request(reference)` | Explicitly distinguish accepted, rejected and unknown outcomes; normalize remote status without inventing a mapping. |
 | `ImportSource` | `parse` and `match_candidates` for a verified format | Only stages candidates; no automatic commit or provider-controlled changes to records. |
 
 TMDB supplies search, details, genres, credits, artwork paths and recommendations
 through its v3 API. TV credits are latest-season credits. Key validation occurs
 on setup and replacement, not each startup. The key stays in the HA config
-entry and is not encrypted by CineTrack. Metadata uses a separate bounded
-in-memory cache: search 15 minutes, details six hours, genres 24 hours; refresh
-bypasses it. Unload, restart and key replacement discard the cache. Errors do
-not return stale data. No images are downloaded or proxied. Provider references
-are typed by media kind; local UUIDs remain primary identifiers. Attribution
-and approved branding in an About/Credits area remain required before release
-or display of TMDB data, as does review of data and image licensing.
+entry and is not encrypted by CineTrack. The options flow stores the
+ISO 3166-1 alpha-2 watch region and selected TMDB provider IDs in config-entry
+options, separate from the tracking Store; the initial region is `NL`. Metadata
+uses a separate bounded in-memory cache: search 15 minutes, details six hours,
+genres 24 hours and availability 12 hours. Availability cache keys include
+media type, TMDB ID and region; explicit refresh bypasses the cache. Unload,
+restart and key replacement discard the cache. Expired or stale data is never
+presented as current availability. No images are downloaded or proxied.
+Provider references are typed by media kind; local UUIDs remain primary
+identifiers. The TMDB watch-provider endpoints are powered by JustWatch and
+require attribution to JustWatch; the UI names and links the source. It uses
+the TMDB-supplied watch URL, never an invented playback link. Continue to
+review data and image licensing before release.
 
 Jellyseerr is optional; the adapter accepts a configured base URL and API key.
 Current Seerr documentation describes `X-Api-Key`; compatibility with
@@ -301,6 +309,17 @@ include a provider reference, title, overview, release date and artwork paths.
 Provider references contain `media_type` and an `external_id` object, not a local
 media UUID.
 
+`metadata/availability` takes `media_type`, decimal TMDB `external_id`, and an
+optional `refresh` flag. It uses the configured region and subscription IDs
+from config-entry options rather than accepting preference data from the
+request. The response is `{availability: {region, fetched_at, link, providers}}`;
+each provider has `provider_id`, `name`, `logo_path`, `categories`, and
+`included_in_subscription`. Categories are `subscription`, `free`,
+`free_with_ads`, `rent`, or `buy`. Rental and purchase categories never match a
+subscription. A successful response with no region listing has an empty
+provider list; provider errors are errors, not an empty list. `link` is the
+TMDB-supplied regional watch page, not a playback URL.
+
 `details` also returns `in_library`, `in_watchlist`, and `viewings`, from the
 same local snapshot. Mutation results are `{revision, changed, value}`. The value is the affected
 record or null. Media fields are `id`, `media_type`, `title`, and
@@ -351,16 +370,21 @@ WebSocket command registrations remain process-wide.
 
 - The implemented admin panel receives the non-secret config entry ID via panel
   configuration and uses HA's existing `hass.callWS` connection. It provides
-  overview, discovery, library, watchlist, detail, and history views; requests,
-  availability, and settings remain placeholders. It uses tracking commands
-  for local records and backend metadata commands for search and details.
+  overview, discovery, library, watchlist, detail, history, and Where to Watch
+  views; requests and settings remain placeholders. It uses tracking commands
+  for local records and backend metadata commands for search, details, and
+  regional availability. Availability is checked per title on request, and the
+  user can explicitly refresh it.
   Connection loss shows an offline state and reconnection reloads current data;
   there are no live data subscriptions. Local list cards use stored local
   fields; provider metadata is fetched for selected details rather than
   issuing one metadata request per collection item. TMDB artwork paths are
   validated and loaded from TMDB's image host without credentials; this
   reveals the viewer's IP to that host. Provider metadata views display the
-  official TMDB logo and attribution notice. Responsive container queries
+  official TMDB logo and attribution notice. Availability names JustWatch as
+  the data source and distinguishes subscription matches from other
+  subscription, free/ad-supported, and transactional listings. Cached
+  availability older than 12 hours is marked stale until refreshed. Responsive container queries
   handle a narrow panel within a wide browser; inherited HA theme tokens update
   while the panel is open.
 - Strict TypeScript and Lit; Vite produces locally served ES modules. A panel
@@ -453,7 +477,9 @@ Future implementation should also provide:
    automation contexts.
 5. **Contracts/frontend:** schema and envelope fixtures for each command;
    pagination, permissions, conflict/replay, subscribe/fetch race, disconnect
-   and reconnect. Run TypeScript strict type-check, Vite build, Lit component
+   and reconnect. Availability tests cover provider category mapping, region,
+   subscription matching, cache refresh/expiry, no-result and error behavior,
+   and required JustWatch attribution. Run TypeScript strict type-check, Vite build, Lit component
    tests, and browser tests with HA for panel plus independently loaded card.
    Test mobile, keyboard, light/dark/custom theme changes and no external API
    requests or secrets in artifacts.
@@ -471,7 +497,7 @@ Future implementation should also provide:
 | Removal, recovery and purge | Retain and reopen the installation-wide Store on reinstallation; specify any future user-confirmed purge, cache cleanup and backup implications. |
 | Media granularity and rating policy | M1 records optional episode positions, explicit rewatches and half-star ratings; decide future season/episode entities, completion semantics and rating extensions. |
 | Identity reconciliation | Specify user-confirmed merge/split, provider ID changes, collision handling, orphan cleanup and how they preserve personal record IDs. |
-| TMDB rights and availability | Confirm exact terms, attribution, eligible availability data, retention and artwork proxy/cache policy; establish region and freshness behavior. |
+| TMDB rights and availability | Watch-provider region, categories, 12-hour cache, TMDB watch link and JustWatch attribution are implemented from the official API contract. Continue reviewing data/image licensing and attribution presentation for release. |
 | Jellyseerr/Seerr compatibility | Choose supported server versions, capabilities, request options, status mapping and how uncertain requests are reconciled. |
 | Letterboxd assistance | Choose a compliant manual handoff and supported import/export format; access to its API is not guaranteed. Define matching, consent and deduplication with real official fixtures. |
 | Data contract completeness | The local v1 commands are exposed; define pagination, retry/idempotency guarantees, request selections and future versioning before a frontend or providers depend on them. |
@@ -496,5 +522,9 @@ Future implementation should also provide:
   [dashboard resources](https://contributors.home-assistant.io/frontend/custom-ui/resources/).
 - Providers: [TMDB getting started](https://developer.themoviedb.org/docs/getting-started),
   [TMDB attribution and FAQ](https://developer.themoviedb.org/docs/faq),
+  [movie watch providers](https://developer.themoviedb.org/reference/movie-watch-providers),
+  [TV watch providers](https://developer.themoviedb.org/reference/tv-series-watch-providers),
+  [movie provider catalog](https://developer.themoviedb.org/reference/watch-providers-movie-list),
+  [TV provider catalog](https://developer.themoviedb.org/reference/watch-provider-tv-list),
   [Seerr API](https://docs.seerr.dev/api/seerr-api/),
   [Letterboxd API access](https://letterboxd.com/api-beta/access/).

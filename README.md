@@ -4,9 +4,9 @@ CineTrack is an early Home Assistant custom integration for tracking films and
 TV. M0 provides configuration and an admin-only sidebar panel. M1 implements
 local tracking for one default profile. M2 exposes it through admin-only HA
 WebSocket commands and actions, plus aggregate sensors. M3 adds TMDB metadata.
-The sidebar includes an overview, TMDB discovery, library, watchlist, media
-details and viewing history. Streaming availability, requests, cards and
-Letterboxd are not implemented. See
+M6 adds regional streaming availability and subscription matching. The sidebar
+includes an overview, TMDB discovery, library, watchlist, media details,
+viewing history and Where to Watch. Requests, cards and Letterboxd are not implemented. See
 [the architecture](docs/architecture.md).
 
 ## Local data
@@ -50,10 +50,25 @@ The backend supports movie and TV search, details, genres, cast, crew, artwork
 paths and recommendations. TV credits reflect TMDB's latest-season credits.
 Provider IDs are external references, not local UUIDs; personal ratings,
 history and collection membership are never overwritten by metadata. The
-in-memory cache holds up to 256 entries: searches expire after 15 minutes,
-details after six hours and genres after 24 hours. An explicit refresh bypasses
-the cache. Restart, unload or credential replacement clears it; expired data
-is not served if TMDB is unavailable. Artwork is not downloaded or proxied.
+Options lets users set a two-letter ISO country region (initially `NL`) and
+select streaming services from TMDB's regional provider catalog. Subscription
+IDs and region are config-entry options, not tracking data. The metadata cache
+holds up to 256 entries: searches expire after 15 minutes, details after six
+hours, genres after 24 hours and availability after 12 hours. Availability
+cache keys include media type, TMDB ID and region; manual refresh bypasses it.
+Restart, unload or credential replacement clears the cache. Expired data is
+not shown as current when TMDB is unavailable.
+
+The Where to Watch view lists local titles and checks availability on request;
+details check it when opened. Results distinguish subscriptions, free, free
+with ads, rent and buy. Only subscription-category listings can match a
+configured subscription; rent/buy never count as included. Missing regional
+listings are shown as “No known availability,” and provider errors remain
+errors. Stale results are labelled until refreshed. Links use only the TMDB
+watch URL supplied by the API; CineTrack does not invent playback links or
+scrape streaming services. TMDB watch-provider data is powered by JustWatch,
+and the UI attributes and links to JustWatch. Availability remains advisory
+and may be incomplete.
 
 The panel displays the required TMDB logo and notice, “This product uses the
 TMDB API but is not endorsed or certified by TMDB,” alongside provider-backed
@@ -76,11 +91,17 @@ count the show as watched; completed and paused statuses are not represented
 by the current domain. Refresh fetches updates from other clients, and the
 panel reloads after HA reconnects.
 
-TMDB poster and backdrop images are requested directly from TMDB's image host,
-without credentials or a CineTrack proxy. This sends the user's IP address to
-that host. The TMDB logo and required attribution notice appear where provider
-metadata is displayed. The panel inherits HA theme variables and adapts to its
-available width.
+Where to Watch filters local titles by configured-subscription matches, other
+subscription services, free/ad-supported offers, rental/purchase, no known
+availability, and not-yet-checked titles. Provider data is separate from the
+personal tracking Store. Change the region and subscriptions through
+**Settings > Devices & services > CineTrack > Configure**.
+
+TMDB poster, backdrop, and provider-logo images are requested directly from
+TMDB's image host, without credentials or a CineTrack proxy. This sends the
+user's IP address to that host. The TMDB logo and required attribution notice
+appear where provider metadata is displayed. The panel inherits HA theme
+variables and adapts to its available width.
 
 ## Local development
 
@@ -120,6 +141,9 @@ switch light/dark/custom themes, and check a narrow viewport and the sidebar
 menu button. While the panel remains open, change themes and disconnect and
 reconnect HA to verify the theme and connection states. Test a narrow panel
 even on a wide viewport. Reload or disable the config entry to check lifecycle.
+In Configure, change the watch region and subscription selections, then verify
+availability results use the selected region and only subscription offers
+match configured services.
 Rebuild and recopy the integration after changing frontend code, then hard
 refresh the browser. The Configure button can replace the key; leave it blank
 to retain the current key. Keys stay in HA configuration, not the bundle.

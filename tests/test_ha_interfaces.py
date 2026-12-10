@@ -15,8 +15,17 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.cinetrack.const import CONF_TMDB_API_KEY, DOMAIN
-from custom_components.cinetrack.metadata import MetadataRateLimitError
+from custom_components.cinetrack.const import (
+    CONF_SUBSCRIPTION_PROVIDER_IDS,
+    CONF_TMDB_API_KEY,
+    CONF_WATCH_REGION,
+    DOMAIN,
+)
+from custom_components.cinetrack.metadata import (
+    MetadataRateLimitError,
+    ProviderAvailability,
+    WatchProvider,
+)
 from custom_components.cinetrack.models import MediaType
 from custom_components.cinetrack.provider_runtime import get_provider
 from custom_components.cinetrack.storage import StorageError
@@ -112,6 +121,61 @@ async def test_metadata_interfaces_keep_personal_data_separate(
         )
     assert failure["error"]["code"] == "rate_limited"
     assert "private-key" not in str(failure)
+
+
+async def test_availability_websocket_uses_region_and_subscription_preferences(
+    hass, hass_ws_client, entry
+) -> None:
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_WATCH_REGION: "NL",
+            CONF_SUBSCRIPTION_PROVIDER_IDS: ["8"],
+        },
+    )
+    provider = get_provider(hass, entry.entry_id)
+    availability = ProviderAvailability(
+        region="NL",
+        fetched_at=datetime(2026, 12, 1, tzinfo=UTC),
+        link="https://www.themoviedb.org/movie/42/watch?locale=NL",
+        providers=(
+            WatchProvider(8, "Subscription", "/stream.jpg", ("subscription",)),
+            WatchProvider(2, "Store", None, ("rent", "buy")),
+        ),
+    )
+    with patch.object(
+        provider,
+        "async_get_availability",
+        new_callable=AsyncMock,
+        return_value=availability,
+    ) as fetch:
+        ws = await hass_ws_client()
+        response = await send(
+            ws,
+            "metadata/availability",
+            config_entry_id=entry.entry_id,
+            media_type="movie",
+            external_id="42",
+        )
+
+    assert response["success"]
+    result = response["result"]["availability"]
+    assert result["region"] == "NL"
+    assert [item["included_in_subscription"] for item in result["providers"]] == [
+        True,
+        False,
+    ]
+    fetch.assert_awaited_once_with(MediaType.MOVIE, "42", "NL", refresh=False)
+    invalid_override = await send(
+        ws,
+        "metadata/availability",
+        config_entry_id=entry.entry_id,
+        media_type="movie",
+        external_id="42",
+        region="US",
+    )
+    assert not invalid_override["success"]
+    assert invalid_override["error"]["code"] == "invalid_format"
 
 
 async def test_websocket_tracking_and_validation(hass, hass_ws_client, entry) -> None:
