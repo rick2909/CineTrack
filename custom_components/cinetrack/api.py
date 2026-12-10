@@ -30,7 +30,7 @@ from .models import (
 )
 from .provider_runtime import get_provider
 from .storage import LibraryRepository, MutationResult
-from .tracking import TrackingService
+from .tracking import RecentCollectionItem, TrackingService, ViewingHistoryItem
 
 
 def uuid_value(value: Any) -> str:
@@ -102,6 +102,20 @@ COMMANDS: dict[str, dict] = {
     "library": COMMON,
     "watchlist": COMMON,
     "history": COMMON,
+    "history/detailed": COMMON,
+    "media/list": COMMON,
+    "collection/recent": {
+        **COMMON,
+        vol.Required("kind"): vol.In(["library", "watchlist"]),
+    },
+    "media/lookup": {
+        **COMMON,
+        vol.Required("media_type"): vol.In(["movie", "tv"]),
+        vol.Required("namespace"): vol.All(
+            str, vol.Match(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
+        ),
+        vol.Required("external_id"): vol.All(str, vol.Length(min=1, max=200)),
+    },
     "details": {**COMMON, **MEDIA},
     "media/create": {
         **MUTATION,
@@ -161,6 +175,8 @@ _DTO_FIELDS = {
     ),
     Rating: ("profile_id", "media_id", "value", "updated_at"),
     TVProgress: ("profile_id", "media_id", "season", "episode", "updated_at"),
+    RecentCollectionItem: ("media", "added_at"),
+    ViewingHistoryItem: ("viewing", "media", "rating"),
     MetadataReference: ("media_type", "external_id"),
     Genre: ("id", "name"),
     Credit: ("name", "role"),
@@ -232,9 +248,29 @@ async def execute(
         else:
             raise HomeAssistantError("Unsupported CineTrack metadata operation")
         return {"metadata": serialize(metadata_value)}
-    if command in {"overview", "search", "library", "watchlist", "history", "details"}:
+    if command == "media/lookup":
+        revision, media = await service.async_find_media_by_external_id(
+            data["profile_id"],
+            MediaType(data["media_type"]),
+            data["namespace"],
+            data["external_id"],
+        )
+        return {"revision": revision, "media": serialize(media)}
+    if command in {
+        "overview",
+        "search",
+        "library",
+        "watchlist",
+        "history",
+        "history/detailed",
+        "media/list",
+        "collection/recent",
+        "details",
+    }:
         revision, value = await service.async_query(
-            command, data.get("profile_id"), data.get("query", data.get("media_id", ""))
+            command,
+            data.get("profile_id"),
+            data.get("kind", data.get("query", data.get("media_id", ""))),
         )
         if command in {"overview", "details"}:
             return {"revision": revision, **serialize(value)}

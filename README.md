@@ -4,9 +4,9 @@ CineTrack is an early Home Assistant custom integration for tracking films and
 TV. M0 provides configuration and an admin-only sidebar panel. M1 implements
 local tracking for one default profile. M2 exposes it through admin-only HA
 WebSocket commands and actions, plus aggregate sensors. M3 adds TMDB metadata.
-The sidebar shows an overview and local library and watchlist. Other sections
-are placeholders; editing, discovery, requests, cards, and Letterboxd are not
-implemented in the frontend. See
+The sidebar includes an overview, TMDB discovery, library, watchlist, media
+details and viewing history. Streaming availability, requests, cards and
+Letterboxd are not implemented. See
 [the architecture](docs/architecture.md).
 
 ## Local data
@@ -33,9 +33,10 @@ the Store from an HA backup before retrying.
 The tracking service registers movies and TV shows using local UUIDs;
 manages independent library and watchlist membership, viewings, ratings, and
 TV progress; and retrieves history and watched/unwatched titles. Ratings use
-half-star units from 1 to 10. Only viewings mark titles watched; a TV progress
-position alone does not. Removing membership leaves viewings and ratings intact.
-None of these operations require a provider or network access.
+half-star units from 1 to 10. Title-wide viewing sessions mark titles watched;
+TV episode-position sessions and progress alone do not mark the entire show.
+Removing membership leaves viewings and ratings intact. None of these
+operations require a provider or network access.
 
 ## TMDB metadata
 
@@ -54,10 +55,9 @@ details after six hours and genres after 24 hours. An explicit refresh bypasses
 the cache. Restart, unload or credential replacement clears it; expired data
 is not served if TMDB is unavailable. Artwork is not downloaded or proxied.
 
-Before displaying TMDB data in a release, add the required TMDB logo and the
-notice: “This product uses the TMDB API but is not endorsed or certified by
-TMDB.” An About/Credits UI is not implemented; the shell does not display TMDB
-metadata or load provider artwork.
+The panel displays the required TMDB logo and notice, “This product uses the
+TMDB API but is not endorsed or certified by TMDB,” alongside provider-backed
+views. There is no separate About/Credits page.
 
 The [HA API and action contract](docs/architecture.md#6-websocket-api-contracts)
 lists the commands, fields, events, and sensors. Actions require an admin user
@@ -66,10 +66,21 @@ HA entities and may be visible to other users or recorded by HA. Configure
 entity permissions and recorder exclusions if these aggregates are sensitive.
 
 The admin-only sidebar uses HA's authenticated WebSocket connection. Overview
-shows local counts; My Library and Watchlist show local titles with placeholder
-artwork. Use Refresh to fetch changes made elsewhere. The shell automatically
-reloads after reconnection; other navigation sections describe future work.
-It inherits HA theme variables and adapts to its available panel width.
+shows recent viewings, watchlist and library additions, statistics, and
+recommendations when cached provider data supports them. Discover searches
+TMDB through the backend. The library and watchlist can be filtered, searched,
+and sorted; details separate provider metadata from personal records. Users
+can manage memberships and ratings, record multiple viewings, update TV
+progress, and edit or remove viewing sessions. TV episode viewings do not
+count the show as watched; completed and paused statuses are not represented
+by the current domain. Refresh fetches updates from other clients, and the
+panel reloads after HA reconnects.
+
+TMDB poster and backdrop images are requested directly from TMDB's image host,
+without credentials or a CineTrack proxy. This sends the user's IP address to
+that host. The TMDB logo and required attribution notice appear where provider
+metadata is displayed. The panel inherits HA theme variables and adapts to its
+available width.
 
 ## Local development
 

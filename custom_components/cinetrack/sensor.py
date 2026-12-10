@@ -11,7 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from . import CineTrackConfigEntry
 from .const import SIGNAL_LIBRARY_UPDATED
-from .models import CollectionKind, Library
+from .models import CollectionKind, Library, MediaType
 from .storage import LibraryRepository
 
 
@@ -52,8 +52,18 @@ class CineTrackSensor(SensorEntity):
                 for entry in self._snapshot.collections
             )
         if self._key == "watched":
+            media_by_id = {media.id: media for media in self._snapshot.media}
             return len(
-                {v.media_id for v in self._snapshot.viewings if v.profile_id == profile}
+                {
+                    viewing.media_id
+                    for viewing in self._snapshot.viewings
+                    if viewing.profile_id == profile
+                    and (
+                        media_by_id[viewing.media_id].media_type is MediaType.MOVIE
+                        or viewing.season is None
+                        and viewing.episode is None
+                    )
+                }
             )
         year = dt_util.now().year
         return sum(

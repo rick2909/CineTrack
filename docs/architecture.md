@@ -1,8 +1,10 @@
 # CineTrack technical architecture
 
-Status: M0, M1 local tracking, and M2 local HA interfaces are implemented.
-Provider behavior and additional models below remain proposals, not existing
-capabilities. See the [README](../README.md).
+Status: M0–M5 are implemented, including local tracking, HA interfaces, the
+TMDB metadata adapter, the panel shell, and the primary tracking screens.
+Jellyseerr, Letterboxd, availability, requests, Lovelace cards, and additional
+models remain proposals, not existing capabilities. See the
+[README](../README.md).
 
 ## 1. System architecture
 
@@ -144,7 +146,10 @@ no-ops. Setting a different existing rating fails; explicit update is required.
 Marking a movie watched is idempotent when any viewing exists; record a
 viewing explicitly for a rewatch. Viewing updates preserve omitted optional
 fields; explicit `None` clears them. Watched and unwatched queries cover all
-registered local media and are determined only by viewing records.
+registered local media. A TV viewing with an episode position records that
+episode but does not mark the entire show watched; a title-wide TV viewing
+without an episode position does. The model has no completed, paused, or
+abandoned state, nor episode-count data to infer completion from progress.
 
 The Letterboxd-assisted baseline is manual: display enough local information
 for a user to open Letterboxd and log a film themselves; offer user-initiated
@@ -269,6 +274,10 @@ are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 | `overview` | — | `{profile: {id, name}, revision, counts: {library, watchlist, watched, viewings}}` |
 | `search` | `query` | `{revision, items}`; case-insensitive local title search |
 | `library`, `watchlist`, `history` | — | `{revision, items}` |
+| `history/detailed` | — | `{revision, items}`; viewing, local media and independent current rating |
+| `media/list` | — | `{revision, items}`; all local media records |
+| `collection/recent` | `kind` (`library` or `watchlist`) | `{revision, items}`; each item contains local media and `added_at` |
+| `media/lookup` | `media_type`, `namespace`, `external_id` | `{revision, media}`; local media or null |
 | `details` | `media_id` | `{revision, media, rating, progress}`; absent rating/progress is null |
 | `media/create` | `title`, `media_type` (`movie` or `tv`), optional `external_ids` list of `{namespace, value}` | Mutation result with new local media |
 | `library/add`, `watchlist/add` | `media_id` | Mutation result with collection entry |
@@ -292,7 +301,8 @@ include a provider reference, title, overview, release date and artwork paths.
 Provider references contain `media_type` and an `external_id` object, not a local
 media UUID.
 
-Mutation results are `{revision, changed, value}`. The value is the affected
+`details` also returns `in_library`, `in_watchlist`, and `viewings`, from the
+same local snapshot. Mutation results are `{revision, changed, value}`. The value is the affected
 record or null. Media fields are `id`, `media_type`, `title`, and
 `external_ids`; viewing fields are `id`, `profile_id`, `media_id`,
 `watched_at`, `created_at`, `updated_at`, `notes`, `season`, and `episode`.
@@ -340,13 +350,19 @@ WebSocket command registrations remain process-wide.
 ## 8. Frontend component architecture
 
 - The implemented admin panel receives the non-secret config entry ID via panel
-  configuration and uses HA's existing `hass.callWS` connection. Overview,
-  library and watchlist are read-only; a refresh button fetches current data.
-  The remaining sections are placeholders. Connection loss and reconnection
-  clear stale results and reload; there are no live data subscriptions yet.
-  Poster-shaped placeholders do not fetch external artwork or display TMDB
-  metadata. Responsive container queries handle a narrow panel within a wide
-  browser; inherited HA theme tokens update while the panel is open.
+  configuration and uses HA's existing `hass.callWS` connection. It provides
+  overview, discovery, library, watchlist, detail, and history views; requests,
+  availability, and settings remain placeholders. It uses tracking commands
+  for local records and backend metadata commands for search and details.
+  Connection loss shows an offline state and reconnection reloads current data;
+  there are no live data subscriptions. Local list cards use stored local
+  fields; provider metadata is fetched for selected details rather than
+  issuing one metadata request per collection item. TMDB artwork paths are
+  validated and loaded from TMDB's image host without credentials; this
+  reveals the viewer's IP to that host. Provider metadata views display the
+  official TMDB logo and attribution notice. Responsive container queries
+  handle a narrow panel within a wide browser; inherited HA theme tokens update
+  while the panel is open.
 - Strict TypeScript and Lit; Vite produces locally served ES modules. A panel
   entry registers a custom element; a separate optional card entry shares
   components and typed API code without relying on the panel being open.
@@ -356,11 +372,11 @@ WebSocket command registrations remain process-wide.
   Views cover library, search/detail, history, requests, and assisted logging.
   Shared components include media tile, status indicator, filter, pagination,
   dialogs, loading/error/empty states, and accessible form controls.
-- A typed transport module wraps `hass.callWS` and subscriptions; components
-  never construct provider HTTP requests. A small reactive client store manages
-  query state and revisions, unsubscribes on disconnect, and reconciles on
-  reconnect. Handle HA's frequent `hass` updates without rerendering unrelated
-  content. Do not treat optimistic UI as durable success.
+- A typed transport module wraps `hass.callWS`; components never construct
+  provider HTTP requests. The panel loads query state and revisions from the
+  backend and refreshes after mutations or reconnects. No subscriptions,
+  optimistic writes, or shared reactive client store are implemented. Handle
+  HA's frequent `hass` updates without rerendering unrelated content.
 - Dashboard cards validate `setConfig`, receive `hass`, expose appropriate
   sizing, and unsubscribe when removed. Optional card resource installation
   is independent of panel registration. Use `ha-card` cautiously: HA notes
@@ -374,12 +390,11 @@ WebSocket command registrations remain process-wide.
   and never force dark mode or override global HA styles. Avoid hardcoded
   global colors. Test custom, light, and dark themes, contrast, keyboard focus,
   screen readers, localization, and desktop/tablet/mobile layouts.
-- Artwork requires a separate privacy/licensing decision: the frontend must
-  not call external provider APIs. Prefer an HA-hosted, validated image proxy
-  or permitted local cache if supported by provider terms; otherwise show a
-  placeholder. A direct third-party image URL is a browser network request
-  with privacy implications, even if it is not an API call. Never proxy an
-  arbitrary user URL or leak keys; bound size, type and cache lifetime.
+- M5 uses validated TMDB artwork paths directly from TMDB's image host, with
+  no credentials; this discloses the viewer's IP to that host. Reassess
+  licensing and privacy before release. If a proxy or local cache is later
+  selected, never proxy arbitrary user URLs or leak keys; bound size, type and
+  cache lifetime. The frontend does not call provider APIs.
 
 ## 9. Credentials and security
 

@@ -4,16 +4,121 @@ export interface Hass {
   callWS<T>(message: Record<string, unknown>): Promise<T>;
 }
 
+export type MediaType = "movie" | "tv";
+export type CollectionKind = "library" | "watchlist";
+
+export interface ExternalIdentifier {
+  namespace: string;
+  value: string;
+}
+
+export interface Media {
+  id: string;
+  media_type: MediaType;
+  title: string;
+  external_ids: ExternalIdentifier[];
+}
+
+export interface MediaCard {
+  id?: string;
+  media_type: MediaType;
+  title: string;
+  overview?: string | null;
+  release_date?: string | null;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  external_id?: string;
+  external_ids?: ExternalIdentifier[];
+}
+
 export interface Overview {
   profile: { id: string; name: string };
   revision: number;
   counts: { library: number; watchlist: number; watched: number; viewings: number };
 }
 
-export interface Media {
+export interface Rating {
+  profile_id: string;
+  media_id: string;
+  value: number;
+  updated_at: string;
+}
+
+export interface TVProgress {
+  profile_id: string;
+  media_id: string;
+  season: number;
+  episode: number;
+  updated_at: string;
+}
+
+export interface Viewing {
   id: string;
-  media_type: "movie" | "tv";
-  title: string;
+  profile_id: string;
+  media_id: string;
+  watched_at: string;
+  created_at: string;
+  updated_at: string;
+  notes: string | null;
+  season: number | null;
+  episode: number | null;
+}
+
+export interface LocalDetails {
+  revision: number;
+  media: Media;
+  rating: Rating | null;
+  progress: TVProgress | null;
+  in_library: boolean;
+  in_watchlist: boolean;
+  viewings: Viewing[];
+}
+
+export interface MetadataReference {
+  media_type: MediaType;
+  external_id: ExternalIdentifier;
+}
+
+export interface MetadataSummary extends MediaCard {
+  reference: MetadataReference;
+}
+
+export interface MetadataPage {
+  items: MetadataSummary[];
+  page: number;
+  total_pages: number;
+}
+
+export interface MetadataDetails {
+  summary: MetadataSummary;
+  genres: { id: string; name: string }[];
+  cast: { name: string; role: string | null }[];
+  crew: { name: string; role: string | null }[];
+  recommendations: MetadataSummary[];
+  fetched_at: string;
+  language: string;
+}
+
+export interface ViewingHistoryItem {
+  viewing: Viewing;
+  media: Media;
+  rating: Rating | null;
+}
+
+export interface RecentCollectionItem {
+  media: Media;
+  added_at: string;
+}
+
+export interface QueryResult<T> {
+  revision: number;
+  items: T[];
+}
+
+export interface MutationResult<T> {
+  revision: number;
+  changed: boolean;
+  value: T | null;
 }
 
 export function getOverview(hass: Hass, entryId: string): Promise<Overview> {
@@ -21,7 +126,7 @@ export function getOverview(hass: Hass, entryId: string): Promise<Overview> {
 }
 
 export async function getCollection(
-  hass: Hass, entryId: string, profileId: string, collection: "library" | "watchlist",
+  hass: Hass, entryId: string, profileId: string, collection: CollectionKind,
 ): Promise<Media[]> {
   const result = await hass.callWS<{ items: Media[] }>({
     type: `cinetrack/v1/${collection}`,
@@ -29,4 +134,116 @@ export async function getCollection(
     profile_id: profileId,
   });
   return result.items;
+}
+
+export async function getMediaList(hass: Hass, entryId: string, profileId: string): Promise<Media[]> {
+  const result = await query<Media>(hass, "media/list", entryId, profileId);
+  return result.items;
+}
+
+export async function getDetailedHistory(
+  hass: Hass, entryId: string, profileId: string,
+): Promise<ViewingHistoryItem[]> {
+  const result = await query<ViewingHistoryItem>(hass, "history/detailed", entryId, profileId);
+  return result.items;
+}
+
+export async function getRecentCollection(
+  hass: Hass, entryId: string, profileId: string, kind: CollectionKind,
+): Promise<RecentCollectionItem[]> {
+  const result = await hass.callWS<{ items: RecentCollectionItem[] }>({
+    type: "cinetrack/v1/collection/recent",
+    config_entry_id: entryId,
+    profile_id: profileId,
+    kind,
+  });
+  return result.items;
+}
+
+export async function getLocalDetails(
+  hass: Hass, entryId: string, profileId: string, mediaId: string,
+): Promise<LocalDetails> {
+  return hass.callWS({
+    type: "cinetrack/v1/details",
+    config_entry_id: entryId,
+    profile_id: profileId,
+    media_id: mediaId,
+  });
+}
+
+export async function findLocalMedia(
+  hass: Hass, entryId: string, profileId: string, mediaType: MediaType, externalId: ExternalIdentifier,
+): Promise<{ revision: number; media: Media | null }> {
+  return hass.callWS({
+    type: "cinetrack/v1/media/lookup",
+    config_entry_id: entryId,
+    profile_id: profileId,
+    media_type: mediaType,
+    namespace: externalId.namespace,
+    external_id: externalId.value,
+  });
+}
+
+export async function searchMetadata(
+  hass: Hass, entryId: string, mediaType: MediaType, queryText: string, page = 1,
+): Promise<MetadataPage> {
+  const result = await hass.callWS<{ metadata: MetadataPage }>({
+    type: "cinetrack/v1/metadata/search",
+    config_entry_id: entryId,
+    media_type: mediaType,
+    query: queryText,
+    page,
+  });
+  return result.metadata;
+}
+
+export async function getMetadata(
+  hass: Hass, entryId: string, mediaType: MediaType, externalId: string,
+): Promise<MetadataDetails> {
+  const result = await hass.callWS<{ metadata: MetadataDetails }>({
+    type: "cinetrack/v1/metadata/details",
+    config_entry_id: entryId,
+    media_type: mediaType,
+    external_id: externalId,
+  });
+  return result.metadata;
+}
+
+export async function query<T>(
+  hass: Hass, command: string, entryId: string, profileId: string,
+): Promise<QueryResult<T>> {
+  return hass.callWS({
+    type: `cinetrack/v1/${command}`,
+    config_entry_id: entryId,
+    profile_id: profileId,
+  });
+}
+
+export async function mutate<T>(
+  hass: Hass, command: string, entryId: string, profileId: string, revision: number,
+  fields: Record<string, unknown>,
+): Promise<MutationResult<T>> {
+  return hass.callWS({
+    type: `cinetrack/v1/${command}`,
+    config_entry_id: entryId,
+    profile_id: profileId,
+    expected_revision: revision,
+    ...fields,
+  });
+}
+
+export function artworkUrl(path?: string | null, size: "w342" | "w500" = "w342"): string | undefined {
+  if (!path || !/^\/[A-Za-z0-9._/-]+$/.test(path) || path.includes("..")) return undefined;
+  return `https://image.tmdb.org/t/p/${size}${path}`;
+}
+
+export function localMediaCard(media: Media): MediaCard {
+  const tmdb = media.external_ids?.find((id) => id.namespace === "tmdb");
+  return { ...media, external_id: tmdb?.value };
+}
+
+export function dateTimeLocal(value: string): string {
+  const date = new Date(value);
+  const offset = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }

@@ -1,6 +1,6 @@
 """Local application operations for CineTrack tracking."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import Enum
 from uuid import uuid4
@@ -20,6 +20,23 @@ from .models import (
     validate_uuid,
 )
 from .storage import LibraryRepository, MutationResult
+
+
+@dataclass(frozen=True, slots=True)
+class RecentCollectionItem:
+    """A collection membership and its local media projection."""
+
+    media: Media
+    added_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ViewingHistoryItem:
+    """A viewing joined to its local title and current personal rating."""
+
+    viewing: Viewing
+    media: Media
+    rating: Rating | None
 
 
 class _Unset(Enum):
@@ -79,7 +96,17 @@ def _history(library: Library, profile_id: str) -> tuple[Viewing, ...]:
 
 
 def _watched(library: Library, profile_id: str, watched: bool) -> tuple[Media, ...]:
-    ids = {v.media_id for v in library.viewings if v.profile_id == profile_id}
+    media_by_id = {media.id: media for media in library.media}
+    ids = {
+        viewing.media_id
+        for viewing in library.viewings
+        if viewing.profile_id == profile_id
+        and (
+            media_by_id[viewing.media_id].media_type is MediaType.MOVIE
+            or viewing.season is None
+            and viewing.episode is None
+        )
+    }
     return tuple(media for media in library.media if (media.id in ids) == watched)
 
 
@@ -124,6 +151,39 @@ class TrackingService:
             value = _membership(library, profile, CollectionKind(command))
         elif command == "history":
             value = _history(library, profile)
+        elif command == "history/detailed":
+            media_by_id = {media.id: media for media in library.media}
+            ratings_by_media = {
+                rating.media_id: rating
+                for rating in library.ratings
+                if rating.profile_id == profile
+            }
+            value = tuple(
+                ViewingHistoryItem(
+                    viewing,
+                    media_by_id[viewing.media_id],
+                    ratings_by_media.get(viewing.media_id),
+                )
+                for viewing in _history(library, profile)
+            )
+        elif command == "media/list":
+            value = library.media
+        elif command == "collection/recent":
+            kind = CollectionKind(argument)
+            media_by_id = {media.id: media for media in library.media}
+            entries = sorted(
+                (
+                    entry
+                    for entry in library.collections
+                    if entry.profile_id == profile and entry.kind is kind
+                ),
+                key=lambda entry: (entry.added_at, entry.id),
+                reverse=True,
+            )
+            value = tuple(
+                RecentCollectionItem(media_by_id[entry.media_id], entry.added_at)
+                for entry in entries
+            )
         elif command == "details":
             media = _media(library, argument)
             value = {
@@ -144,10 +204,52 @@ class TrackingService:
                     ),
                     None,
                 ),
+                "in_library": any(
+                    entry.profile_id == profile
+                    and entry.media_id == media.id
+                    and entry.kind is CollectionKind.LIBRARY
+                    for entry in library.collections
+                ),
+                "in_watchlist": any(
+                    entry.profile_id == profile
+                    and entry.media_id == media.id
+                    and entry.kind is CollectionKind.WATCHLIST
+                    for entry in library.collections
+                ),
+                "viewings": tuple(
+                    viewing
+                    for viewing in _history(library, profile)
+                    if viewing.media_id == media.id
+                ),
             }
         else:
             raise ValueError("Invalid query")
         return library.revision, value
+
+    async def async_find_media_by_external_id(
+        self, profile_id: str, media_type: MediaType, namespace: str, value: str
+    ) -> tuple[int, Media | None]:
+        """Find a locally registered title by one provider-neutral reference."""
+        library = await self.async_snapshot(profile_id)
+        if not isinstance(media_type, MediaType):
+            raise ValueError("Invalid media type")
+        if not isinstance(namespace, str) or not namespace.strip():
+            raise ValueError("Invalid external identifier namespace")
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Invalid external identifier value")
+        media = next(
+            (
+                media
+                for media in library.media
+                if media.media_type is media_type
+                and any(
+                    identifier.namespace == namespace and identifier.value == value
+                    for identifier in media.external_ids
+                )
+            ),
+            None,
+        )
+        return library.revision, media
 
     async def async_create_media(
         self,

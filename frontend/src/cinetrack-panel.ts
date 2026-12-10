@@ -1,11 +1,45 @@
 import { LitElement, css, html, nothing } from "lit";
 import { themeStyles } from "./theme";
-import { getOverview, getCollection, type Hass, type Media, type Overview } from "./client";
+import {
+  findLocalMedia,
+  getCollection,
+  getDetailedHistory,
+  getLocalDetails,
+  getMetadata,
+  getOverview,
+  getRecentCollection,
+  localMediaCard,
+  mutate,
+  searchMetadata,
+  type CollectionKind,
+  type Hass,
+  type LocalDetails,
+  type Media,
+  type MediaCard,
+  type MediaType,
+  type MetadataDetails,
+  type MetadataPage,
+  type Overview,
+  type RecentCollectionItem,
+  type ViewingHistoryItem,
+} from "./client";
 import "./media-tile";
+import "./media-detail";
+import "./viewing-row";
 
-type Section = "overview" | "discover" | "library" | "watchlist" | "history" | "availability" | "requests" | "settings";
+type Section =
+  | "overview"
+  | "discover"
+  | "library"
+  | "watchlist"
+  | "history"
+  | "availability"
+  | "requests"
+  | "settings";
 type PanelConfig = { config?: { config_entry_id?: string } };
 type LoadState = "loading" | "ready" | "error" | "offline";
+type DetailState = "loading" | "ready" | "error";
+type SortOrder = "recent" | "title" | "type";
 
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "Overview", icon: "mdi:view-dashboard-outline" },
@@ -19,12 +53,26 @@ const navigation: { id: Section; label: string; icon: string }[] = [
 ];
 
 const placeholders: Partial<Record<Section, { title: string; text: string; icon: string }>> = {
-  discover: { title: "Discover something new", text: "Explore movies and shows here in a future update.", icon: "mdi:compass-outline" },
-  history: { title: "Your viewing story", text: "A place for your viewing history is coming in a future update.", icon: "mdi:history" },
-  availability: { title: "Find where to watch", text: "Streaming availability is not available yet.", icon: "mdi:television-play" },
-  requests: { title: "Keep track of requests", text: "Requests are not available yet.", icon: "mdi:inbox-arrow-down-outline" },
-  settings: { title: "CineTrack settings", text: "Manage your integration and TMDB key in Home Assistant under Settings › Devices & services › CineTrack.", icon: "mdi:cog-outline" },
+  availability: {
+    title: "Find where to watch",
+    text: "Streaming availability is not available yet.",
+    icon: "mdi:television-play",
+  },
+  requests: {
+    title: "Keep track of requests",
+    text: "Requests are not available yet.",
+    icon: "mdi:inbox-arrow-down-outline",
+  },
+  settings: {
+    title: "CineTrack settings",
+    text: "Manage integration options in Home Assistant under Settings › Devices & services › CineTrack.",
+    icon: "mdi:cog-outline",
+  },
 };
+
+const tmdbNotice =
+  "This product uses the TMDB API but is not endorsed or certified by TMDB.";
+const tmdbLogoUrl = new URL("./tmdb-logo.svg", import.meta.url).href;
 
 export class CineTrackPanel extends LitElement {
   static properties = {
@@ -34,7 +82,29 @@ export class CineTrackPanel extends LitElement {
     section: { state: true },
     state: { state: true },
     overview: { state: true },
-    items: { state: true },
+    library: { state: true },
+    watchlist: { state: true },
+    history: { state: true },
+    recentLibrary: { state: true },
+    recentWatchlist: { state: true },
+    suggestions: { state: true },
+    selected: { state: true },
+    localDetails: { state: true },
+    metadataDetails: { state: true },
+    detailState: { state: true },
+    notice: { state: true },
+    busy: { state: true },
+    discoverQuery: { state: true },
+    discoverType: { state: true },
+    searchPage: { state: true },
+    searchResults: { state: true },
+    searchState: { state: true },
+    searchError: { state: true },
+    filterType: { state: true },
+    filterStatus: { state: true },
+    filterQuery: { state: true },
+    sortOrder: { state: true },
+    historyBusy: { state: true },
   };
 
   declare hass?: Hass;
@@ -43,18 +113,61 @@ export class CineTrackPanel extends LitElement {
   declare private section: Section;
   declare private state: LoadState;
   declare private overview?: Overview;
-  declare private items: Media[];
+  declare private library: Media[];
+  declare private watchlist: Media[];
+  declare private history: ViewingHistoryItem[];
+  declare private recentLibrary: RecentCollectionItem[];
+  declare private recentWatchlist: RecentCollectionItem[];
+  declare private suggestions: MetadataDetails["recommendations"];
+  declare private selected?: MediaCard;
+  declare private localDetails?: LocalDetails;
+  declare private metadataDetails?: MetadataDetails;
+  declare private detailState: DetailState;
+  declare private notice: string;
+  declare private busy: boolean;
+  declare private discoverQuery: string;
+  declare private discoverType: MediaType;
+  declare private searchPage: number;
+  declare private searchResults?: MetadataPage;
+  declare private searchState: "idle" | "loading" | "ready" | "error";
+  declare private searchError: string;
+  declare private filterType: "all" | MediaType;
+  declare private filterStatus: "all" | "watched" | "unwatched";
+  declare private filterQuery: string;
+  declare private sortOrder: SortOrder;
+  declare private historyBusy: boolean;
+
   private requestId = 0;
+  private detailRequestId = 0;
   private connection?: Hass["connection"];
   private connected?: boolean;
   private entryId?: string;
+  private profileId?: string;
 
   constructor() {
     super();
     this.narrow = false;
     this.section = "overview";
     this.state = "loading";
-    this.items = [];
+    this.library = [];
+    this.watchlist = [];
+    this.history = [];
+    this.recentLibrary = [];
+    this.recentWatchlist = [];
+    this.suggestions = [];
+    this.detailState = "loading";
+    this.notice = "";
+    this.busy = false;
+    this.discoverQuery = "";
+    this.discoverType = "movie";
+    this.searchPage = 1;
+    this.searchState = "idle";
+    this.searchError = "";
+    this.filterType = "all";
+    this.filterStatus = "all";
+    this.filterQuery = "";
+    this.sortOrder = "recent";
+    this.historyBusy = false;
   }
 
   static styles = [
@@ -65,7 +178,8 @@ export class CineTrackPanel extends LitElement {
       header { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 20px; color: var(--app-header-text-color, var(--primary-text-color)); background: var(--app-header-background-color, var(--primary-background-color)); border-bottom: 1px solid var(--divider-color); }
       .brand { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; font-weight: 600; letter-spacing: -.02em; }
       .brand ha-icon { color: var(--primary-color); }
-      button { font: inherit; color: inherit; cursor: pointer; }
+      button, input, select { font: inherit; color: inherit; }
+      button { cursor: pointer; }
       .menu { border: 0; background: transparent; padding: 8px; border-radius: 8px; }
       .layout { max-width: 1440px; margin: auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: calc(100vh - 56px); }
       nav { padding: 28px 12px; border-right: 1px solid var(--divider-color); }
@@ -79,22 +193,40 @@ export class CineTrackPanel extends LitElement {
       main { min-width: 0; padding: 36px clamp(20px, 4vw, 56px) 64px; }
       .heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
       h1 { margin: 8px 0 6px; font-size: clamp(1.7rem, 3vw, 2.4rem); line-height: 1.15; letter-spacing: -.035em; }
+      h2 { margin: 0; font-size: 1.12rem; }
       .subtitle, .muted { color: var(--secondary-text-color); line-height: 1.5; margin: 0; }
       .summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
       .stat { border: 1px solid var(--divider-color); background: var(--card-background-color); border-radius: var(--ha-card-border-radius, 12px); padding: 20px; min-width: 0; }
       .stat ha-icon { color: var(--primary-color); }
       .stat strong { display: block; font-size: 1.75rem; margin: 14px 0 3px; }
       .stat span { color: var(--secondary-text-color); font-size: .88rem; }
-      .section-title { margin: 36px 0 16px; font-size: 1.1rem; }
-      .welcome, .state { border: 1px solid var(--divider-color); background: var(--card-background-color); border-radius: var(--ha-card-border-radius, 12px); }
+      .section-title { margin: 34px 0 14px; }
+      .welcome, .state, .empty { border: 1px solid var(--divider-color); background: var(--card-background-color); border-radius: var(--ha-card-border-radius, 12px); }
       .welcome { display: flex; align-items: center; gap: 20px; padding: 24px; }
       .welcome-icon, .state-icon { color: var(--primary-color); background: var(--secondary-background-color, var(--primary-background-color)); border-radius: 16px; padding: 16px; display: flex; }
-      .welcome h2, .state h2 { font-size: 1.1rem; margin: 0 0 8px; }
+      .welcome h2, .state h2 { margin: 0 0 8px; }
       .state { padding: 48px 24px; text-align: center; display: grid; justify-items: center; gap: 16px; }
       .state p { max-width: 440px; }
-      .retry { padding: 9px 16px; border: 1px solid var(--primary-color); border-radius: 8px; color: var(--primary-color); background: transparent; }
-      .refresh { border: 1px solid var(--divider-color); border-radius: 8px; background: var(--card-background-color); padding: 9px 14px; white-space: nowrap; }
+      .empty { padding: 18px; color: var(--secondary-text-color); }
+      .retry, .refresh, .action { border: 1px solid var(--divider-color); border-radius: 8px; background: var(--card-background-color); padding: 9px 14px; }
+      .retry { border-color: var(--primary-color); color: var(--primary-color); }
       .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 20px; }
+      .rail { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 16px; }
+      .toolbar, .search-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 20px; }
+      .search-form { margin-bottom: 18px; }
+      label { display: grid; gap: 5px; font-size: .82rem; color: var(--secondary-text-color); }
+      input, select { min-height: 40px; padding: 8px 10px; border: 1px solid var(--input-idle-line-color, var(--divider-color)); border-radius: 8px; background: var(--card-background-color); }
+      input[type="search"] { min-width: min(320px, 75vw); }
+      .search-type { display: flex; gap: 8px; }
+      .search-type button { padding: 8px 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; }
+      .search-type button[aria-pressed="true"] { color: var(--primary-color); border-color: var(--primary-color); }
+      .pagination { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 24px; }
+      .notice { margin: 0 0 16px; padding: 10px 12px; color: var(--primary-text-color); border-left: 3px solid var(--primary-color); background: var(--secondary-background-color, var(--card-background-color)); }
+      .error { color: var(--error-color, var(--error-state-color)); }
+      .subhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 32px 0 14px; }
+      .subhead button { background: transparent; border: 0; color: var(--primary-color); }
+      .attribution { color: var(--secondary-text-color); font-size: .78rem; margin-top: 28px; }
+      .attribution img { display: inline-block; vertical-align: middle; width: 120px; height: auto; margin-right: 7px; }
       :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
       @container (max-width: 800px) {
         .layout { display: block; }
@@ -110,7 +242,10 @@ export class CineTrackPanel extends LitElement {
         main { padding: 24px 16px 48px; }
         .stat { padding: 15px; }
         .welcome { align-items: flex-start; }
-        .media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .media-grid, .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .heading { align-items: flex-start; }
+        .toolbar { align-items: stretch; }
+        .toolbar label { flex: 1 1 130px; }
       }
     `,
   ];
@@ -119,30 +254,35 @@ export class CineTrackPanel extends LitElement {
     const connection = this.hass?.connection;
     const connected = this.hass?.connected;
     const entryId = this.panel?.config?.config_entry_id;
-    if (connection !== this.connection || connected !== this.connected || entryId !== this.entryId) {
+    if (
+      connection !== this.connection ||
+      connected !== this.connected ||
+      entryId !== this.entryId
+    ) {
       this.connection = connection;
       this.connected = connected;
       this.entryId = entryId;
-      void this.load();
+      void this.loadWorkspace();
     }
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.requestId++;
+    this.detailRequestId++;
   }
 
   connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) void this.load();
+    if (this.hasUpdated) void this.loadWorkspace();
   }
 
-  private async load(): Promise<void> {
+  private async loadWorkspace(): Promise<void> {
     const requestId = ++this.requestId;
     const hass = this.hass;
     const entryId = this.panel?.config?.config_entry_id;
     this.overview = undefined;
-    this.items = [];
+    this.profileId = undefined;
     if (!hass || !entryId) {
       this.state = hass && !entryId ? "error" : "loading";
       return;
@@ -154,64 +294,468 @@ export class CineTrackPanel extends LitElement {
     this.state = "loading";
     try {
       const overview = await getOverview(hass, entryId);
-      const items = this.section === "library" || this.section === "watchlist"
-        ? await getCollection(hass, entryId, overview.profile.id, this.section)
-        : [];
+      const profileId = overview.profile.id;
+      const [library, watchlist, history, recentLibrary, recentWatchlist] =
+        await Promise.all([
+          getCollection(hass, entryId, profileId, "library"),
+          getCollection(hass, entryId, profileId, "watchlist"),
+          getDetailedHistory(hass, entryId, profileId),
+          getRecentCollection(hass, entryId, profileId, "library"),
+          getRecentCollection(hass, entryId, profileId, "watchlist"),
+        ]);
       if (requestId !== this.requestId || !this.isConnected) return;
       this.overview = overview;
-      this.items = items;
+      this.profileId = profileId;
+      this.library = library;
+      this.watchlist = watchlist;
+      this.history = history;
+      this.recentLibrary = recentLibrary;
+      this.recentWatchlist = recentWatchlist;
       this.state = "ready";
+      if (this.section === "overview") void this.loadSuggestions(hass, entryId, history);
     } catch {
       if (requestId !== this.requestId || !this.isConnected) return;
       this.state = this.hass?.connected ? "error" : "offline";
     }
   }
 
+  private async loadSuggestions(
+    hass: Hass, entryId: string, history: ViewingHistoryItem[],
+  ): Promise<void> {
+    const latest = history?.[0]?.media;
+    const tmdb = latest?.external_ids.find((id) => id.namespace === "tmdb");
+    if (!latest || !tmdb) {
+      this.suggestions = [];
+      return;
+    }
+    try {
+      const details = await getMetadata(hass, entryId, latest.media_type, tmdb.value);
+      if (this.section === "overview" && this.isConnected) {
+        this.suggestions = details.recommendations;
+      }
+    } catch {
+      this.suggestions = [];
+    }
+  }
+
   private navigate(section: Section): void {
-    if (section === this.section) return;
+    if (section === this.section && !this.selected) return;
+    this.selected = undefined;
+    this.localDetails = undefined;
+    this.metadataDetails = undefined;
+    this.notice = "";
     this.section = section;
-    void this.load();
+    if (this.state === "ready" && section === "overview") {
+      const hass = this.hass;
+      const entryId = this.panel?.config?.config_entry_id;
+      if (hass && entryId) void this.loadSuggestions(hass, entryId, this.history);
+    }
+  }
+
+  private async refresh(): Promise<void> {
+    await this.loadWorkspace();
+    if (this.selected) await this.openMedia(this.selected);
   }
 
   private openSidebar(): void {
     this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
   }
 
+  private async openMedia(media: MediaCard): Promise<void> {
+    this.selected = media;
+    this.localDetails = undefined;
+    this.metadataDetails = undefined;
+    this.notice = "";
+    this.detailState = "loading";
+    const requestId = ++this.detailRequestId;
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    const profileId = this.profileId;
+    if (!hass || !entryId || !profileId || !hass.connected) {
+      this.detailState = "error";
+      return;
+    }
+    const external = media.external_ids?.find((id) => id.namespace === "tmdb")
+      ?? (media.external_id ? { namespace: "tmdb", value: media.external_id } : undefined);
+    try {
+      let localMediaId = media.id;
+      if (!localMediaId && external) {
+        const found = await findLocalMedia(hass, entryId, profileId, media.media_type, external);
+        if (found.media) localMediaId = found.media.id;
+      }
+      const localPromise = localMediaId
+        ? getLocalDetails(hass, entryId, profileId, localMediaId)
+        : Promise.resolve(undefined);
+      const metadataPromise = external
+        ? getMetadata(hass, entryId, media.media_type, external.value).catch(() => undefined)
+        : Promise.resolve(undefined);
+      const [local, metadata] = await Promise.all([localPromise, metadataPromise]);
+      if (requestId !== this.detailRequestId || !this.isConnected) return;
+      this.localDetails = local;
+      this.metadataDetails = metadata;
+      this.detailState = "ready";
+      if (external && !metadata) {
+        this.notice = "TMDB details are unavailable. Your local tracking data is still available.";
+      }
+    } catch {
+      if (requestId !== this.detailRequestId || !this.isConnected) return;
+      this.detailState = "error";
+    }
+  }
+
+  private async search(event?: SubmitEvent, page = 1): Promise<void> {
+    event?.preventDefault();
+    const queryText = this.discoverQuery.trim();
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    if (!queryText || !hass || !entryId) {
+      this.searchResults = undefined;
+      this.searchState = "idle";
+      return;
+    }
+    this.searchState = "loading";
+    this.searchError = "";
+    this.searchPage = page;
+    try {
+      this.searchResults = await searchMetadata(
+        hass, entryId, this.discoverType, queryText, page,
+      );
+      this.searchState = "ready";
+    } catch {
+      this.searchError = "TMDB search failed. Check your connection and try again.";
+      this.searchState = "error";
+    }
+  }
+
+  private onSelectMedia(event: Event): void {
+    const detail = (event as CustomEvent<{ media: MediaCard }>).detail;
+    if (detail?.media) void this.openMedia(detail.media);
+  }
+
+  private async handleTrackingAction(event: Event): Promise<void> {
+    const detail = (event as CustomEvent<Record<string, unknown>>).detail;
+    if (!detail || !this.selected || this.busy) return;
+    if (
+      detail.action === "collection" &&
+      detail.present === false &&
+      !window.confirm(
+        `Remove ${this.selected.title} from your ${detail.kind}? Viewing history and ratings will remain.`,
+      )
+    ) return;
+    if (detail.action === "remove-viewing" &&
+      !window.confirm("Remove this viewing session? This cannot be undone.")) return;
+    if (detail.action === "rating" && detail.value === 0 &&
+      !window.confirm("Remove your personal rating?")) return;
+
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    const profileId = this.profileId;
+    if (!hass || !entryId || !profileId || !this.overview) return;
+    this.busy = true;
+    this.notice = "";
+    try {
+      if (detail.action === "collection") {
+        const kind = detail.kind as CollectionKind;
+        const target = await this.ensureLocalMedia(hass, entryId, profileId);
+        if (detail.present === true) {
+          await mutate(
+            hass, `${kind}/add`, entryId, profileId, target.revision,
+            { media_id: target.mediaId },
+          );
+        } else {
+          await mutate(
+            hass, "collection/remove", entryId, profileId, this.overview.revision,
+            { media_id: target.mediaId, kind },
+          );
+        }
+      } else if (detail.action === "rating") {
+        const local = this.localDetails;
+        if (!local) throw new Error("Missing local media");
+        const mediaId = local.media.id;
+        if (detail.value === 0) {
+          await mutate(
+            hass, "rating/remove", entryId, profileId, this.overview.revision,
+            { media_id: mediaId },
+          );
+        } else {
+          const command = local.rating ? "rating/update" : "rating/set";
+          await mutate(
+            hass, command, entryId, profileId, this.overview.revision,
+            { media_id: mediaId, value: detail.value },
+          );
+        }
+      } else if (detail.action === "record-viewing") {
+        const target = await this.ensureLocalMedia(hass, entryId, profileId);
+        await mutate(
+          hass, "viewing/record", entryId, profileId, target.revision,
+          {
+            media_id: target.mediaId,
+            watched_at: detail.watchedAt,
+            ...(detail.season !== undefined ? { season: detail.season, episode: detail.episode } : {}),
+          },
+        );
+      } else if (detail.action === "progress") {
+        const mediaId = this.localDetails?.media.id;
+        if (!mediaId) throw new Error("Missing local media");
+        await mutate(
+          hass, "progress/set", entryId, profileId, this.overview.revision,
+          { media_id: mediaId, season: detail.season, episode: detail.episode },
+        );
+      } else if (detail.action === "edit-viewing") {
+        const mediaId = this.localDetails?.media.id;
+        if (!mediaId) throw new Error("Missing local media");
+        await mutate(
+          hass, "viewing/update", entryId, profileId, this.overview.revision,
+          { viewing_id: detail.viewingId, watched_at: detail.watchedAt },
+        );
+      } else if (detail.action === "remove-viewing") {
+        const mediaId = this.localDetails?.media.id;
+        if (!mediaId) throw new Error("Missing local media");
+        await mutate(
+          hass, "viewing/remove", entryId, profileId, this.overview.revision,
+          { viewing_id: detail.viewingId },
+        );
+      }
+      this.notice = "Your changes have been saved.";
+      await this.loadWorkspace();
+      if (this.selected) await this.openMedia(this.selected);
+    } catch {
+      this.notice = "Could not save your change. Your data may have changed; refresh and try again.";
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async ensureLocalMedia(
+    hass: Hass, entryId: string, profileId: string,
+  ): Promise<{ mediaId: string; revision: number }> {
+    if (this.localDetails) {
+      return { mediaId: this.localDetails.media.id, revision: this.overview!.revision };
+    }
+    if (!this.selected) throw new Error("Missing selected title");
+    const external = this.selected.external_ids?.find((id) => id.namespace === "tmdb")
+      ?? (this.selected.external_id ? { namespace: "tmdb", value: this.selected.external_id } : undefined);
+    if (!external) throw new Error("A provider reference is required for this title");
+    const found = await findLocalMedia(
+      hass, entryId, profileId, this.selected.media_type, external,
+    );
+    if (found.media) return { mediaId: found.media.id, revision: found.revision };
+    const created = await mutate<Media>(
+      hass,
+      "media/create",
+      entryId,
+      profileId,
+      found.revision,
+      {
+        title: this.selected.title,
+        media_type: this.selected.media_type,
+        external_ids: [external],
+      },
+    );
+    if (!created.value) throw new Error("Media creation returned no record");
+    return { mediaId: created.value.id, revision: created.revision };
+  }
+
+  private async onHistoryRemove(event: Event): Promise<void> {
+    const detail = (event as CustomEvent<{ viewingId: string }>).detail;
+    if (!detail?.viewingId || !this.overview || !this.profileId) return;
+    if (!window.confirm("Remove this viewing session? This cannot be undone.")) return;
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    if (!hass || !entryId || this.historyBusy) return;
+    this.historyBusy = true;
+    this.notice = "";
+    try {
+      await mutate(
+        hass, "viewing/remove", entryId, this.profileId, this.overview.revision,
+        { viewing_id: detail.viewingId },
+      );
+      this.notice = "Viewing session removed.";
+      await this.loadWorkspace();
+    } catch {
+      this.notice = "Could not remove the viewing. Refresh and try again.";
+    } finally {
+      this.historyBusy = false;
+    }
+  }
+
+  private async onHistoryEdit(event: Event): Promise<void> {
+    const detail = (event as CustomEvent<{ viewingId: string; watchedAt: string }>).detail;
+    if (!detail?.viewingId || !this.overview || !this.profileId) return;
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    if (!hass || !entryId || this.historyBusy) return;
+    this.historyBusy = true;
+    this.notice = "";
+    try {
+      await mutate(
+        hass, "viewing/update", entryId, this.profileId, this.overview.revision,
+        { viewing_id: detail.viewingId, watched_at: detail.watchedAt },
+      );
+      this.notice = "Viewing session updated.";
+      await this.loadWorkspace();
+    } catch {
+      this.notice = "Could not update the viewing. Refresh and try again.";
+    } finally {
+      this.historyBusy = false;
+    }
+  }
+
+  private collectionItems(): Media[] {
+    return this.section === "library" ? this.library : this.watchlist;
+  }
+
+  private filteredMedia(): Media[] {
+    const items = this.collectionItems().filter((media) => {
+      if (this.filterType !== "all" && media.media_type !== this.filterType) return false;
+      if (this.filterQuery && !media.title.toLocaleLowerCase().includes(this.filterQuery.toLocaleLowerCase())) return false;
+      const watched = this.history.some((entry) => entry.media.id === media.id);
+      const isWatched = media.media_type === "movie"
+        ? watched
+        : this.history.some(
+            (entry) => entry.media.id === media.id &&
+              entry.viewing.season === null && entry.viewing.episode === null,
+          );
+      return this.filterStatus === "all" ||
+        (this.filterStatus === "watched" ? isWatched : !isWatched);
+    });
+    const added = new Map(
+      (this.section === "library" ? this.recentLibrary : this.recentWatchlist)
+        .map((item, index) => [item.media.id, index]),
+    );
+    return items.sort((a, b) => {
+      if (this.sortOrder === "title") return a.title.localeCompare(b.title);
+      if (this.sortOrder === "type") return a.media_type.localeCompare(b.media_type) || a.title.localeCompare(b.title);
+      return (added.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (added.get(b.id) ?? Number.MAX_SAFE_INTEGER);
+    });
+  }
+
+  private statusFor(media: Media): string {
+    if (this.section === "watchlist") return "Watchlist";
+    if (media.media_type === "tv") {
+      return this.history.some(
+        (entry) => entry.media.id === media.id &&
+          entry.viewing.season === null && entry.viewing.episode === null,
+      ) ? "Watched" : this.history.some((entry) => entry.media.id === media.id) ? "Episode logged" : "Unstarted";
+    }
+    return this.history.some((entry) => entry.media.id === media.id) ? "Watched" : "Unwatched";
+  }
+
+  private cardFromSummary(summary: MetadataPage["items"][number]): MediaCard {
+    return { ...summary, external_id: summary.reference.external_id.value };
+  }
+
   private renderState(icon: string, title: string, text: string, retry = false) {
     return html`<div class="state" role="status">
       <div class="state-icon"><ha-icon icon=${icon}></ha-icon></div>
       <div><h2>${title}</h2><p class="muted">${text}</p></div>
-      ${retry ? html`<button class="retry" @click=${this.load}>Try again</button>` : nothing}
+      ${retry ? html`<button class="retry" @click=${this.refresh}>Try again</button>` : nothing}
     </div>`;
+  }
+
+  private renderOverview() {
+    if (!this.overview) return nothing;
+    const counts = this.overview.counts;
+    const stats = [
+      { label: "In your library", value: counts.library, icon: "mdi:movie-open-outline" },
+      { label: "On your watchlist", value: counts.watchlist, icon: "mdi:bookmark-outline" },
+      { label: "Titles watched", value: counts.watched, icon: "mdi:check-circle-outline" },
+      { label: "Viewing sessions", value: counts.viewings, icon: "mdi:history" },
+    ];
+    const watched = this.history.slice(0, 5);
+    return html`
+      <div class="summary">${stats.map((stat) => html`<div class="stat"><ha-icon icon=${stat.icon}></ha-icon><strong>${stat.value}</strong><span>${stat.label}</span></div>`)}</div>
+      <div class="subhead"><h2>Recently watched</h2><button @click=${() => this.navigate("history")}>All history</button></div>
+      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .media=${localMediaCard(entry.media)} status=${new Date(entry.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your viewing history will show up here after your first viewing.</div>`}
+      <div class="subhead"><h2>Watchlist highlights</h2><button @click=${() => this.navigate("watchlist")}>View watchlist</button></div>
+      ${this.recentWatchlist.length ? html`<div class="rail">${this.recentWatchlist.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${localMediaCard(entry.media)} status="Watchlist" @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your watchlist is empty. Search for a title in Discover to add one.</div>`}
+      <div class="subhead"><h2>Recently added</h2><button @click=${() => this.navigate("library")}>Open library</button></div>
+      ${this.recentLibrary.length ? html`<div class="rail">${this.recentLibrary.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${localMediaCard(entry.media)} status="Added" @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your library is empty. Add a title from Discover to get started.</div>`}
+      ${this.suggestions.length ? html`<div class="subhead"><h2>Suggested for you</h2></div><div class="rail">${this.suggestions.slice(0, 6).map((summary) => html`<cinetrack-media-tile .media=${this.cardFromSummary(summary)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div><p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${tmdbNotice}</p>` : nothing}
+    `;
+  }
+
+  private renderCollection() {
+    const items = this.filteredMedia();
+    return html`
+      <div class="toolbar">
+        <label>Search this collection<input type="search" .value=${this.filterQuery} @input=${(event: InputEvent) => { this.filterQuery = (event.target as HTMLInputElement).value; }}></label>
+        <label>Type<select .value=${this.filterType} @change=${(event: Event) => { this.filterType = (event.target as HTMLSelectElement).value as "all" | MediaType; }}><option value="all">All titles</option><option value="movie">Movies</option><option value="tv">TV shows</option></select></label>
+        ${this.section === "library" ? html`<label>Viewing status<select .value=${this.filterStatus} @change=${(event: Event) => { this.filterStatus = (event.target as HTMLSelectElement).value as "all" | "watched" | "unwatched"; }}><option value="all">All</option><option value="watched">Watched</option><option value="unwatched">Unwatched</option></select></label>` : nothing}
+        <label>Sort<select .value=${this.sortOrder} @change=${(event: Event) => { this.sortOrder = (event.target as HTMLSelectElement).value as SortOrder; }}><option value="recent">Recently added</option><option value="title">Title</option><option value="type">Media type</option></select></label>
+      </div>
+      ${items.length ? html`<div class="media-grid">${items.map((media) => html`<cinetrack-media-tile .media=${localMediaCard(media)} status=${this.statusFor(media)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${this.collectionItems().length ? "No titles match these filters." : this.section === "library" ? "Your library is empty. Find a movie or show in Discover." : "Your watchlist is empty. Find a movie or show in Discover."}</div>`}
+    `;
+  }
+
+  private renderDiscover() {
+    return html`
+      <form class="search-form" @submit=${(event: SubmitEvent) => this.search(event)}>
+        <label>Search movies and shows<input type="search" required maxlength="500" .value=${this.discoverQuery} @input=${(event: InputEvent) => { this.discoverQuery = (event.target as HTMLInputElement).value; }} placeholder="Search by title"></label>
+        <div class="search-type" role="group" aria-label="Media type">
+          <button type="button" aria-pressed=${this.discoverType === "movie"} @click=${() => { this.discoverType = "movie"; }}>Movies</button>
+          <button type="button" aria-pressed=${this.discoverType === "tv"} @click=${() => { this.discoverType = "tv"; }}>TV shows</button>
+        </div>
+        <button type="submit" class="action">Search</button>
+      </form>
+      ${this.searchState === "loading" ? this.renderState("mdi:loading", "Searching TMDB", "Looking for matching titles.") : nothing}
+      ${this.searchState === "error" ? html`<div class="empty error" role="alert">${this.searchError}<button class="retry" @click=${() => this.search()}>Try again</button></div>` : nothing}
+      ${this.searchState === "ready" && this.searchResults?.items.length
+        ? html`<div class="media-grid">${this.searchResults.items.map((item) => html`<cinetrack-media-tile .media=${this.cardFromSummary(item)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>
+          <div class="pagination"><button class="action" ?disabled=${this.searchPage <= 1} @click=${() => this.search(undefined, this.searchPage - 1)}>Previous</button><span>Page ${this.searchResults.page} of ${this.searchResults.total_pages}</span><button class="action" ?disabled=${this.searchPage >= this.searchResults.total_pages} @click=${() => this.search(undefined, this.searchPage + 1)}>Next</button></div>` : nothing}
+      ${this.searchState === "ready" && !this.searchResults?.items.length ? html`<div class="empty">No results found. Try another title.</div>` : nothing}
+      ${this.searchState === "idle" ? html`<div class="empty">Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.</div>` : nothing}
+      <p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${tmdbNotice} Poster images load from TMDB's image host and may disclose your IP address to it.</p>
+    `;
+  }
+
+  private renderHistory() {
+    if (!this.history.length) {
+      return html`<div class="empty">No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.</div>`;
+    }
+    return html`<div class="history-list">${this.history.map((item) => html`<cinetrack-viewing-row .item=${item} .busy=${this.historyBusy} @open-media=${this.onSelectMedia} @remove-viewing=${this.onHistoryRemove} @edit-viewing=${this.onHistoryEdit}></cinetrack-viewing-row>`)}</div>`;
+  }
+
+  private renderDetails() {
+    if (this.detailState === "loading") {
+      return this.renderState("mdi:loading", "Loading title", "Getting metadata and personal tracking details.");
+    }
+    if (this.detailState === "error" || !this.selected) {
+      return this.renderState("mdi:alert-circle-outline", "Title unavailable", "Could not load this title. Try again.", true);
+    }
+    return html`
+      ${this.notice ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
+      <button class="action" @click=${() => { this.selected = undefined; this.localDetails = undefined; this.metadataDetails = undefined; }}>← Back to ${navigation.find((item) => item.id === this.section)?.label}</button>
+      <cinetrack-media-detail
+        .media=${this.selected}
+        .local=${this.localDetails}
+        .metadata=${this.metadataDetails}
+        .busy=${this.busy}
+        @tracking-action=${this.handleTrackingAction}
+        @select-media=${this.onSelectMedia}
+      ></cinetrack-media-detail>
+    `;
   }
 
   private renderContent() {
     if (this.state === "loading") return this.renderState("mdi:loading", "Loading CineTrack", "Connecting to your library.");
     if (this.state === "offline") return this.renderState("mdi:cloud-off-outline", "Connection lost", "Waiting for Home Assistant to reconnect.");
     if (this.state === "error") return this.renderState("mdi:alert-circle-outline", "Could not load CineTrack", "Check that the integration is available, then try again.", true);
-    if (this.section === "overview" && this.overview) {
-      const counts = this.overview.counts;
-      const stats = [
-        { label: "In your library", value: counts.library, icon: "mdi:movie-open-outline" },
-        { label: "On your watchlist", value: counts.watchlist, icon: "mdi:bookmark-outline" },
-        { label: "Titles watched", value: counts.watched, icon: "mdi:check-circle-outline" },
-        { label: "Viewing sessions", value: counts.viewings, icon: "mdi:history" },
-      ];
-      return html`
-        <div class="summary">${stats.map((stat) => html`<div class="stat"><ha-icon icon=${stat.icon}></ha-icon><strong>${stat.value}</strong><span>${stat.label}</span></div>`)}</div>
-        <h2 class="section-title">Your collection, your way</h2>
-        <div class="welcome"><div class="welcome-icon"><ha-icon icon="mdi:movie-open-play-outline"></ha-icon></div><div><h2>Make room for your next favorite</h2><p class="muted">Your library, watchlist, and viewing history stay yours, right here in Home Assistant.</p></div></div>`;
-    }
-    if (this.section === "library" || this.section === "watchlist") {
-      if (!this.items.length) return this.renderState("mdi:movie-open-outline", this.section === "library" ? "Your library is empty" : "Your watchlist is empty", "Titles you add will appear here.");
-      return html`<div class="media-grid">${this.items.map((item) => html`<cinetrack-media-tile .media=${item}></cinetrack-media-tile>`)}</div>`;
-    }
+    if (this.selected) return this.renderDetails();
+    if (this.section === "overview") return this.renderOverview();
+    if (this.section === "discover") return this.renderDiscover();
+    if (this.section === "library" || this.section === "watchlist") return this.renderCollection();
+    if (this.section === "history") return this.renderHistory();
     const placeholder = placeholders[this.section];
-    return placeholder ? this.renderState(placeholder.icon, placeholder.title, placeholder.text) : nothing;
+    return placeholder
+      ? this.renderState(placeholder.icon, placeholder.title, placeholder.text)
+      : nothing;
   }
 
   protected render() {
-    const selected = navigation.find((item) => item.id === this.section)!;
+    const selected = this.selected
+      ? { label: this.selected.title }
+      : navigation.find((item) => item.id === this.section)!;
     return html`
       <header>
         ${this.narrow ? html`<button class="menu" type="button" aria-label="Open Home Assistant navigation menu" @click=${this.openSidebar}><ha-icon icon="mdi:menu"></ha-icon></button>` : nothing}
@@ -222,8 +766,9 @@ export class CineTrackPanel extends LitElement {
           <div class="nav-label">Your cinema</div>
           <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${item.label}</span></button>`)}</div>
         </nav>
-        <main>
-          <div class="heading"><div><div class="eyebrow">CineTrack / ${selected.label}</div><h1>${selected.label}</h1><p class="subtitle">${this.section === "overview" ? "A little space for everything you watch." : "Your movies and shows, in one place."}</p></div>${this.state === "ready" && (this.section === "overview" || this.section === "library" || this.section === "watchlist") ? html`<button class="refresh" @click=${this.load}>Refresh</button>` : nothing}</div>
+        <main @select-media=${this.onSelectMedia} @open-media=${this.onSelectMedia}>
+          <div class="heading"><div><div class="eyebrow">CineTrack / ${selected.label}</div><h1>${selected.label}</h1><p class="subtitle">${this.selected ? "Metadata and personal tracking, kept distinct." : this.section === "overview" ? "A little space for everything you watch." : "Your movies and shows, in one place."}</p></div>${this.state === "ready" && !this.selected ? html`<button class="refresh" @click=${this.refresh}>Refresh</button>` : nothing}</div>
+          ${this.notice && !this.selected ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
           ${this.renderContent()}
         </main>
       </div>`;

@@ -244,6 +244,112 @@ async def test_websocket_tracking_and_validation(hass, hass_ws_client, entry) ->
     assert "secret details" not in str(failure)
 
 
+async def test_frontend_read_projections_and_external_id_lookup(
+    hass, hass_ws_client, entry
+) -> None:
+    ws = await hass_ws_client()
+    overview = (await send(ws, "overview", config_entry_id=entry.entry_id))["result"]
+    common = {
+        "config_entry_id": entry.entry_id,
+        "profile_id": overview["profile"]["id"],
+    }
+    created = await send(
+        ws,
+        "media/create",
+        **common,
+        expected_revision=0,
+        title="Catalog film",
+        media_type="movie",
+        external_ids=[{"namespace": "tmdb", "value": "77"}],
+    )
+    media_id = created["result"]["value"]["id"]
+    await send(ws, "library/add", **common, expected_revision=1, media_id=media_id)
+    lookup = await send(
+        ws,
+        "media/lookup",
+        **common,
+        media_type="movie",
+        namespace="tmdb",
+        external_id="77",
+    )
+    assert lookup["result"]["media"]["id"] == media_id
+    assert lookup["result"]["revision"] == 2
+    recent = await send(ws, "collection/recent", **common, kind="library")
+    assert recent["result"]["items"][0]["media"]["id"] == media_id
+    assert recent["result"]["items"][0]["added_at"]
+    listing = await send(ws, "media/list", **common)
+    assert listing["result"]["items"][0]["id"] == media_id
+    assert (await send(ws, "history/detailed", **common))["result"]["items"] == []
+    details = await send(ws, "details", **common, media_id=media_id)
+    assert details["result"]["in_library"] is True
+    assert details["result"]["in_watchlist"] is False
+    assert details["result"]["viewings"] == []
+    miss = await send(
+        ws,
+        "media/lookup",
+        **common,
+        media_type="tv",
+        namespace="tmdb",
+        external_id="77",
+    )
+    assert miss["success"] and miss["result"]["media"] is None
+    await send(
+        ws,
+        "viewing/record",
+        **common,
+        expected_revision=2,
+        media_id=media_id,
+        watched_at="2025-01-02T00:00:00+00:00",
+    )
+    await send(
+        ws,
+        "rating/set",
+        **common,
+        expected_revision=3,
+        media_id=media_id,
+        value=8,
+    )
+    detailed = await send(ws, "history/detailed", **common)
+    item = detailed["result"]["items"][0]
+    assert item["media"]["id"] == media_id
+    assert item["rating"]["value"] == 8
+    details = await send(ws, "details", **common, media_id=media_id)
+    assert len(details["result"]["viewings"]) == 1
+
+
+async def test_episode_viewing_does_not_mark_tv_title_watched(
+    hass, hass_ws_client, entry
+) -> None:
+    ws = await hass_ws_client()
+    overview = (await send(ws, "overview", config_entry_id=entry.entry_id))["result"]
+    common = {
+        "config_entry_id": entry.entry_id,
+        "profile_id": overview["profile"]["id"],
+    }
+    created = await send(
+        ws,
+        "media/create",
+        **common,
+        expected_revision=0,
+        title="Series",
+        media_type="tv",
+    )
+    media_id = created["result"]["value"]["id"]
+    await send(
+        ws,
+        "viewing/record",
+        **common,
+        expected_revision=1,
+        media_id=media_id,
+        watched_at="2025-01-02T00:00:00+00:00",
+        season=1,
+        episode=1,
+    )
+    result = await send(ws, "overview", config_entry_id=entry.entry_id)
+    assert result["result"]["counts"]["watched"] == 0
+    assert hass.states.get("sensor.cinetrack_watched_count").state == "0"
+
+
 async def test_events_sensors_services_and_reload(
     hass, hass_ws_client, hass_admin_user, entry
 ) -> None:
