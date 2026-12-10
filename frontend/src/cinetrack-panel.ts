@@ -15,6 +15,7 @@ import {
   getRecentCollection,
   getRequests,
   localMediaCard,
+  metadataMediaCard,
   mutate,
   refreshRequest,
   searchJellyseerr,
@@ -916,7 +917,7 @@ export class CineTrackPanel extends LitElement {
   }
 
   private cardFromSummary(summary: MetadataPage["items"][number]): MediaCard {
-    return { ...summary, external_id: summary.reference.external_id.value };
+    return metadataMediaCard(summary);
   }
 
   private renderState(icon: string, title: string, text: string, retry = false) {
@@ -1254,7 +1255,7 @@ export class CineTrackPanel extends LitElement {
           <div class="nav-label">Your cinema</div>
           <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${item.label}</span></button>`)}</div>
         </nav>
-        <main @select-media=${this.onSelectMedia} @open-media=${this.onSelectMedia}>
+        <main>
           <div class="heading"><div><div class="eyebrow">CineTrack / ${selected.label}</div><h1>${selected.label}</h1><p class="subtitle">${this.selected ? "Metadata and personal tracking, kept distinct." : this.section === "overview" ? "A little space for everything you watch." : "Your movies and shows, in one place."}</p></div>${this.state === "ready" && !this.selected ? html`<button class="refresh" @click=${this.refresh}>Refresh</button>` : nothing}</div>
           ${this.notice && !this.selected ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
           ${this.renderContent()}

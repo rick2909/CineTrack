@@ -132,8 +132,21 @@ export interface MetadataReference {
   external_id: ExternalIdentifier;
 }
 
-export interface MetadataSummary extends MediaCard {
+export interface MetadataSummary {
   reference: MetadataReference;
+  title: string;
+  overview: string | null;
+  release_date: string | null;
+  poster_path: string | null;
+  backdrop_path: string | null;
+}
+
+export function metadataMediaCard(summary: MetadataSummary): MediaCard {
+  return {
+    ...summary,
+    media_type: summary.reference.media_type,
+    external_id: summary.reference.external_id.value,
+  };
 }
 
 export interface MetadataPage {

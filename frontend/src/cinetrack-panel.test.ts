@@ -127,7 +127,6 @@ const localMedia: Media = {
   external_ids: [],
 };
 const metadataSummary = {
-  media_type: "movie" as const,
   reference: { media_type: "movie" as const, external_id: { namespace: "tmdb", value: "42" } },
   title: "A film",
   overview: "A locally testable film synopsis.",
@@ -237,8 +236,13 @@ describe("CineTrack panel", () => {
       });
       const result = panel.shadowRoot?.querySelector<CineTrackMediaTile>("cinetrack-media-tile");
       await result?.updateComplete;
+      expect(result?.shadowRoot?.textContent).toContain("Movie · 2025");
       result?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.click();
       await settled(panel);
+      expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/media/lookup")).toHaveLength(1);
+      expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+        type: "cinetrack/v1/media/lookup", media_type: "movie", external_id: "42",
+      }));
       const detail = panel.shadowRoot?.querySelector<CineTrackMediaDetail>("cinetrack-media-detail");
       await detail?.updateComplete;
       expect(detail?.shadowRoot?.textContent).toContain("A locally testable film synopsis.");
@@ -270,7 +274,17 @@ describe("CineTrack panel", () => {
   });
 
   it("uses the selected TV type when searching TMDB", async () => {
-    const callWS = vi.fn(async (message: Record<string, unknown>) => responseFor(message));
+    const show = {
+      ...metadataSummary,
+      reference: { media_type: "tv" as const, external_id: { namespace: "tmdb", value: "43" } },
+      title: "A series",
+    };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [show], page: 1, total_pages: 1 } };
+      }
+      return responseFor(message);
+    });
     const panel = await mount(makeHass(callWS));
     click(panel, "Discover");
     await settled(panel);
@@ -287,6 +301,57 @@ describe("CineTrack panel", () => {
       media_type: "tv",
       query: "A series",
     }));
+    const result = panel.shadowRoot?.querySelector<CineTrackMediaTile>("cinetrack-media-tile");
+    await result?.updateComplete;
+    expect(result?.shadowRoot?.textContent).toContain("TV show · 2025");
+    result?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.click();
+    await settled(panel);
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/media/lookup", media_type: "tv", external_id: "43",
+    }));
+    expect(panel.shadowRoot?.querySelector("cinetrack-media-detail")).not.toBeNull();
+  });
+
+  it("opens recommendations using their nested provider reference", async () => {
+    const recommended = {
+      ...metadataSummary,
+      reference: { media_type: "tv" as const, external_id: { namespace: "tmdb", value: "43" } },
+      title: "Recommended show",
+    };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/metadata/details") {
+        return { metadata: { ...metadataDetails, recommendations: [recommended] } };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    click(panel, "Discover");
+    await settled(panel);
+    const input = panel.shadowRoot!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.value = "A film";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    panel.shadowRoot!.querySelector<HTMLFormElement>("form.search-form")!.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+    await settled(panel);
+    const result = panel.shadowRoot!.querySelector<CineTrackMediaTile>("cinetrack-media-tile")!;
+    await result.updateComplete;
+    result.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
+    await settled(panel);
+    const detail = panel.shadowRoot!.querySelector<CineTrackMediaDetail>("cinetrack-media-detail")!;
+    await detail.updateComplete;
+    const tile = detail.shadowRoot!.querySelector<CineTrackMediaTile>(".recommendations cinetrack-media-tile")!;
+    await tile.updateComplete;
+    expect(tile.shadowRoot?.textContent).toContain("TV show");
+    tile.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
+    await settled(panel);
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/media/lookup", media_type: "tv", external_id: "43",
+    }));
+    expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/media/lookup")).toHaveLength(2);
   });
 
   it("checks local availability on demand and filters by subscription match", async () => {

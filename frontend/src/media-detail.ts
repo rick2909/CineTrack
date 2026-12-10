@@ -4,6 +4,7 @@ import {
   artworkUrl,
   dateTimeLocal,
   letterboxdLink,
+  metadataMediaCard,
   type AvailabilityDetails,
   type AvailabilityProvider,
   type LocalDetails,
@@ -378,7 +379,7 @@ export class CineTrackMediaDetail extends LitElement {
           </section>` : nothing}
       </div>
       ${this.metadata ? html`<section><h2>Cast & crew</h2><p>${this.metadata.cast.slice(0, 8).map((credit) => credit.role ? `${credit.name} as ${credit.role}` : credit.name).join(" · ") || "No cast information available."}</p><p class="muted small">${this.metadata.crew.slice(0, 4).map((credit) => credit.role ? `${credit.name} · ${credit.role}` : credit.name).join(" · ")}</p></section>` : nothing}
-      ${this.metadata?.recommendations.length ? html`<section><h2>Recommended</h2><div class="recommendations">${this.metadata.recommendations.slice(0, 6).map((item) => html`<cinetrack-media-tile .media=${{ ...item, external_id: item.reference.external_id.value }} compact></cinetrack-media-tile>`)}</div></section>` : nothing}
+      ${this.metadata?.recommendations.length ? html`<section><h2>Recommended</h2><div class="recommendations">${this.metadata.recommendations.slice(0, 6).map((item) => html`<cinetrack-media-tile .media=${metadataMediaCard(item)} compact></cinetrack-media-tile>`)}</div></section>` : nothing}
       ${this.metadata ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · This product uses the TMDB API but is not endorsed or certified by TMDB. Artwork is loaded from TMDB and may disclose your IP address to its image host.</p>` : nothing}
     `;
   }
