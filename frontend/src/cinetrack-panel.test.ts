@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CineTrackPanel } from "./cinetrack-panel";
-import { availabilityIsStale } from "./client";
+import { availabilityIsStale, dateTimeLocal } from "./client";
 import type { AvailabilityDetails, Hass, Media, MetadataDetails, ViewingHistoryItem } from "./client";
 import type { CineTrackMediaDetail } from "./media-detail";
 import type { CineTrackMediaTile } from "./media-tile";
@@ -198,6 +198,7 @@ describe("CineTrack panel", () => {
   afterEach(() => {
     document.body.replaceChildren();
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it("marks invalid and expired availability timestamps as stale", () => {
@@ -256,7 +257,7 @@ describe("CineTrack panel", () => {
       });
       const result = panel.shadowRoot?.querySelector<CineTrackMediaTile>("cinetrack-media-tile");
       await result?.updateComplete;
-      expect(result?.shadowRoot?.textContent).toContain("Movie");
+      expect(result?.media?.media_type).toBe("movie");
       expect(result?.shadowRoot?.textContent).toContain("2025");
       result?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.click();
       await settled(panel);
@@ -353,6 +354,221 @@ describe("CineTrack panel", () => {
     }));
     expect(panel.shadowRoot?.textContent).toContain("A film is on your watchlist");
     expect(panel.shadowRoot?.querySelector("cinetrack-media-detail")).toBeNull();
+  });
+
+  it("keeps a confirmed watchlist bookmark visible and animates without replacing its card", async () => {
+    let added = false;
+    const film: Media = { ...localMedia, external_ids: [{ namespace: "tmdb", value: "42" }] };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/watchlist") return { items: added ? [film] : [] };
+      if (message.type === "cinetrack/v1/watchlist/add") {
+        added = true;
+        return { revision: 3, changed: true, value: {} };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    tile.shadowRoot!.querySelector<HTMLButtonElement>(".watchlist")!.click();
+    await settled(panel);
+    await tile.updateComplete;
+    expect(panel.shadowRoot?.querySelector("cinetrack-media-tile")).toBe(tile);
+    const bookmark = tile.shadowRoot!.querySelector<HTMLButtonElement>(".watchlist")!;
+    expect(bookmark.classList.contains("marked")).toBe(true);
+    expect(bookmark.classList.contains("celebrate")).toBe(true);
+    expect(bookmark.getAttribute("aria-label")).toContain("On your watchlist");
+    expect(bookmark.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:bookmark");
+  });
+
+  it("checks external request status only when a result is inspected and opens existing requests safely", async () => {
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/jellyseerr/status") {
+        return { status: { configured: true, library_status: "not_found", request_status: "pending" } };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/jellyseerr/status")).toHaveLength(0);
+    tile.shadowRoot!.querySelector(".search-card")!.dispatchEvent(new Event("pointerenter"));
+    await settled(panel);
+    await tile.updateComplete;
+    const request = tile.shadowRoot!.querySelector<HTMLButtonElement>(".request")!;
+    expect(request.classList.contains("marked")).toBe(true);
+    expect(request.getAttribute("title")).toContain("pending");
+    request.click();
+    await settled(panel);
+    expect(panel.shadowRoot?.querySelector("cinetrack-media-detail")).not.toBeNull();
+    expect(callWS.mock.calls.some(([message]) => message.type === "cinetrack/v1/request/create")).toBe(false);
+  });
+
+  it("animates and keeps a confirmed Jellyseerr request on its search card", async () => {
+    let submitted = false;
+    const film: Media = { ...localMedia, external_ids: [{ namespace: "tmdb", value: "42" }] };
+    const request = { provider: "jellyseerr", status: "pending" };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/jellyseerr/status") return { status: { configured: true } };
+      if (message.type === "cinetrack/v1/requests") return { items: submitted ? [{ media: film, request }] : [] };
+      if (message.type === "cinetrack/v1/request/create") {
+        submitted = true;
+        return { revision: 3, changed: true, value: request };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    tile.shadowRoot!.querySelector<HTMLButtonElement>(".request")!.click();
+    await settled(panel);
+    await tile.updateComplete;
+    const button = tile.shadowRoot!.querySelector<HTMLButtonElement>(".request")!;
+    expect(button.classList.contains("marked")).toBe(true);
+    expect(button.classList.contains("celebrate")).toBe(true);
+    expect(button.getAttribute("title")).toContain("pending");
+    expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/request/create")).toHaveLength(1);
+  });
+
+  it("shows stored request status and does not present an unknown outcome as confirmed", async () => {
+    const film: Media = { ...localMedia, external_ids: [{ namespace: "tmdb", value: "42" }] };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/watchlist") return { items: [film] };
+      if (message.type === "cinetrack/v1/requests") {
+        return { items: [{ media: film, request: { provider: "jellyseerr", status: "pending" } }] };
+      }
+      if (message.type === "cinetrack/v1/jellyseerr/status") {
+        return { status: { configured: true, local_request_status: "unknown", library_status: "not_found", request_status: null } };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    expect(tile.shadowRoot?.querySelector(".watchlist.marked")).not.toBeNull();
+    expect(tile.shadowRoot?.querySelector(".request")?.getAttribute("title")).toContain("Last CineTrack request: pending");
+    tile.shadowRoot!.querySelector(".search-card")!.dispatchEvent(new Event("pointerenter"));
+    await settled(panel);
+    await tile.updateComplete;
+    expect(tile.shadowRoot?.querySelector(".request")?.getAttribute("title")).toContain("unknown");
+    expect(tile.shadowRoot?.querySelector(".request.uncertain")).not.toBeNull();
+  });
+
+  it("hides request and log actions only for titles with a known future release date", async () => {
+    const today = dateTimeLocal(new Date().toISOString()).slice(0, 10);
+    const items = [
+      { ...metadataSummary, release_date: "2099-12-31" },
+      { ...metadataSummary, reference: { ...metadataSummary.reference, external_id: { namespace: "tmdb", value: "43" } }, release_date: today },
+      { ...metadataSummary, reference: { ...metadataSummary.reference, external_id: { namespace: "tmdb", value: "44" } }, release_date: null },
+    ];
+    const callWS = vi.fn(async (message: Record<string, unknown>) =>
+      message.type === "cinetrack/v1/metadata/search"
+        ? { metadata: { items, page: 1, total_pages: 1 } }
+        : responseFor(message));
+    const panel = await mount(makeHass(callWS));
+    await searchResult(panel);
+    const tiles = Array.from(panel.shadowRoot!.querySelectorAll<CineTrackMediaTile>(".discover-grid cinetrack-media-tile"));
+    await Promise.all(tiles.map((tile) => tile.updateComplete));
+    expect(tiles[0].shadowRoot?.querySelector(".watchlist")).not.toBeNull();
+    expect(tiles[0].shadowRoot?.querySelector(".request")).toBeNull();
+    expect(tiles[0].shadowRoot?.querySelector(".log")).toBeNull();
+    for (const tile of tiles.slice(1)) {
+      expect(tile.shadowRoot?.querySelector(".request")).not.toBeNull();
+      expect(tile.shadowRoot?.querySelector(".log")).not.toBeNull();
+    }
+  });
+
+  it("debounces typing, searches on type switch, and clears results immediately", async () => {
+    const callWS = vi.fn(async (message: Record<string, unknown>) =>
+      message.type === "cinetrack/v1/metadata/search"
+        ? { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } }
+        : responseFor(message));
+    const panel = await mount(makeHass(callWS));
+    click(panel, "Discover");
+    await settled(panel);
+    vi.useFakeTimers();
+    const input = panel.shadowRoot!.querySelector<HTMLInputElement>("#discover-search")!;
+    input.value = "A";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(250);
+    input.value = "A film";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(349);
+    expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/metadata/search")).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({ type: "cinetrack/v1/metadata/search", query: "A film", media_type: "movie" }));
+    panel.shadowRoot!.querySelectorAll<HTMLButtonElement>(".search-type button")[1].click();
+    await panel.updateComplete;
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({ type: "cinetrack/v1/metadata/search", query: "A film", media_type: "tv" }));
+    panel.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click();
+    await panel.updateComplete;
+    expect(input.value).toBe("");
+    expect(panel.shadowRoot?.querySelector(".discover-grid")).toBeNull();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/metadata/search")).toHaveLength(2);
+  });
+
+  it("ignores an older search response after a newer query or clearing the input", async () => {
+    let resolveOld!: (value: unknown) => void;
+    const old = new Promise((resolve) => { resolveOld = resolve; });
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        if (message.query === "old") return old;
+        return { metadata: { items: [{ ...metadataSummary, title: "New result" }], page: 1, total_pages: 1 } };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    click(panel, "Discover");
+    await settled(panel);
+    vi.useFakeTimers();
+    const input = panel.shadowRoot!.querySelector<HTMLInputElement>("#discover-search")!;
+    input.value = "old";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(350);
+    input.value = "new";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(350);
+    await panel.updateComplete;
+    resolveOld({ metadata: { items: [{ ...metadataSummary, title: "Old result" }], page: 1, total_pages: 1 } });
+    await Promise.resolve();
+    await panel.updateComplete;
+    const tile = panel.shadowRoot!.querySelector<CineTrackMediaTile>("cinetrack-media-tile")!;
+    await tile.updateComplete;
+    expect(tile.media?.title).toBe("New result");
+    panel.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click();
+    await panel.updateComplete;
+    expect(panel.shadowRoot?.querySelector(".discover-grid")).toBeNull();
+  });
+
+  it("does not restore results when an in-flight search finishes after clearing", async () => {
+    let resolveSearch!: (value: unknown) => void;
+    const search = new Promise((resolve) => { resolveSearch = resolve; });
+    const callWS = vi.fn(async (message: Record<string, unknown>) =>
+      message.type === "cinetrack/v1/metadata/search" ? search : responseFor(message));
+    const panel = await mount(makeHass(callWS));
+    click(panel, "Discover");
+    await settled(panel);
+    vi.useFakeTimers();
+    const input = panel.shadowRoot!.querySelector<HTMLInputElement>("#discover-search")!;
+    input.value = "film";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(350);
+    await panel.updateComplete;
+    panel.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click();
+    resolveSearch({ metadata: { items: [metadataSummary], page: 1, total_pages: 1 } });
+    await Promise.resolve();
+    await panel.updateComplete;
+    expect(panel.shadowRoot?.querySelector(".discover-grid")).toBeNull();
+    expect(panel.shadowRoot?.textContent).toContain("Search TMDB to find a movie or TV show");
   });
 
   it("handles unconfigured Jellyseerr and preserves unknown request outcomes", async () => {
@@ -585,7 +801,7 @@ describe("CineTrack panel", () => {
     }));
     const result = panel.shadowRoot?.querySelector<CineTrackMediaTile>("cinetrack-media-tile");
     await result?.updateComplete;
-    expect(result?.shadowRoot?.textContent).toContain("TV show");
+    expect(result?.media?.media_type).toBe("tv");
     expect(result?.shadowRoot?.textContent).toContain("2025");
     result?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.click();
     await settled(panel);

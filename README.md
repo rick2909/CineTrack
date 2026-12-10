@@ -176,6 +176,13 @@ panel reloads after HA reconnects.
 Discover cards reveal quick actions on hover or keyboard focus; on touch,
 tap once to preview and again to open details. The cards can add a title to
 the watchlist, request it through configured Jellyseerr, or log a viewing.
+Search runs after a short typing delay and when switching between movies and
+TV shows. Clearing the field clears results; the adjacent refresh reloads
+tracking state and repeats the search. Watchlist and last-known request
+indicators remain visible on cards. Jellyseerr status is checked when a card
+is inspected, rather than for every search result. When a known release or
+first-air date is in the future, Discover hides request and log actions;
+missing dates are not treated as future releases.
 Quick logging can optionally replace the title's personal rating; it does not
 store a separate viewing rating. After saving a movie viewing, the Letterboxd
 link opens a search for a manual diary entry. If a save outcome is uncertain,

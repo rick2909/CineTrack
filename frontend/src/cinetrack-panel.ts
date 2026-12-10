@@ -3,6 +3,7 @@ import { themeStyles } from "./theme";
 import {
   availabilityIsStale,
   createRequest,
+  dateTimeLocal,
   findLocalMedia,
   getAvailability,
   getCollection,
@@ -148,6 +149,8 @@ export class CineTrackPanel extends LitElement {
     quickLogMedia: { state: true },
     quickLogResult: { state: true },
     quickLogMessage: { state: true },
+    requestChecks: { state: true },
+    animatedQuickAction: { state: true },
   };
 
   declare hass?: Hass;
@@ -199,8 +202,15 @@ export class CineTrackPanel extends LitElement {
   declare private quickLogMedia?: MediaCard;
   declare private quickLogResult: "form" | "saved" | "uncertain";
   declare private quickLogMessage: string;
+  declare private requestChecks: Record<string, JellyseerrStatus | "loading" | "error">;
+  declare private animatedQuickAction?: { key: string; action: "watchlist" | "request" };
 
   private requestId = 0;
+  private searchRequestId = 0;
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  private animationTimer?: ReturnType<typeof setTimeout>;
+  private requestCheckGeneration = 0;
+  private jellyseerrUnconfigured = false;
   private detailRequestId = 0;
   private availabilityRequestId = 0;
   private availabilityCheckIds = new Map<string, number>();
@@ -247,6 +257,7 @@ export class CineTrackPanel extends LitElement {
     this.selectedJellyseerrState = "idle";
     this.quickLogResult = "form";
     this.quickLogMessage = "";
+    this.requestChecks = {};
   }
 
   static styles = [
@@ -298,6 +309,14 @@ export class CineTrackPanel extends LitElement {
       label { display: grid; gap: 5px; font-size: .82rem; color: var(--secondary-text-color); }
       input, select { min-height: 40px; padding: 8px 10px; border: 1px solid var(--input-idle-line-color, var(--divider-color)); border-radius: 8px; background: var(--card-background-color); }
       input[type="search"] { min-width: min(320px, 75vw); }
+      .discover-search { flex: 1 1 260px; min-width: 0; }
+      .discover-search label { margin-bottom: 5px; }
+      .discover-search .search-field { display: flex; align-items: center; border: 1px solid var(--input-idle-line-color, var(--divider-color)); border-radius: 8px; background: var(--card-background-color); }
+      .discover-search input[type="search"] { flex: 1; width: 100%; min-width: 0; border: 0; background: transparent; }
+      .discover-search input[type="search"]::-webkit-search-cancel-button { display: none; }
+      .search-field button { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 7px; background: transparent; color: var(--secondary-text-color); }
+      .search-field button:hover { color: var(--primary-color); }
+      .discover-refresh { display: grid; place-items: center; min-width: 40px; min-height: 42px; padding: 8px; }
       .search-type { display: flex; gap: 8px; }
       .search-type button { padding: 8px 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; }
       .search-type button[aria-pressed="true"] { color: var(--primary-color); border-color: var(--primary-color); }
@@ -334,6 +353,7 @@ export class CineTrackPanel extends LitElement {
         .heading { align-items: flex-start; }
         .toolbar { align-items: stretch; }
         .toolbar label { flex: 1 1 130px; }
+        .discover-search { flex-basis: calc(100% - 52px); }
       }
     `,
   ];
@@ -347,10 +367,18 @@ export class CineTrackPanel extends LitElement {
       connected !== this.connected ||
       entryId !== this.entryId
     ) {
+      this.cancelPendingSearch();
+      this.requestCheckGeneration++;
+      this.requestChecks = {};
+      this.jellyseerrUnconfigured = false;
       this.connection = connection;
       this.connected = connected;
       this.entryId = entryId;
-      void this.loadWorkspace();
+      void this.loadWorkspace().then(() => {
+        if (this.state === "ready" && this.section === "discover" && this.discoverQuery.trim()) {
+          void this.search();
+        }
+      });
     }
   }
 
@@ -358,19 +386,31 @@ export class CineTrackPanel extends LitElement {
     super.disconnectedCallback();
     this.requestId++;
     this.detailRequestId++;
+    this.cancelPendingSearch();
+    this.requestCheckGeneration++;
+    if (this.animationTimer) clearTimeout(this.animationTimer);
   }
 
   connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) void this.loadWorkspace();
+    if (this.hasUpdated) {
+      void this.loadWorkspace().then(() => {
+        if (this.state === "ready" && this.section === "discover" &&
+          this.discoverQuery.trim() && this.searchState === "loading") {
+          void this.search();
+        }
+      });
+    }
   }
 
-  private async loadWorkspace(): Promise<void> {
+  private async loadWorkspace(silent = false): Promise<void> {
     const requestId = ++this.requestId;
     const hass = this.hass;
     const entryId = this.panel?.config?.config_entry_id;
-    this.overview = undefined;
-    this.profileId = undefined;
+    if (!silent) {
+      this.overview = undefined;
+      this.profileId = undefined;
+    }
     if (!hass || !entryId) {
       this.state = hass && !entryId ? "error" : "loading";
       return;
@@ -379,7 +419,7 @@ export class CineTrackPanel extends LitElement {
       this.state = "offline";
       return;
     }
-    this.state = "loading";
+    if (!silent) this.state = "loading";
     try {
       const overview = await getOverview(hass, entryId);
       const profileId = overview.profile.id;
@@ -408,7 +448,11 @@ export class CineTrackPanel extends LitElement {
       }
     } catch {
       if (requestId !== this.requestId || !this.isConnected) return;
-      this.state = this.hass?.connected ? "error" : "offline";
+      if (silent && this.hass?.connected) {
+        this.notice = `${this.notice ? `${this.notice} ` : ""}Could not refresh CineTrack data. Try refreshing again.`;
+      } else {
+        this.state = this.hass?.connected ? "error" : "offline";
+      }
     }
   }
 
@@ -547,12 +591,48 @@ export class CineTrackPanel extends LitElement {
     }
   }
 
+  private cancelPendingSearch(): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = undefined;
+    this.searchRequestId++;
+  }
+
+  private updateSearchQuery(value: string, composing = false): void {
+    this.discoverQuery = value;
+    this.cancelPendingSearch();
+    this.searchResults = undefined;
+    this.searchPage = 1;
+    this.previewKey = undefined;
+    this.searchError = "";
+    if (!value.trim()) {
+      this.searchState = "idle";
+    } else {
+      this.searchState = "loading";
+      if (!composing) this.searchTimer = setTimeout(() => { void this.search(); }, 350);
+    }
+  }
+
+  private changeDiscoverType(type: MediaType): void {
+    if (this.discoverType === type) return;
+    this.discoverType = type;
+    void this.search();
+  }
+
+  private async refreshDiscover(): Promise<void> {
+    this.requestCheckGeneration++;
+    this.requestChecks = {};
+    this.jellyseerrUnconfigured = false;
+    await Promise.all([this.loadWorkspace(true), this.search()]);
+  }
+
   private async search(event?: SubmitEvent, page = 1): Promise<void> {
     event?.preventDefault();
+    this.cancelPendingSearch();
+    const requestId = this.searchRequestId;
     const queryText = this.discoverQuery.trim();
     const hass = this.hass;
     const entryId = this.panel?.config?.config_entry_id;
-    if (!queryText || !hass || !entryId) {
+    if (!queryText || !hass || !entryId || !hass.connected) {
       this.searchResults = undefined;
       this.searchState = "idle";
       return;
@@ -561,12 +641,14 @@ export class CineTrackPanel extends LitElement {
     this.previewKey = undefined;
     this.searchError = "";
     this.searchPage = page;
+    const mediaType = this.discoverType;
     try {
-      this.searchResults = await searchMetadata(
-        hass, entryId, this.discoverType, queryText, page,
-      );
+      const results = await searchMetadata(hass, entryId, mediaType, queryText, page);
+      if (requestId !== this.searchRequestId || !this.isConnected) return;
+      this.searchResults = results;
       this.searchState = "ready";
     } catch {
+      if (requestId !== this.searchRequestId || !this.isConnected) return;
       this.searchError = "TMDB search failed. Check your connection and try again.";
       this.searchState = "error";
     }
@@ -620,11 +702,86 @@ export class CineTrackPanel extends LitElement {
     return `${media.media_type}:${media.external_id ?? media.id ?? ""}`;
   }
 
+  private isUpcoming(media: MediaCard): boolean {
+    const date = media.release_date;
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return false;
+    return date > dateTimeLocal(new Date().toISOString()).slice(0, 10);
+  }
+
+  private matchesMedia(local: Media, media: MediaCard): boolean {
+    return local.media_type === media.media_type &&
+      (local.id === media.id || Boolean(media.external_id && local.external_ids.some(
+        (id) => id.namespace === "tmdb" && id.value === media.external_id,
+      )));
+  }
+
+  private requestInfo(media: MediaCard): { label: string; uncertain: boolean } | undefined {
+    const check = this.requestChecks[this.mediaKey(media)];
+    const local = this.requests.find((item) =>
+      item.request.provider === "jellyseerr" && this.matchesMedia(item.media, media));
+    let status: string | null | undefined;
+    let lastKnown = false;
+    if (check && typeof check !== "string" && check.configured) {
+      if (check.local_request_status === "unknown") {
+        status = "unknown";
+        lastKnown = true;
+      } else if (check.library_status === "available") {
+        status = "available";
+      } else if (check.library_status === "partially_available") {
+        status = "partially available";
+      } else if (check.request_status && check.request_status !== "declined") {
+        status = check.request_status;
+      } else if (check.library_status === "processing" || check.library_status === "pending") {
+        status = check.library_status === "processing" ? "being added" : "pending in media server";
+      } else {
+        status = check.local_request_status;
+        lastKnown = Boolean(status);
+      }
+    } else {
+      status = local?.request.status;
+      lastKnown = Boolean(status);
+    }
+    if (status && !["declined", "failed"].includes(status)) {
+      return { label: `${lastKnown ? "Last CineTrack request" : "Jellyseerr"}: ${status}`, uncertain: status === "unknown" };
+    }
+    if (check === "error") return { label: "Jellyseerr status unavailable", uncertain: true };
+    return undefined;
+  }
+
+  private async inspectMedia(event: Event): Promise<void> {
+    const { media } = (event as CustomEvent<{ media: MediaCard }>).detail;
+    const key = this.mediaKey(media);
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    const profileId = this.profileId;
+    if (this.isUpcoming(media) || !media.external_id || !hass?.connected || !entryId || !profileId ||
+      this.jellyseerrUnconfigured || this.requestChecks[key]) return;
+    const generation = this.requestCheckGeneration;
+    this.requestChecks = { ...this.requestChecks, [key]: "loading" };
+    try {
+      const status = await getJellyseerrStatus(hass, entryId, profileId, media.media_type, media.external_id);
+      if (generation !== this.requestCheckGeneration || !this.isConnected) return;
+      this.requestChecks = { ...this.requestChecks, [key]: status };
+      if (!status.configured) this.jellyseerrUnconfigured = true;
+    } catch {
+      if (generation !== this.requestCheckGeneration || !this.isConnected) return;
+      this.requestChecks = { ...this.requestChecks, [key]: "error" };
+    }
+  }
+
+  private celebrateQuickAction(media: MediaCard, action: "watchlist" | "request"): void {
+    if (this.animationTimer) clearTimeout(this.animationTimer);
+    this.animatedQuickAction = { key: this.mediaKey(media), action };
+    this.animationTimer = setTimeout(() => { this.animatedQuickAction = undefined; }, 700);
+  }
+
   private async handleQuickAction(event: Event): Promise<void> {
     const { media, action } = (event as CustomEvent<{
       media: MediaCard; action: "watchlist" | "request" | "log";
     }>).detail;
-    if (this.busy) return;
+    if (this.busy || (action !== "watchlist" && this.isUpcoming(media))) return;
     if (action === "log") {
       this.quickLogMedia = media;
       this.quickLogResult = "form";
@@ -641,6 +798,7 @@ export class CineTrackPanel extends LitElement {
     this.busy = true;
     this.notice = "";
     let requestAttempted = false;
+    let shouldCelebrate = false;
     try {
       if (action === "request") {
         if (!media.external_id) throw new Error("Missing TMDB reference");
@@ -654,6 +812,7 @@ export class CineTrackPanel extends LitElement {
       if (action === "watchlist") {
         await mutate(hass, "watchlist/add", entryId, profileId, target.revision, { media_id: target.mediaId });
         this.notice = `${media.title} is on your watchlist.`;
+        shouldCelebrate = true;
       } else {
         requestAttempted = true;
         const result = await createRequest(hass, entryId, profileId, target.revision, target.mediaId);
@@ -661,8 +820,12 @@ export class CineTrackPanel extends LitElement {
         this.notice = status === "unknown"
           ? "The request outcome is unknown. Check Requests and refresh its status before trying again."
           : `Jellyseerr request status for ${media.title}: ${status}.`;
+        shouldCelebrate = ["pending", "approved", "available"].includes(status);
       }
-      await this.loadWorkspace();
+      this.requestCheckGeneration++;
+      this.requestChecks = {};
+      await this.loadWorkspace(true);
+      if (shouldCelebrate) this.celebrateQuickAction(media, action);
     } catch {
       this.notice = action === "request"
         ? requestAttempted
@@ -1092,13 +1255,24 @@ export class CineTrackPanel extends LitElement {
 
   private renderDiscover() {
     return html`
-      <form class="search-form" @submit=${(event: SubmitEvent) => this.search(event)}>
-        <label>Search movies and shows<input type="search" required maxlength="500" .value=${this.discoverQuery} @input=${(event: InputEvent) => { this.discoverQuery = (event.target as HTMLInputElement).value; }} placeholder="Search by title"></label>
-        <div class="search-type" role="group" aria-label="Media type">
-          <button type="button" aria-pressed=${this.discoverType === "movie"} @click=${() => { this.discoverType = "movie"; }}>Movies</button>
-          <button type="button" aria-pressed=${this.discoverType === "tv"} @click=${() => { this.discoverType = "tv"; }}>TV shows</button>
+      <form class="search-form discover-form" @submit=${(event: SubmitEvent) => this.search(event)}>
+        <div class="discover-search">
+          <label for="discover-search">Search movies and shows</label>
+          <div class="search-field">
+            <input id="discover-search" type="search" maxlength="500" .value=${this.discoverQuery}
+              @input=${(event: InputEvent) => this.updateSearchQuery((event.target as HTMLInputElement).value, event.isComposing)}
+              @compositionend=${(event: CompositionEvent) => this.updateSearchQuery((event.target as HTMLInputElement).value)}
+              placeholder="Search by title">
+            ${this.discoverQuery ? html`<button type="button" aria-label="Clear search" title="Clear search"
+              @click=${() => { this.updateSearchQuery(""); this.shadowRoot?.querySelector<HTMLInputElement>("#discover-search")?.focus(); }}><ha-icon icon="mdi:close"></ha-icon></button>` : nothing}
+            <button type="submit" aria-label="Search" title="Search"><ha-icon icon="mdi:magnify"></ha-icon></button>
+          </div>
         </div>
-        <button type="submit" class="action">Search</button>
+        <button type="button" class="action discover-refresh" aria-label="Refresh search and library" title="Refresh search and library" @click=${this.refreshDiscover}><ha-icon icon="mdi:refresh"></ha-icon></button>
+        <div class="search-type" role="group" aria-label="Media type">
+          <button type="button" aria-pressed=${this.discoverType === "movie"} @click=${() => this.changeDiscoverType("movie")}>Movies</button>
+          <button type="button" aria-pressed=${this.discoverType === "tv"} @click=${() => this.changeDiscoverType("tv")}>TV shows</button>
+        </div>
       </form>
       ${this.searchState === "loading" ? this.renderState("mdi:loading", "Searching TMDB", "Looking for matching titles.") : nothing}
       ${this.searchState === "error" ? html`<div class="empty error" role="alert">${this.searchError}<button class="retry" @click=${() => this.search()}>Try again</button></div>` : nothing}
@@ -1107,7 +1281,11 @@ export class CineTrackPanel extends LitElement {
             const media = this.cardFromSummary(item);
             return html`<cinetrack-media-tile .media=${media} .quickActions=${true}
               .preview=${this.previewKey === this.mediaKey(media)} .busy=${this.busy}
-              @preview-media=${() => { this.previewKey = this.mediaKey(media); }}
+              .inWatchlist=${this.watchlist.some((local) => this.matchesMedia(local, media))}
+              .upcoming=${this.isUpcoming(media)} .requestInfo=${this.requestInfo(media)}
+              .animateAction=${this.animatedQuickAction?.key === this.mediaKey(media) ? this.animatedQuickAction.action : undefined}
+              @inspect-media=${this.inspectMedia}
+              @preview-media=${(event: Event) => { this.previewKey = this.mediaKey(media); void this.inspectMedia(event); }}
               @quick-action=${this.handleQuickAction}
               @select-media=${this.onSelectMedia}></cinetrack-media-tile>`;
           })}</div>
@@ -1390,7 +1568,7 @@ export class CineTrackPanel extends LitElement {
           <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${item.label}</span></button>`)}</div>
         </nav>
         <main>
-          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><div><div class="eyebrow">CineTrack / ${selected.label}</div><h1>${selected.label}</h1><p class="subtitle">${this.selected ? "Metadata and personal tracking, kept distinct." : this.section === "overview" ? "A little space for everything you watch." : "Your movies and shows, in one place."}</p></div>${this.state === "ready" && !this.selected ? html`<button class="refresh" @click=${this.refresh}>Refresh</button>` : nothing}</div>` : nothing}
+          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><div><div class="eyebrow">CineTrack / ${selected.label}</div><h1>${selected.label}</h1><p class="subtitle">${this.selected ? "Metadata and personal tracking, kept distinct." : this.section === "overview" ? "A little space for everything you watch." : "Your movies and shows, in one place."}</p></div>${this.state === "ready" && !this.selected && this.section !== "discover" ? html`<button class="refresh" @click=${this.refresh}>Refresh</button>` : nothing}</div>` : nothing}
           ${this.notice && !this.selected ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
           ${this.renderContent()}
         </main>
