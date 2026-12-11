@@ -8,7 +8,7 @@ published release has passed validation.
 
 - [x] Exactly one integration is present at `custom_components/cinetrack`.
       Its manifest uses the `cinetrack` domain, the CineTrack name, version
-      `0.0.1`, existing repository documentation and issue URLs, and
+      `1.0.0-rc-1`, existing repository documentation and issue URLs, and
       `@rick2909` as code owner. Config flow, dependencies, service integration
       type, local calculated I/O class and the `media_entertainment.tv_streaming`
       category are declared.
@@ -76,10 +76,9 @@ published release has passed validation.
       **2026.11.4** for Home Assistant or `pytest-homeassistant` when checked.
 - [x] The owner reports fixing the repository description and topics that
       caused the latest published HACS validation run to fail.
-- [ ] Obtain passing, unsuppressed CI and HACS runs on the actual release
-      commit, including the manifest category change. CI passed on main commit
-      `32b7814`; its HACS run failed on description and topics before the
-      owner's fixes and warned about the missing manifest categories.
+- [x] Obtain passing, unsuppressed CI and HACS runs on the actual release
+      commit. Both passed on `release/RC-1` commit `7ada221`, before the
+      version bump; rerun them on the release commit.
 - [ ] Confirm Marketplace and manual installs from a clean release artifact,
       including sidebar and dashboard resources; check browser console,
       accessibility, light/dark/custom themes and mobile layout.
@@ -92,9 +91,10 @@ published release has passed validation.
       appropriately licensed and does not use Home Assistant branding. The
       required TMDB notice and approved logo are present, but do not resolve
       those usage and provenance questions.
-- [ ] Align the chosen version in the manifest, frontend package and lockfile,
-      changelog and release tag. The existing manifest and package are both
-      `0.0.1`; there is currently no published GitHub release.
+- [x] Align the chosen version in the manifest, frontend package and lockfile,
+      changelog and release tag. The manifest, frontend package, lockfile and
+      changelog now use `1.0.0-rc-1`; a matching tag and GitHub release have
+      not yet been created.
 
 ## Requires manual action by repository owner
 

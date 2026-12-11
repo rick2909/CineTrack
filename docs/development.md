@@ -120,6 +120,21 @@ Before a pull request, run the smallest relevant test set first, then the
 checks above for affected areas. The committed frontend bundles must have no
 uncommitted build differences.
 
+## Publishing a release
+
+After the release-readiness checklist and CI/HACS checks pass on the intended
+commit, use **Actions → Release → Run workflow** and select the release branch.
+The workflow must first exist on the default branch for manual dispatch to be
+available. It publishes immediately, tagging the selected commit with the
+exact manifest version and using that version's changelog section as notes.
+Versions with a prerelease suffix, such as `1.0.0-rc-1`, are marked as
+prereleases. The workflow checks that the manifest, frontend package and
+lockfile versions match, and refuses an existing tag. It does not itself run
+or verify CI/HACS checks.
+
+If publication fails after tag creation, the tag remains; inspect the run and
+the tag before recovering the release. The workflow does not overwrite tags.
+
 ## Debugging
 
 - Use Home Assistant logs for setup, reload and provider errors.
