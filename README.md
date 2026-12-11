@@ -26,15 +26,17 @@ The CineTrack sidebar is the main interface. Dashboard cards are optional additi
 
 ## Screenshots
 
-Screenshots will be added before the first public release.
+### CineTrack
 
-Planned screenshots:
-- CineTrack overview
-- Movie and TV show details
-- Library and watchlist
-- Where to Watch
-- Letterboxd diary import
-- Home Assistant dashboard cards
+![CineTrack overview](docs/Images/Overview-page.png)
+
+![CineTrack Discover page](docs/Images/Discover-page.png)
+
+### Home Assistant dashboard cards
+
+| Recently watched | Subscriptions | Random recommendation |
+| --- | --- | --- |
+| ![Recently watched card](docs/Images/Recent-card.png) | ![Subscriptions card](docs/Images/Sub-card.png) | ![Random recommendation card](docs/Images/Recomendation-card.png) |
 
 ## Requirements
 
@@ -307,7 +309,10 @@ CineTrack uses the following independent services:
 
 - [The Movie Database (TMDB)](https://www.themoviedb.org/) – Movie and TV metadata, discovery and artwork.
 
+  <a href="https://www.themoviedb.org/about/logos-attribution"><img src="frontend/src/tmdb-logo.svg" alt="The Movie Database" width="250"></a>
+
   This product uses the TMDB API but is not endorsed or certified by TMDB.
+  Each CineTrack installation must be configured with its own TMDB API key; CineTrack does not provide a shared key.
 
 - [JustWatch](https://www.justwatch.com/) – Streaming availability information.
 - [Jellyseerr](https://github.com/seerr-team/seerr) – Optional media requests.
