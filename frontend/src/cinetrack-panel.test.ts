@@ -316,8 +316,9 @@ describe("CineTrack panel", () => {
     expect(tile?.posterOnly).toBe(true);
     expect(panel.shadowRoot?.querySelector('[aria-current="page"]')?.textContent).toContain("My Library");
     expect(panel.shadowRoot?.querySelector("form.collection-search .search-field")).not.toBeNull();
-    expect(panel.shadowRoot?.querySelector<HTMLButtonElement>(".collection-refresh")?.getAttribute("aria-label"))
-      .toBe("Refresh collection");
+    const collectionRefresh = panel.shadowRoot?.querySelector<HTMLButtonElement>(".collection-refresh");
+    expect(collectionRefresh?.getAttribute("aria-label")).toBe("Refresh collection");
+    expect(collectionRefresh?.classList.contains("refresh-control")).toBe(true);
     const search = panel.shadowRoot?.querySelector<HTMLInputElement>("#collection-search");
     search!.value = "missing";
     search!.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1609,7 +1610,42 @@ describe("CineTrack panel", () => {
     const styles = CineTrackPanel.styles[1].cssText;
     expect(styles).toContain("var(--primary-color)");
     expect(styles).toContain("var(--card-background-color)");
+    expect(styles).toContain("var(--ha-font-family-heading");
+    expect(styles).toContain("var(--ha-font-size-xl");
+    expect(styles).toContain("var(--ha-font-size-xs");
+    expect(styles).toContain("width: 42px; height: 42px");
+    expect(styles).toContain("height: 42px; min-height: 42px");
+    expect(styles).toContain("flex: 1 0 100%; width: 100%");
+    expect(styles).toContain("flex-direction: column");
+    expect(styles).toContain("margin-inline: auto");
     expect(styles).toContain("@container (max-width: 800px)");
     expect(styles).toContain("@container (max-width: 400px)");
+  });
+
+  it("shows a compact page title and icon-labelled navigation without decorative copy", async () => {
+    const panel = await mount();
+    const root = panel.shadowRoot!;
+    expect(root.querySelector(".eyebrow")).toBeNull();
+    expect(root.querySelector(".subtitle")).toBeNull();
+    expect(root.querySelector("h1")?.textContent).toBe("Overview");
+    const navigationButton = root.querySelector(".nav-button");
+    expect(navigationButton?.querySelector("ha-icon")).not.toBeNull();
+    expect(navigationButton?.querySelector("span")?.textContent).toBe("Overview");
+  });
+
+  it("uses consistent refresh buttons and full-width icon media filters", async () => {
+    const panel = await mount();
+    const overviewRefresh = panel.shadowRoot?.querySelector<HTMLButtonElement>(".refresh");
+    expect(overviewRefresh?.classList.contains("refresh-control")).toBe(true);
+    expect(overviewRefresh?.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:refresh");
+
+    click(panel, "Discover");
+    await settled(panel);
+    const root = panel.shadowRoot!;
+    const discoverRefresh = root.querySelector<HTMLButtonElement>(".discover-refresh");
+    expect(discoverRefresh?.classList.contains("refresh-control")).toBe(true);
+    const mediaTypeButtons = Array.from(root.querySelectorAll<HTMLButtonElement>(".search-type button"));
+    expect(mediaTypeButtons.map((button) => button.querySelector("ha-icon")?.getAttribute("icon")))
+      .toEqual(["mdi:movie-open-outline", "mdi:television"]);
   });
 });

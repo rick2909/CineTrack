@@ -283,7 +283,7 @@ export class CineTrackPanel extends LitElement {
       .menu { border: 0; background: transparent; padding: 8px; border-radius: 8px; }
       .layout { max-width: 1440px; margin: auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: calc(100vh - 56px); }
       nav { padding: 28px 12px; border-right: 1px solid var(--divider-color); }
-      .nav-label, .eyebrow { color: var(--secondary-text-color); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
+      .nav-label { color: var(--secondary-text-color); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
       .nav-label { padding: 0 12px 12px; }
       .nav-items { display: flex; flex-direction: column; gap: 4px; }
       .nav-button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--secondary-text-color); text-align: left; white-space: nowrap; }
@@ -291,10 +291,10 @@ export class CineTrackPanel extends LitElement {
       .nav-button[aria-current="page"] { color: var(--primary-color); background: var(--secondary-background-color, var(--card-background-color)); font-weight: 600; }
       ha-icon { --mdc-icon-size: 21px; flex: none; }
       main { min-width: 0; padding: 36px clamp(20px, 4vw, 56px) 64px; }
-      .heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
-      h1 { margin: 8px 0 6px; font-size: clamp(1.7rem, 3vw, 2.4rem); line-height: 1.15; letter-spacing: -.035em; }
+      .heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+      h1 { margin: 0; font-family: var(--ha-font-family-heading, var(--paper-font-headline_-_font-family, inherit)); font-size: var(--ha-font-size-2xl, 1.7rem); font-weight: var(--ha-font-weight-heading, 700); line-height: var(--ha-line-height-condensed, 1.2); }
       h2 { margin: 0; font-size: 1.12rem; }
-      .subtitle, .muted { color: var(--secondary-text-color); line-height: 1.5; margin: 0; }
+      .muted { color: var(--secondary-text-color); line-height: 1.5; margin: 0; }
       .summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
       .stat { border: 1px solid var(--divider-color); background: var(--card-background-color); border-radius: var(--ha-card-border-radius, 12px); padding: 20px; min-width: 0; }
       .stat ha-icon { color: var(--primary-color); }
@@ -309,6 +309,7 @@ export class CineTrackPanel extends LitElement {
       .state p { max-width: 440px; }
       .empty { padding: 18px; color: var(--secondary-text-color); }
       .retry, .refresh, .action { border: 1px solid var(--divider-color); border-radius: 8px; background: var(--card-background-color); padding: 9px 14px; }
+      .refresh-control { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 42px; height: 42px; padding: 8px; }
       .detail-back { margin-bottom: 16px; }
       .retry { border-color: var(--primary-color); color: var(--primary-color); }
       .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 20px; }
@@ -326,13 +327,12 @@ export class CineTrackPanel extends LitElement {
       .discover-search input[type="search"]::-webkit-search-cancel-button { display: none; }
       .search-field button { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 7px; background: transparent; color: var(--secondary-text-color); }
       .search-field button:hover { color: var(--primary-color); }
-      .discover-refresh { display: grid; place-items: center; min-width: 40px; min-height: 42px; padding: 8px; }
       .collection-toolbar { align-items: end; }
       .collection-search { margin: 0; }
-      .collection-refresh { display: grid; place-items: center; min-width: 42px; min-height: 42px; padding: 8px; }
       .collection-refresh:disabled { opacity: .6; cursor: wait; }
       .search-type { display: flex; gap: 8px; }
-      .search-type button { padding: 8px 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; }
+      .search-type button { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 6px; height: 42px; min-height: 42px; padding: 4px 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; }
+      .search-type ha-icon { --mdc-icon-size: 18px; }
       .search-type button[aria-pressed="true"] { color: var(--primary-color); border-color: var(--primary-color); }
       .pagination { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 24px; }
       .notice { margin: 0 0 16px; padding: 10px 12px; color: var(--primary-text-color); border-left: 3px solid var(--primary-color); background: var(--secondary-background-color, var(--card-background-color)); }
@@ -348,6 +348,7 @@ export class CineTrackPanel extends LitElement {
       .availability-card .action { flex: none; }
       .request-actions { display: flex; flex: none; gap: 8px; }
       .request-actions .action, .availability-card > .action { display: grid; place-items: center; width: 40px; height: 40px; padding: 8px; }
+      .request-actions .refresh-control, .availability-card > .refresh-control { width: 42px; height: 42px; }
       .provider-list { display: grid; gap: 3px; margin-top: 6px; }
       .provider-list p { display: flex; align-items: center; gap: 6px; margin: 0; }
       .provider-list img { width: 22px; height: 22px; object-fit: cover; border-radius: 4px; }
@@ -359,9 +360,13 @@ export class CineTrackPanel extends LitElement {
         .layout { display: block; }
         nav { padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--divider-color); overflow-x: auto; }
         .nav-label { display: none; }
-        .nav-items { flex-direction: row; width: max-content; }
-        .nav-button { width: auto; }
+        .nav-items { flex-direction: row; width: max-content; margin-inline: auto; }
+        .nav-button { flex-direction: column; justify-content: center; gap: 4px; width: 76px; min-width: 76px; padding: 8px; text-align: center; white-space: normal; }
+        .nav-button span { font-size: var(--ha-font-size-xs, .72rem); line-height: 1.2; }
         main { padding-top: 28px; }
+        h1 { font-size: var(--ha-font-size-xl, 1.25rem); font-weight: var(--ha-font-weight-heading, 700); line-height: var(--ha-line-height-condensed, 1.2); }
+        .search-type { flex: 1 0 100%; width: 100%; }
+        .search-type button { flex: 1 1 0; }
         .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       @container (max-width: 400px) {
@@ -1495,7 +1500,7 @@ export class CineTrackPanel extends LitElement {
             <button type="submit" aria-label="Search collection" title="Search collection"><ha-icon icon="mdi:magnify"></ha-icon></button>
           </div>
         </form>
-        <button type="button" class="action collection-refresh" aria-label="Refresh collection" title="Refresh collection"
+        <button type="button" class="action collection-refresh refresh-control" aria-label="Refresh collection" title="Refresh collection"
           ?disabled=${this.collectionRefreshBusy} @click=${this.refreshCollection}><ha-icon icon="mdi:refresh"></ha-icon></button>
         <label>Type<select .value=${this.filterType} @change=${(event: Event) => { this.filterType = (event.target as HTMLSelectElement).value as "all" | MediaType; }}><option value="all">All titles</option><option value="movie">Movies</option><option value="tv">TV shows</option></select></label>
         ${this.section === "library" ? html`<label>Viewing status<select .value=${this.filterStatus} @change=${(event: Event) => { this.filterStatus = (event.target as HTMLSelectElement).value as "all" | "watched" | "unwatched"; }}><option value="all">All</option><option value="watched">Watched</option><option value="unwatched">Unwatched</option></select></label>` : nothing}
@@ -1520,10 +1525,10 @@ export class CineTrackPanel extends LitElement {
             <button type="submit" aria-label="Search" title="Search"><ha-icon icon="mdi:magnify"></ha-icon></button>
           </div>
         </div>
-        <button type="button" class="action discover-refresh" aria-label="Refresh search and library" title="Refresh search and library" @click=${this.refreshDiscover}><ha-icon icon="mdi:refresh"></ha-icon></button>
+        <button type="button" class="action discover-refresh refresh-control" aria-label="Refresh search and library" title="Refresh search and library" @click=${this.refreshDiscover}><ha-icon icon="mdi:refresh"></ha-icon></button>
         <div class="search-type" role="group" aria-label="Media type">
-          <button type="button" aria-pressed=${this.discoverType === "movie"} @click=${() => this.changeDiscoverType("movie")}>Movies</button>
-          <button type="button" aria-pressed=${this.discoverType === "tv"} @click=${() => this.changeDiscoverType("tv")}>TV shows</button>
+          <button type="button" aria-pressed=${this.discoverType === "movie"} @click=${() => this.changeDiscoverType("movie")}><ha-icon icon="mdi:movie-open-outline" aria-hidden="true"></ha-icon>Movies</button>
+          <button type="button" aria-pressed=${this.discoverType === "tv"} @click=${() => this.changeDiscoverType("tv")}><ha-icon icon="mdi:television" aria-hidden="true"></ha-icon>TV shows</button>
         </div>
       </form>
       ${this.searchState === "loading" ? this.renderState("mdi:loading", "Searching TMDB", "Looking for matching titles.") : nothing}
@@ -1645,7 +1650,7 @@ export class CineTrackPanel extends LitElement {
               <p>Created ${formatHassDateTime(this.hass, item.request.created_at)}</p>
             </div>
             <div class="request-actions">
-              <button class="action" aria-label="Refresh request for ${item.media.title}" title="Refresh request" ?disabled=${this.busy}
+              <button class="action refresh-control" aria-label="Refresh request for ${item.media.title}" title="Refresh request" ?disabled=${this.busy}
                 @click=${() => this.refreshRequestStatus(item.request.id)}><ha-icon icon="mdi:refresh"></ha-icon></button>
               <button class="action" aria-label="Delete request for ${item.media.title}" title="Delete request" ?disabled=${this.busy}
                 @click=${() => this.deleteRequest(item)}><ha-icon icon="mdi:delete-outline"></ha-icon></button>
@@ -1758,7 +1763,7 @@ export class CineTrackPanel extends LitElement {
                 : nothing}
               ${check?.state === "error" ? html`<p role="alert">Provider data could not be refreshed; no availability conclusion is available.</p>` : nothing}
             </div>
-            <button class="action" type="button" aria-label="${actionLabel} for ${media.title}" title=${actionLabel} ?disabled=${!hasTmdb || check?.state === "loading"}
+            <button class="action refresh-control" type="button" aria-label="${actionLabel} for ${media.title}" title=${actionLabel} ?disabled=${!hasTmdb || check?.state === "loading"}
               @click=${() => this.refreshAvailabilityRow(media, forceRefresh)}>
               <ha-icon icon=${check?.state === "loading" ? "mdi:loading" : forceRefresh ? "mdi:refresh" : "mdi:television-play"}></ha-icon>
             </button>
@@ -1836,7 +1841,7 @@ export class CineTrackPanel extends LitElement {
           <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${item.label}</span></button>`)}</div>
         </nav>
         <main>
-          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><div><div class="eyebrow">CineTrack / ${selected.label}</div><h1>${selected.label}</h1><p class="subtitle">${this.selected ? "Metadata and personal tracking, kept distinct." : this.section === "overview" ? "A little space for everything you watch." : "Your movies and shows, in one place."}</p></div>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" ? html`<button class="refresh" @click=${this.refresh}>Refresh</button>` : nothing}</div>` : nothing}
+          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><h1>${selected.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" ? html`<button type="button" class="refresh refresh-control" aria-label="Refresh" title="Refresh" @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : nothing}</div>` : nothing}
           ${this.notice && !this.selected ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
           ${this.renderContent()}
         </main>
