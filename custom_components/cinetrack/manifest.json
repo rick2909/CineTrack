@@ -1,6 +1,7 @@
 {
   "domain": "cinetrack",
   "name": "CineTrack",
+  "categories": ["media_entertainment.tv_streaming"],
   "codeowners": ["@rick2909"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
