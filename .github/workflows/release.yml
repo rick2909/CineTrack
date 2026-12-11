@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Require a tested main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Releases must be dispatched from main."
+            exit 1
+          fi
+          for workflow in ci.yml hacs.yml; do
+            if ! gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
+              -f branch=main -f event=push -f "head_sha=$GITHUB_SHA" -F per_page=1 |
+              jq -e --arg sha "$GITHUB_SHA" \
+                '.workflow_runs | length > 0 and
+                 .[0].head_sha == $sha and .[0].status == "completed" and
+                 .[0].conclusion == "success"' > /dev/null; then
+              echo "::error::$workflow must pass on the selected main commit before release."
+              exit 1
+            fi
+          done
+
+      - uses: actions/checkout@v5
+
+      - name: Validate version and prepare release notes
+        id: metadata
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import re
+
+          manifest = json.loads(Path("custom_components/cinetrack/manifest.json").read_text())
+          package = json.loads(Path("frontend/package.json").read_text())
+          lock = json.loads(Path("frontend/package-lock.json").read_text())
+          version = manifest["version"]
+          semver = r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+          if not re.fullmatch(semver, version):
+              raise SystemExit(f"Unsupported release version: {version!r}")
+          if any(value != version for value in (package["version"], lock["version"], lock["packages"][""]["version"])):
+              raise SystemExit("Manifest, package and lockfile versions must match")
+
+          lines = Path("CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+          headings = [index for index, line in enumerate(lines) if line.strip() == f"## {version}"]
+          if len(headings) != 1:
+              raise SystemExit(f"Expected exactly one changelog section for {version}")
+          start = headings[0] + 1
+          end = next((index for index in range(start, len(lines)) if lines[index].startswith("## ")), len(lines))
+          notes = "\n".join(lines[start:end]).strip()
+          if not notes:
+              raise SystemExit(f"Changelog section for {version} is empty")
+          Path(os.environ["RUNNER_TEMP"], "release-notes.md").write_text(notes + "\n", encoding="utf-8")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"version={version}", file=output)
+              print(f"prerelease={'true' if '-' in version else 'false'}", file=output)
+          PY
+
+      - name: Create tag and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.metadata.outputs.version }}
+          PRERELEASE: ${{ steps.metadata.outputs.prerelease }}
+        shell: bash
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f "ref=refs/tags/$VERSION" -f "sha=$GITHUB_SHA" > /dev/null
+          flags=()
+          if [[ "$PRERELEASE" == "true" ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "$VERSION" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" "${flags[@]}"

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc-1
 
 ### Initial release candidate
 
@@ -11,8 +11,6 @@
 - Assisted Letterboxd links and reviewed diary CSV import.
 - Home Assistant sidebar and optional dashboard cards.
 
-Before release, verify the supported Home Assistant version, complete the
-[release-readiness checklist](docs/release-readiness.md), and add any
-user-facing upgrade instructions to the GitHub release notes. The integration
-manifest and frontend package currently both identify the version as `0.0.1`;
-use the exact chosen release version for the manifest and GitHub release tag.
+Before publishing, complete the
+[release-readiness checklist](docs/release-readiness.md) and add any
+user-facing upgrade instructions to the GitHub release notes.

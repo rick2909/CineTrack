@@ -1,0 +1,55 @@
+name: Translation or language correction
+description: Add or correct translated CineTrack text
+title: "[Translation]: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Translations should preserve the original meaning and fit naturally in
+        the CineTrack interface. Do not include private information.
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: "For example: Dutch"
+    validations:
+      required: true
+  - type: input
+    id: locale
+    attributes:
+      label: Locale or language code
+      placeholder: "For example: nl-NL or nl"
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Change type
+      options:
+        - New translation
+        - Missing translation
+        - Incorrect translation
+        - Wording improvement
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current text
+      description: Include this when an existing translation needs correction.
+  - type: textarea
+    id: suggested
+    attributes:
+      label: Suggested translated text
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Where the text appears
+      placeholder: "For example: setup dialog, options, sidebar or sensor"
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add screenshots or explain any placeholders or formatting that must be preserved.
+

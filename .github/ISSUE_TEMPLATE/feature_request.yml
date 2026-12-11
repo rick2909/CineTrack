@@ -1,0 +1,66 @@
+name: Feature request
+description: Suggest a feature or improvement for CineTrack
+title: "[Feature]: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please describe the problem you want to solve rather than prescribing
+        an implementation. Search existing issues before submitting.
+  - type: input
+    id: title
+    attributes:
+      label: Short feature title
+      placeholder: "For example: Add season filters to the library"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or need
+      description: What cannot you do today, or what is difficult?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the behaviour you would expect.
+    validations:
+      required: true
+  - type: textarea
+    id: usage
+    attributes:
+      label: How would you use this feature?
+      description: Include a typical user flow if useful.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Related part of CineTrack
+      options:
+        - Library or watchlist
+        - Viewing history or ratings
+        - TV progress
+        - Discover
+        - Where to Watch
+        - Jellyseerr requests
+        - Letterboxd import
+        - Dashboard cards
+        - Setup or options
+        - Home Assistant entities
+        - Documentation
+        - Other / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Describe other approaches or workarounds you considered.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add mock-ups, screenshots or links when they help explain the request.
+

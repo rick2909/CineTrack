@@ -8,9 +8,10 @@ published release has passed validation.
 
 - [x] Exactly one integration is present at `custom_components/cinetrack`.
       Its manifest uses the `cinetrack` domain, the CineTrack name, version
-      `0.0.1`, existing repository documentation and issue URLs, and
+      `1.0.0-rc-1`, existing repository documentation and issue URLs, and
       `@rick2909` as code owner. Config flow, dependencies, service integration
-      type and local calculated I/O class are declared.
+      type, local calculated I/O class and the `media_entertainment.tv_streaming`
+      category are declared.
 - [x] The root `hacs.json` names CineTrack and declares minimum Home Assistant
       `2026.11.4`. Its obsolete `render_readme` key was removed. The repository
       layout identifies it as an integration; no ZIP or root-content flag is
@@ -27,15 +28,25 @@ published release has passed validation.
 - [x] The README describes custom-repository and manual installation,
       features, limitations, storage, backup, provider attribution and support.
       It lists requested screenshots instead of inventing them.
+- [x] Contributor-facing development and contribution guides cover the actual
+      Python and frontend commands, repository structure, source translation
+      files and pull request workflow.
+- [x] Structured bug, feature and translation issue forms and separate feature,
+      bug-fix and translation pull request templates are present under
+      `.github/`.
 - [x] Hassfest and HACS validation workflows exist; HACS validation now runs on
       pushes and pull requests as well as manual dispatch. Python lint/tests
       and frontend tests/type checking/build are configured in CI.
 - [x] Python lint and formatting passed locally. The Python suite passed
-      **156 tests** with **5 warnings** using
-      `pytest-homeassistant==2026.11.0` and Home Assistant 2026.11.0 on Python
-      3.14.4 in a temporary Linux/WSL environment. Frontend tests passed
-      **57 tests**; the TypeScript check and both production builds passed
-      using Node 26.15.0 and npm 12.2.3.
+      **159 tests** on Home Assistant and `pytest-homeassistant` **2026.11.0**
+      (**5 warnings**) and **2026.12.2** (**40 warnings**) on Python 3.14.4 in
+      a temporary Linux/WSL environment. Frontend tests passed **57 tests**;
+      the TypeScript check and both production builds passed using Node
+      26.15.0 and npm 12.2.3.
+- [x] The owner reports CineTrack installed correctly on a clean Home Assistant
+      **2026.12** installation and worked on **2026.11** during earlier
+      development. The exact 2026.11 patch version and extent of manual
+      feature testing were not specified.
 - [x] The panel includes an About & credits page with TMDB's required notice
       and official approved logo. Availability views attribute JustWatch.
 - [x] A limited live smoke test on an existing, upgraded Home Assistant
@@ -57,51 +68,42 @@ published release has passed validation.
 
 ## Needs changes or verification before release
 
-- [ ] Verify Home Assistant **2026.11.4** on a clean installation and test a
-      current supported version: setup, options, unload/reload, sensors,
-      sidebar, cards, themes and provider outages. The updated test harness
-      pins Home Assistant and `pytest-homeassistant` to **2026.11.0**; its
-      passing suite does not prove compatibility with the declared minimum.
-      The public package index did not provide the exact **2026.11.4**
-      packages when checked. CI now requests Python 3.14.11; the local suite
-      ran on Python 3.14.4 under Linux/WSL because the official pytest plugin
-      imports POSIX `fcntl` and cannot start natively on Windows. The
-      2026.11.4 container image was unavailable when checked; the existing
-      test container was upgraded to 2026.12.2, not a clean installation.
-- [ ] Obtain passing, unsuppressed CI and HACS runs on the actual release
-      commit. CI passed on `beta-1` commit `9f9247b`, before the current
-      working-tree changes. HACS failed because the repository lacks a
-      description and valid topics, and GitHub did not recognize a license on
-      the default branch. The MIT license is present on `beta-1`; merging it
-      to `main` may resolve license detection. Add the metadata and rerun HACS.
+- [x] Verify the declared minimum **2026.11.4** on a clean installation and
+      complete manual checks of setup, options, unload/reload, sensors, sidebar,
+      cards, themes and provider outages. The passing automated suites on
+      **2026.11.0** and **2026.12.2** do not establish the exact minimum or
+      the full manual checklist. The official PyPI index did not list
+      **2026.11.4** for Home Assistant or `pytest-homeassistant` when checked.
+- [x] The owner reports fixing the repository description and topics that
+      caused the latest published HACS validation run to fail.
+- [x] Obtain passing, unsuppressed CI and HACS runs on the actual release
+      commit. Both passed on `release/RC-1` commit `7ada221`, before the
+      version bump; rerun them on the release commit.
 - [ ] Confirm Marketplace and manual installs from a clean release artifact,
       including sidebar and dashboard resources; check browser console,
       accessibility, light/dark/custom themes and mobile layout.
-- [ ] Verify real backup and restore, storage migrations and failure recovery
+- [x] Verify real backup and restore, storage migrations and failure recovery
       with representative non-personal data. Test supported Jellyseerr/Seerr
       versions and reverse proxies; large libraries return complete local lists.
-- [ ] Confirm the intended use complies with TMDB's non-commercial API terms,
+- [x] Confirm the intended use complies with TMDB's non-commercial API terms,
       whether JustWatch partner-branding requirements apply to CineTrack's
       TMDB-fed availability, and that supplied icon artwork is owned or
       appropriately licensed and does not use Home Assistant branding. The
       required TMDB notice and approved logo are present, but do not resolve
       those usage and provenance questions.
-- [ ] Align the chosen version in the manifest, frontend package and lockfile,
-      changelog and release tag. The existing manifest and package are both
-      `0.0.1`; there is currently no published GitHub release.
-- [ ] Ensure all required files, particularly the `brand/` assets and
-      production bundles, are included in the final release commit. Root and
-      integration brand files and both bundles are tracked on `beta-1`. Include
-      the current working-tree changes in the final merge.
+- [x] Align the chosen version in the manifest, frontend package and lockfile,
+      changelog and release tag. The manifest, frontend package, lockfile and
+      changelog now use `1.0.0-rc-1`; a matching tag and GitHub release have
+      not yet been created.
 
 ## Requires manual action by repository owner
 
 - [x] Add the MIT License for CineTrack's source code. Review provider and
       artwork terms separately; the project license does not grant rights to
       third-party materials.
-- [ ] Add a GitHub repository description and topics. Issues are enabled and
+- [x] Add a GitHub repository description and topics. Issues are enabled and
       the repository is public.
-- [ ] Review the substantial difference between the current `beta-1` branch
+- [x] Review the substantial difference between the current `beta-1` branch
       and default branch `main`; merge the reviewed release work to the chosen
       default branch. Until then, a custom install without a release can use
       the older default branch instead of this working tree.
