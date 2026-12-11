@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Keep sidebar navigation anchored on wide screens and prevent Discover's media
+  type labels from wrapping.
+- Add GitHub links and an AI assistance note to credits, and remove the
+  unrelated refresh button from settings.
+
 ## 1.0.0-rc-1
 
 ### Initial release candidate
@@ -10,7 +17,3 @@
 - Optional Jellyseerr requests and reconciliation.
 - Assisted Letterboxd links and reviewed diary CSV import.
 - Home Assistant sidebar and optional dashboard cards.
-
-Before publishing, complete the
-[release-readiness checklist](docs/release-readiness.md) and add any
-user-facing upgrade instructions to the GitHub release notes.

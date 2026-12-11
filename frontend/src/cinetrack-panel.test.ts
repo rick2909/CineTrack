@@ -1605,6 +1605,18 @@ describe("CineTrack panel", () => {
     expect(handler.mock.calls[0][0].composed).toBe(true);
   });
 
+  it("keeps wide navigation anchored and Discover labels unwrapped", () => {
+    const rules = CineTrackPanel.styles[1].cssText.split("}");
+    const layout = rules.find((rule) => rule.trimStart().startsWith(".layout {"));
+    const main = rules.find((rule) => rule.trimStart().startsWith("main {"));
+    const mediaButton = rules.find((rule) => rule.trimStart().startsWith(".search-type button {"));
+    expect(layout).toContain("grid-template-columns: 220px minmax(0, 1fr)");
+    expect(layout).not.toContain("max-width");
+    expect(layout).not.toContain("margin: auto");
+    expect(main).toContain("max-width: 1220px");
+    expect(mediaButton).toContain("white-space: nowrap");
+  });
+
   it("uses inherited HA tokens and responsive styles", () => {
     expect(themeStyles.cssText).toContain("var(--primary-background-color)");
     expect(themeStyles.cssText).toContain("var(--primary-text-color)");
@@ -1667,9 +1679,23 @@ describe("CineTrack panel", () => {
     expect(credits.textContent).toContain(
       "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     );
+    expect(credits.textContent).toContain("I use AI to help set up and maintain CineTrack.");
     expect(credits.querySelector('a[href="https://www.justwatch.com/"]')?.textContent)
       .toBe("JustWatch");
+    for (const url of ["https://github.com/rick2909/CineTrack", "https://github.com/rick2909/CineTrack/issues"]) {
+      const link = credits.querySelector<HTMLAnchorElement>(`a[href="${url}"]`);
+      expect(link?.target).toBe("_blank");
+      expect(link?.rel).toBe("noopener noreferrer");
+    }
     expect(root.querySelector(".refresh")).toBeNull();
+  });
+
+  it("does not offer a data refresh on the settings page", async () => {
+    const panel = await mount();
+    click(panel, "Settings");
+    await settled(panel);
+    expect(panel.shadowRoot?.textContent).toContain("Manage integration options in Home Assistant");
+    expect(panel.shadowRoot?.querySelector(".refresh")).toBeNull();
   });
 
   it("uses consistent refresh buttons and full-width icon media filters", async () => {

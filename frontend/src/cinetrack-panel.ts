@@ -283,7 +283,7 @@ export class CineTrackPanel extends LitElement {
       button, input, select { font: inherit; color: inherit; }
       button { cursor: pointer; }
       .menu { border: 0; background: transparent; padding: 8px; border-radius: 8px; }
-      .layout { max-width: 1440px; margin: auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: calc(100vh - 56px); }
+      .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: calc(100vh - 56px); }
       nav { padding: 28px 12px; border-right: 1px solid var(--divider-color); }
       .nav-label { color: var(--secondary-text-color); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
       .nav-label { padding: 0 12px 12px; }
@@ -292,7 +292,7 @@ export class CineTrackPanel extends LitElement {
       .nav-button:hover { background: var(--secondary-background-color, var(--card-background-color)); color: var(--primary-text-color); }
       .nav-button[aria-current="page"] { color: var(--primary-color); background: var(--secondary-background-color, var(--card-background-color)); font-weight: 600; }
       ha-icon { --mdc-icon-size: 21px; flex: none; }
-      main { min-width: 0; padding: 36px clamp(20px, 4vw, 56px) 64px; }
+      main { width: 100%; max-width: 1220px; min-width: 0; padding: 36px clamp(20px, 4vw, 56px) 64px; }
       .heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
       h1 { margin: 0; font-family: var(--ha-font-family-heading, var(--paper-font-headline_-_font-family, inherit)); font-size: var(--ha-font-size-2xl, 1.7rem); font-weight: var(--ha-font-weight-heading, 700); line-height: var(--ha-line-height-condensed, 1.2); }
       h2 { margin: 0; font-size: 1.12rem; }
@@ -333,7 +333,7 @@ export class CineTrackPanel extends LitElement {
       .collection-search { margin: 0; }
       .collection-refresh:disabled { opacity: .6; cursor: wait; }
       .search-type { display: flex; gap: 8px; }
-      .search-type button { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 6px; height: 42px; min-height: 42px; padding: 4px 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; }
+      .search-type button { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 6px; height: 42px; min-height: 42px; padding: 4px 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; white-space: nowrap; }
       .search-type ha-icon { --mdc-icon-size: 18px; }
       .search-type button[aria-pressed="true"] { color: var(--primary-color); border-color: var(--primary-color); }
       .pagination { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 24px; }
@@ -1821,6 +1821,13 @@ export class CineTrackPanel extends LitElement {
     return html`
       <section class="credits-page" aria-label="CineTrack credits">
         <article class="credit-card">
+          <h2>CineTrack on GitHub</h2>
+          <p>Explore the project, report issues, or suggest improvements.</p>
+          <p>I'm primarily a C# developer, not a Python or TypeScript developer. I use AI to help set up and maintain CineTrack.</p>
+          <a href="https://github.com/rick2909/CineTrack" target="_blank" rel="noopener noreferrer">CineTrack repository</a>
+          <a href="https://github.com/rick2909/CineTrack/issues" target="_blank" rel="noopener noreferrer">Report an issue or request a feature</a>
+        </article>
+        <article class="credit-card">
           <h2>Movie and TV data</h2>
           <a class="credit-logo" href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">
             <img src=${tmdbLogoUrl} alt="The Movie Database">
@@ -1869,7 +1876,7 @@ export class CineTrackPanel extends LitElement {
           <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${item.label}</span></button>`)}</div>
         </nav>
         <main>
-          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><h1>${selected.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" && this.section !== "credits" ? html`<button type="button" class="refresh refresh-control" aria-label="Refresh" title="Refresh" @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : nothing}</div>` : nothing}
+          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><h1>${selected.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" && this.section !== "credits" && this.section !== "settings" ? html`<button type="button" class="refresh refresh-control" aria-label="Refresh" title="Refresh" @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : nothing}</div>` : nothing}
           ${this.notice && !this.selected ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
           ${this.renderContent()}
         </main>

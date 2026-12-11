@@ -63,6 +63,8 @@ In a Home Assistant installation that supports Marketplace custom repositories:
 6. Follow any restart instructions shown by Home Assistant.
 
 CineTrack is not yet included in the default Marketplace catalogue. Until it is accepted, you need to add it as a custom repository.
+The Marketplace's pre-install icon depends on Home Assistant's brands catalogue;
+the bundled icon is available to Home Assistant once CineTrack is installed.
 
 ### HACS
 
