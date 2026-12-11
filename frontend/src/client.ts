@@ -1,6 +1,13 @@
 export interface Hass {
   connected: boolean;
   connection: object;
+  locale?: {
+    language: string;
+    date_format: "language" | "system" | "DMY" | "MDY" | "YMD";
+    time_format: "language" | "system" | "12" | "24";
+    time_zone: "local" | "server";
+  };
+  config?: { time_zone: string };
   callWS<T>(message: Record<string, unknown>): Promise<T>;
 }
 
@@ -424,6 +431,41 @@ export function dateTimeLocal(value: string): string {
   const date = new Date(value);
   const offset = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+export function formatHassDateTime(hass: Hass | undefined, value: string, dateOnly = false): string {
+  const locale = hass?.locale;
+  const language = locale?.date_format === "system" ? undefined : locale?.language;
+  const timeZone = dateOnly ? "UTC" : locale?.time_zone === "server" ? hass?.config?.time_zone : undefined;
+  const date = new Date(dateOnly ? `${value}T00:00:00Z` : value);
+  const formatter = new Intl.DateTimeFormat(language, {
+    year: "numeric", month: "numeric", day: "numeric", timeZone,
+  });
+  let dateText = formatter.format(date);
+  if (locale?.date_format === "DMY" || locale?.date_format === "MDY" || locale?.date_format === "YMD") {
+    const parts = formatter.formatToParts(date);
+    const fields = {
+      D: parts.find((part) => part.type === "day")?.value,
+      M: parts.find((part) => part.type === "month")?.value,
+      Y: parts.find((part) => part.type === "year")?.value,
+    };
+    const values = locale.date_format.split("").map((key) => fields[key as keyof typeof fields]);
+    let index = 0;
+    dateText = parts.map((part) =>
+      part.type === "day" || part.type === "month" || part.type === "year"
+        ? values[index++]
+        : part.value,
+    ).join("");
+  }
+  if (dateOnly) return dateText;
+  const timeLanguage = locale?.time_format === "system" ? undefined : locale?.language;
+  const hour12 = locale?.time_format === "12" ? true
+    : locale?.time_format === "24" ? false
+    : new Intl.DateTimeFormat(timeLanguage, { hour: "numeric" }).resolvedOptions().hour12;
+  const time = new Intl.DateTimeFormat(timeLanguage, {
+    hour: "numeric", minute: "2-digit", hourCycle: hour12 ? "h12" : "h23", timeZone,
+  }).format(date);
+  return `${dateText}, ${time}`;
 }
 
 export function letterboxdLink(title: string, url?: string | null): string {

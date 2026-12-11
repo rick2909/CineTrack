@@ -5,6 +5,7 @@ import {
   createRequest,
   dateTimeLocal,
   findLocalMedia,
+  formatHassDateTime,
   getAvailability,
   getCollection,
   getDetailedHistory,
@@ -339,13 +340,13 @@ export class CineTrackPanel extends LitElement {
       .subhead button { background: transparent; border: 0; color: var(--primary-color); }
       .attribution { color: var(--secondary-text-color); font-size: .78rem; margin-top: 28px; }
       .attribution img { display: inline-block; vertical-align: middle; width: 120px; height: auto; margin-right: 7px; }
-      .availability-list { display: grid; gap: 12px; }
-      .availability-card { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 10px); background: var(--card-background-color); }
+      .availability-list, .history-list { display: grid; gap: 12px; }
+      .availability-card { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 10px); background: var(--card-background-color); }
       .availability-title { border: 0; padding: 0; background: transparent; color: var(--primary-color); font: inherit; font-weight: 600; text-align: left; }
       .availability-card p { margin: 5px 0 0; color: var(--secondary-text-color); font-size: .86rem; }
       .availability-card .action { flex: none; }
       .request-actions { display: flex; flex: none; gap: 8px; }
-      .request-actions .action { display: grid; place-items: center; width: 40px; height: 40px; padding: 8px; }
+      .request-actions .action, .availability-card > .action { display: grid; place-items: center; width: 40px; height: 40px; padding: 8px; }
       .provider-list { display: grid; gap: 3px; margin-top: 6px; }
       .provider-list p { margin: 0; }
       :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
@@ -368,6 +369,8 @@ export class CineTrackPanel extends LitElement {
         .toolbar { align-items: stretch; }
         .toolbar label { flex: 1 1 130px; }
         .discover-search { flex-basis: calc(100% - 52px); }
+        .availability-card { gap: 8px; padding: 10px; }
+        .request-actions { flex-direction: column; }
       }
     `,
   ];
@@ -465,6 +468,11 @@ export class CineTrackPanel extends LitElement {
           entryId,
           this.section === "library" ? library : watchlist,
         );
+      } else if (this.section === "history" || this.section === "requests") {
+        void this.loadCollectionArtwork(
+          hass, entryId,
+          this.section === "history" ? history.map((item) => item.media) : requests.map((item) => item.media),
+        );
       }
       if (this.section === "availability") {
         void this.loadAvailabilityItems(hass, entryId, profileId);
@@ -525,6 +533,16 @@ export class CineTrackPanel extends LitElement {
         void this.loadSuggestions(hass, entryId, this.history);
       }
     }
+    if (this.state === "ready" && (section === "history" || section === "requests")) {
+      const hass = this.hass;
+      const entryId = this.panel?.config?.config_entry_id;
+      if (hass && entryId) {
+        void this.loadCollectionArtwork(
+          hass, entryId,
+          section === "history" ? this.history.map((item) => item.media) : this.requests.map((item) => item.media),
+        );
+      }
+    }
     if (this.state === "ready" && section === "availability") {
       const hass = this.hass;
       const entryId = this.panel?.config?.config_entry_id;
@@ -535,7 +553,7 @@ export class CineTrackPanel extends LitElement {
   }
 
   private async refresh(): Promise<void> {
-    if (this.section === "overview" && !this.selected) {
+    if (["overview", "history", "availability", "requests"].includes(this.section) && !this.selected) {
       this.collectionArtworkRequestId++;
       this.collectionArtwork = {};
     }
@@ -573,7 +591,7 @@ export class CineTrackPanel extends LitElement {
     items: Media[],
   ): Promise<void> {
     const requestId = ++this.collectionArtworkRequestId;
-    const missingArtwork = items.filter((media) =>
+    const missingArtwork = [...new Map(items.map((media) => [media.id, media])).values()].filter((media) =>
       !Object.prototype.hasOwnProperty.call(this.collectionArtwork, media.id) &&
       media.external_ids.some((id) => id.namespace === "tmdb"),
     );
@@ -1242,6 +1260,7 @@ export class CineTrackPanel extends LitElement {
       if (requestId !== this.availabilityRequestId || !this.isConnected) return;
       this.availabilityMedia = media;
       this.availabilityState = "ready";
+      if (this.section === "availability") void this.loadCollectionArtwork(hass, entryId, media);
     } catch {
       if (requestId !== this.availabilityRequestId || !this.isConnected) return;
       this.availabilityState = "error";
@@ -1466,6 +1485,7 @@ export class CineTrackPanel extends LitElement {
   }
 
   private renderHistory() {
+    const seen = new Set<string>();
     return html`
       <cinetrack-letterboxd-import .hass=${this.hass}
         .entryId=${this.entryId} .profileId=${this.profileId}
@@ -1474,9 +1494,22 @@ export class CineTrackPanel extends LitElement {
           void this.loadWorkspace();
         }}></cinetrack-letterboxd-import>
       ${this.history.length
-        ? html`<div class="history-list">${this.history.map((item) => html`<cinetrack-viewing-row .item=${item} .busy=${this.historyBusy} @open-media=${this.onSelectMedia} @remove-viewing=${this.onHistoryRemove} @edit-viewing=${this.onHistoryEdit}></cinetrack-viewing-row>`)}</div>`
+        ? html`<div class="history-list">${this.history.map((item) => {
+          const lastLogged = !seen.has(item.media.id);
+          seen.add(item.media.id);
+          return html`<cinetrack-viewing-row .item=${item} .hass=${this.hass}
+            .posterPath=${this.collectionArtwork[item.media.id]} .lastLogged=${lastLogged}
+            .busy=${this.historyBusy} @open-media=${this.onSelectMedia} @remove-viewing=${this.onHistoryRemove} @edit-viewing=${this.onHistoryEdit}></cinetrack-viewing-row>`;
+        })}</div>`
         : html`<div class="empty">No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.</div>`}
+      ${this.renderPosterAttribution(this.history.map((item) => item.media))}
     `;
+  }
+
+  private renderPosterAttribution(items: Media[]) {
+    return items.some((media) => media.external_ids.some((id) => id.namespace === "tmdb"))
+      ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${tmdbNotice} Poster images load from TMDB's image host and may disclose your IP address to it.</p>`
+      : nothing;
   }
 
   private renderRequests() {
@@ -1539,12 +1572,13 @@ export class CineTrackPanel extends LitElement {
       ${this.requests.length
         ? html`<div class="availability-list">${this.requests.map((item) => html`
           <article class="availability-card">
+            <cinetrack-row-poster .mediaType=${item.media.media_type} .posterPath=${this.collectionArtwork[item.media.id]}></cinetrack-row-poster>
             <div>
               <button class="availability-title" @click=${() => this.openMedia(localMediaCard(item.media))}>
                 ${item.media.title}
               </button>
               <p>${item.request.request_type === "movie" ? "Movie" : "TV show"} · ${stateLabel(item.request.status)}</p>
-              <p>Created ${new Date(item.request.created_at).toLocaleString()}</p>
+              <p>Created ${formatHassDateTime(this.hass, item.request.created_at)}</p>
             </div>
             <div class="request-actions">
               <button class="action" aria-label="Refresh request for ${item.media.title}" title="Refresh request" ?disabled=${this.busy}
@@ -1555,6 +1589,7 @@ export class CineTrackPanel extends LitElement {
           </article>
         `)}</div>`
         : html`<p class="empty">No CineTrack requests yet. Search Jellyseerr or request a title from its detail page.</p>`}
+      ${this.renderPosterAttribution(this.requests.map((item) => item.media))}
     `;
   }
 
@@ -1564,7 +1599,7 @@ export class CineTrackPanel extends LitElement {
     if (check.state === "loading") return "Checking availability…";
     if (check.state === "error") return "Could not check availability";
     if (availabilityIsStale(check.availability)) {
-      return `Last checked ${new Date(check.availability.fetched_at).toLocaleString()}; refresh to confirm`;
+      return `Last checked ${formatHassDateTime(this.hass, check.availability.fetched_at)}; refresh to confirm`;
     }
     const providers = check.availability.providers;
     if (!providers.length) return `No known availability in ${check.availability.region}`;
@@ -1645,7 +1680,12 @@ export class CineTrackPanel extends LitElement {
           const hasTmdb = media.external_ids.some((id) => id.namespace === "tmdb");
           const canRefresh = check?.state === "ready";
           const forceRefresh = check?.state === "ready" || check?.state === "error";
+          const actionLabel = check?.state === "loading" ? "Checking availability"
+            : canRefresh ? "Refresh availability"
+            : check?.state === "error" ? "Retry availability"
+            : hasTmdb ? "Check availability" : "No TMDB ID";
           return html`<article class="availability-card">
+            <cinetrack-row-poster .mediaType=${media.media_type} .posterPath=${this.collectionArtwork[media.id]}></cinetrack-row-poster>
             <div>
               <button class="availability-title" @click=${() => this.openMedia(localMediaCard(media))}>${media.title}</button>
               <p>${media.media_type === "movie" ? "Movie" : "TV show"} · ${this.availabilitySummary(media, check)}</p>
@@ -1663,9 +1703,9 @@ export class CineTrackPanel extends LitElement {
                 : nothing}
               ${check?.state === "error" ? html`<p role="alert">Provider data could not be refreshed; no availability conclusion is available.</p>` : nothing}
             </div>
-            <button class="action" ?disabled=${!hasTmdb || check?.state === "loading"}
+            <button class="action" type="button" aria-label="${actionLabel} for ${media.title}" title=${actionLabel} ?disabled=${!hasTmdb || check?.state === "loading"}
               @click=${() => this.checkAvailability(media, forceRefresh)}>
-              ${check?.state === "loading" ? "Checking…" : canRefresh ? "Refresh" : hasTmdb ? "Check availability" : "No TMDB ID"}
+              <ha-icon icon=${check?.state === "loading" ? "mdi:loading" : forceRefresh ? "mdi:refresh" : "mdi:television-play"}></ha-icon>
             </button>
           </article>`;
         })}
@@ -1676,7 +1716,7 @@ export class CineTrackPanel extends LitElement {
         <a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a>
         · ${tmdbNotice} Streaming availability data provided by
         <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.
-        Availability varies by region and may be incomplete. Provider logos
+        Availability varies by region and may be incomplete. Posters and provider logos
         load from TMDB's image host and may disclose your IP address.
       </p>
     `;

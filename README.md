@@ -178,7 +178,11 @@ and sorted; details separate provider metadata from personal records. Users
 can manage memberships and ratings, record multiple viewings, update TV
 progress, and edit or remove viewing sessions. TV episode viewings do not
 count the show as watched; completed and paused statuses are not represented
-by the current domain. Refresh fetches updates from other clients, and the
+by the current domain. History, Where to Watch, and request rows show posters
+when available and retain title information when artwork cannot be loaded.
+History identifies the latest session for each title and keeps older sessions
+separate; date and time displays follow Home Assistant's user preferences.
+Refresh fetches updates from other clients, and the
 panel reloads after HA reconnects.
 Discover cards reveal quick actions on hover or keyboard focus; on touch,
 tap once to preview and again to open details. The cards can add a title to

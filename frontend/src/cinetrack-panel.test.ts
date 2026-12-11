@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CineTrackPanel } from "./cinetrack-panel";
-import { availabilityIsStale, dateTimeLocal } from "./client";
+import { availabilityIsStale, dateTimeLocal, formatHassDateTime } from "./client";
 import type { AvailabilityDetails, Hass, Media, MetadataDetails, ViewingHistoryItem } from "./client";
 import type { CineTrackMediaDetail } from "./media-detail";
 import type { CineTrackMediaTile } from "./media-tile";
 import type { CineTrackQuickLog } from "./quick-log";
+import type { CineTrackRowPoster } from "./row-poster";
 import type { CineTrackViewingRow } from "./viewing-row";
 import { themeStyles } from "./theme";
 
@@ -212,6 +213,90 @@ describe("CineTrack panel", () => {
     expect(availabilityIsStale({
       region: "NL", fetched_at: "invalid", link: null, providers: [],
     }, now)).toBe(true);
+  });
+
+  it("uses Home Assistant date order, time format and server timezone", () => {
+    const hass: Hass = {
+      ...makeHass(),
+      locale: { language: "en-US", date_format: "DMY", time_format: "24", time_zone: "server" },
+      config: { time_zone: "America/New_York" },
+    };
+    expect(formatHassDateTime(hass, "2025-01-02T15:04:00Z")).toBe("2/1/2025, 10:04");
+    expect(formatHassDateTime(hass, "2025-01-02T05:04:00Z")).toBe("2/1/2025, 00:04");
+    expect(formatHassDateTime(hass, "2025-01-02", true)).toBe("2/1/2025");
+    hass.locale = { ...hass.locale!, date_format: "YMD", time_format: "12" };
+    expect(formatHassDateTime(hass, "2025-01-02T15:04:00Z")).toBe("2025/1/2, 10:04 AM");
+  });
+
+  it("shows posters, date labels and accessible icon actions on the three list pages", async () => {
+    const film: Media = {
+      ...localMedia,
+      external_ids: [{ namespace: "tmdb", value: "42" }],
+    };
+    const series: Media = {
+      id: "series-id", title: "A series", media_type: "tv",
+      external_ids: [{ namespace: "tmdb", value: "84" }],
+    };
+    const watchedAt = "2025-01-02T15:04:00Z";
+    const viewing = {
+      id: "viewing-one", profile_id: "profile", media_id: film.id,
+      watched_at: watchedAt, created_at: watchedAt, updated_at: watchedAt,
+      notes: null, season: null, episode: null,
+    };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/history/detailed") {
+        return { items: [
+          { viewing, media: film, rating: null },
+          { viewing: { ...viewing, id: "viewing-two" }, media: film, rating: null },
+        ] };
+      }
+      if (message.type === "cinetrack/v1/media/list") return { items: [series] };
+      if (message.type === "cinetrack/v1/requests") return { items: [{
+        media: film,
+        request: { id: "request-id", request_type: "movie", status: "pending", created_at: watchedAt },
+      }] };
+      if (message.type === "cinetrack/v1/metadata/details") {
+        if (message.external_id === "84") throw new Error("TMDB unavailable");
+        return { metadata: { ...metadataDetails, summary: { ...metadataSummary, poster_path: "/film.jpg" } } };
+      }
+      return responseFor(message);
+    });
+    const hass: Hass = {
+      ...makeHass(callWS),
+      locale: { language: "en-US", date_format: "DMY", time_format: "24", time_zone: "server" },
+      config: { time_zone: "America/New_York" },
+    };
+    const panel = await mount(hass);
+    click(panel, "History");
+    await settled(panel);
+    const rows = panel.shadowRoot!.querySelectorAll<CineTrackViewingRow>("cinetrack-viewing-row");
+    await Promise.all(Array.from(rows, (row) => row.updateComplete));
+    const poster = rows[0].shadowRoot!.querySelector<CineTrackRowPoster>("cinetrack-row-poster")!;
+    await poster.updateComplete;
+    expect(poster.shadowRoot?.querySelector("img")?.getAttribute("src")).toContain("/film.jpg");
+    expect(rows[0].shadowRoot?.querySelector(".meta")?.textContent).toContain("Last logged: 2/1/2025, 10:04");
+    expect(rows[1].shadowRoot?.querySelector(".meta")?.textContent).toContain("Logged: 2/1/2025, 10:04");
+    expect(rows[0].shadowRoot?.querySelector('button[aria-label="Edit viewing of A film"] ha-icon')).not.toBeNull();
+    expect(rows[0].shadowRoot?.querySelector('button[aria-label="Remove viewing of A film"] ha-icon')).not.toBeNull();
+    expect(rows[0].shadowRoot?.querySelector("a ha-icon")).not.toBeNull();
+
+    click(panel, "Where to Watch");
+    await settled(panel);
+    const unavailablePoster = panel.shadowRoot!.querySelector<CineTrackRowPoster>(".availability-card cinetrack-row-poster")!;
+    await unavailablePoster.updateComplete;
+    expect(unavailablePoster.shadowRoot?.querySelector("img")).toBeNull();
+    expect(unavailablePoster.shadowRoot?.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:television");
+    expect(panel.shadowRoot?.querySelector('button[aria-label="Check availability for A series"] ha-icon')).not.toBeNull();
+
+    click(panel, "Requests");
+    await settled(panel);
+    expect(panel.shadowRoot?.querySelector(".availability-card p:nth-of-type(2)")?.textContent)
+      .toContain("Created 2/1/2025, 10:04");
+    const requestPoster = panel.shadowRoot!.querySelector<CineTrackRowPoster>(".availability-card cinetrack-row-poster")!;
+    await requestPoster.updateComplete;
+    expect(requestPoster.shadowRoot?.querySelector("img")?.getAttribute("src")).toContain("/film.jpg");
+    expect(panel.shadowRoot?.querySelector('button[aria-label="Refresh request for A film"] ha-icon')).not.toBeNull();
+    expect(panel.shadowRoot?.querySelector('button[aria-label="Delete request for A film"] ha-icon')).not.toBeNull();
   });
 
   it("uses the HA connection and shows real overview and library data", async () => {
