@@ -307,6 +307,9 @@ Please check existing issues before opening a new one. When reporting a problem,
 
 ## Credits
 
+I'm primarily a C# developer, not a Python or TypeScript developer. I use AI
+to help set up and maintain CineTrack.
+
 CineTrack uses the following independent services:
 
 - [The Movie Database (TMDB)](https://www.themoviedb.org/) – Movie and TV metadata, discovery and artwork.

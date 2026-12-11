@@ -2588,6 +2588,7 @@ class $e extends S {
         <article class="credit-card">
           <h2>CineTrack on GitHub</h2>
           <p>Explore the project, report issues, or suggest improvements.</p>
+          <p>I'm primarily a C# developer, not a Python or TypeScript developer. I use AI to help set up and maintain CineTrack.</p>
           <a href="https://github.com/rick2909/CineTrack" target="_blank" rel="noopener noreferrer">CineTrack repository</a>
           <a href="https://github.com/rick2909/CineTrack/issues" target="_blank" rel="noopener noreferrer">Report an issue or request a feature</a>
         </article>
