@@ -423,7 +423,8 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 Streaming availability data is powered by [JustWatch](https://www.justwatch.com/).
 Jellyseerr and Letterboxd are independent services.
 
-No license file is currently present. The repository owner must choose and add
-a license before publishing a first release; no open-source license is implied.
+CineTrack's source code is licensed under the [MIT License](LICENSE). Provider
+trademarks, data and third-party artwork may be subject to separate terms; the
+MIT license does not grant rights to those materials.
 The [changelog](CHANGELOG.md) and [release checklist](docs/release-readiness.md)
 track the outstanding work.

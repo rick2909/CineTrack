@@ -76,8 +76,9 @@ published release, or GitHub Actions has passed validation.
 
 ## Requires manual action by repository owner
 
-- [ ] Choose and add a license. No repository license file was found; do not
-      assume an open-source license or redistribute under an invented one.
+- [x] Add the MIT License for CineTrack's source code. Review provider and
+      artwork terms separately; the project license does not grant rights to
+      third-party materials.
 - [ ] Add a GitHub repository description and topics. Issues are enabled and
       the repository is public.
 - [ ] Review the substantial difference between the current `beta-1` branch
