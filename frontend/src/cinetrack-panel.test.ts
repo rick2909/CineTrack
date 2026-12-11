@@ -250,7 +250,7 @@ describe("CineTrack panel", () => {
           { viewing: { ...viewing, id: "viewing-two" }, media: film, rating: null },
         ] };
       }
-      if (message.type === "cinetrack/v1/media/list") return { items: [series] };
+      if (message.type === "cinetrack/v1/library") return { items: [series] };
       if (message.type === "cinetrack/v1/requests") return { items: [{
         media: film,
         request: { id: "request-id", request_type: "movie", status: "pending", created_at: watchedAt },
@@ -286,7 +286,7 @@ describe("CineTrack panel", () => {
     await unavailablePoster.updateComplete;
     expect(unavailablePoster.shadowRoot?.querySelector("img")).toBeNull();
     expect(unavailablePoster.shadowRoot?.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:television");
-    expect(panel.shadowRoot?.querySelector('button[aria-label="Check availability for A series"] ha-icon')).not.toBeNull();
+    expect(panel.shadowRoot?.querySelector('button[aria-label="Refresh availability for A series"] ha-icon')).not.toBeNull();
 
     click(panel, "Requests");
     await settled(panel);
@@ -1122,23 +1122,17 @@ describe("CineTrack panel", () => {
     expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/media/lookup")).toHaveLength(2);
   });
 
-  it("checks local availability on demand and filters by subscription match", async () => {
+  it("checks availability automatically and shows only matching subscriptions", async () => {
     const film: Media = {
       ...localMedia,
       external_ids: [{ namespace: "tmdb", value: "42" }],
     };
     const callWS = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === "cinetrack/v1/media/list") return { items: [film] };
+      if (message.type === "cinetrack/v1/library") return { items: [film] };
       return responseFor(message);
     });
     const panel = await mount(makeHass(callWS));
     click(panel, "Where to Watch");
-    await settled(panel);
-    expect(panel.shadowRoot?.textContent).toContain("Availability not yet checked");
-    const check = panel.shadowRoot?.querySelector<HTMLButtonElement>(
-      ".availability-card button.action",
-    );
-    check?.click();
     await settled(panel);
     expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
       type: "cinetrack/v1/metadata/availability",
@@ -1148,14 +1142,94 @@ describe("CineTrack panel", () => {
       refresh: false,
     }));
     expect(panel.shadowRoot?.textContent).toContain("Available through your subscription");
+    expect(panel.shadowRoot?.querySelector(".provider-list")?.textContent).toContain("Stream");
+    expect(panel.shadowRoot?.querySelector(".provider-list")?.textContent).not.toContain("Other subscription");
+    expect(panel.shadowRoot?.querySelector(".provider-list")?.textContent).not.toContain("Free channel");
+    expect(panel.shadowRoot?.querySelector(".provider-list")?.textContent).not.toContain("Store");
 
     const filter = panel.shadowRoot?.querySelector<HTMLSelectElement>(".toolbar select");
-    for (const value of ["my-subscriptions", "other-subscriptions", "free", "transactional"]) {
-      filter!.value = value;
-      filter!.dispatchEvent(new Event("change", { bubbles: true }));
-      await settled(panel);
-      expect(panel.shadowRoot?.querySelector(".availability-card")).not.toBeNull();
-    }
+    filter!.value = "my-subscriptions";
+    filter!.dispatchEvent(new Event("change", { bubbles: true }));
+    await settled(panel);
+    expect(panel.shadowRoot?.querySelector(".availability-card")).not.toBeNull();
+    filter!.value = "no-matching";
+    filter!.dispatchEvent(new Event("change", { bubbles: true }));
+    await settled(panel);
+    expect(panel.shadowRoot?.querySelector(".availability-card")).toBeNull();
+  });
+
+  it("uses only collections and active requests and distinguishes server and request states", async () => {
+    const film: Media = { ...localMedia, external_ids: [{ namespace: "tmdb", value: "42" }] };
+    const show: Media = { id: "show", title: "Series", media_type: "tv", external_ids: [{ namespace: "tmdb", value: "43" }] };
+    const requested: Media = { id: "requested", title: "Requested", media_type: "movie", external_ids: [{ namespace: "tmdb", value: "44" }] };
+    const orphan: Media = { id: "orphan", title: "Deleted request", media_type: "movie", external_ids: [{ namespace: "tmdb", value: "45" }] };
+    const declined: Media = { id: "declined", title: "Declined", media_type: "movie", external_ids: [{ namespace: "tmdb", value: "46" }] };
+    let active = true;
+    let failed = true;
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/library") return { items: [film] };
+      if (message.type === "cinetrack/v1/watchlist") return { items: [film, show] };
+      if (message.type === "cinetrack/v1/media/list") return { items: [film, show, requested, orphan, declined] };
+      if (message.type === "cinetrack/v1/requests") return { items: [
+        ...(active ? [{ media: requested, request: { id: "request-id", status: "pending" } }] : []),
+        { media: declined, request: { id: "declined-id", status: "declined" } },
+      ] };
+      if (message.type === "cinetrack/v1/metadata/availability" && message.external_id === "43" && failed) {
+        throw new Error("TMDB unavailable");
+      }
+      if (message.type === "cinetrack/v1/metadata/availability" && message.external_id === "44") {
+        return { availability: {
+          region: "NL", fetched_at: new Date().toISOString(), link: null,
+          providers: [{ provider_id: 9, name: "Other", categories: ["subscription"], included_in_subscription: false }],
+        } };
+      }
+      if (message.type === "cinetrack/v1/jellyseerr/status") {
+        if (message.external_id === "43" && failed) throw new Error("Jellyseerr unavailable");
+        return { status: {
+          configured: true,
+          library_status: message.external_id === "42" ? "available" : message.external_id === "44" ? "partially_available" : "not_found",
+          request_status: message.external_id === "44" ? "pending" : null,
+        } };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    click(panel, "Where to Watch");
+    await settled(panel);
+    const rows = Array.from(panel.shadowRoot!.querySelectorAll<HTMLElement>(".availability-card"));
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => row.querySelector(".availability-title")?.textContent?.trim()))
+      .toEqual(["A film", "Series", "Requested"]);
+    expect(rows[0].querySelector(".availability-badge")?.textContent).toContain("Available on media server");
+    expect(rows[0].querySelector('.availability-badge ha-icon')?.getAttribute("icon")).toBe("mdi:play-network-outline");
+    expect(rows[1].textContent).toContain("Could not check availability");
+    expect(rows[1].textContent).toContain("Jellyseerr status unavailable");
+    expect(rows[2].querySelector(".availability-badge")?.textContent).toContain("Jellyseerr request: pending");
+    expect(rows[2].querySelector('.availability-badge ha-icon')?.getAttribute("icon")).toBe("mdi:download-outline");
+    expect(rows[2].textContent).toContain("Partially available on media server");
+    expect(rows[2].textContent).toContain("No matching subscriptions in NL");
+    expect(rows[2].textContent).not.toContain("Other");
+    expect(callWS).not.toHaveBeenCalledWith(expect.objectContaining({ type: "cinetrack/v1/media/list" }));
+
+    const filter = panel.shadowRoot!.querySelector<HTMLSelectElement>(".toolbar select")!;
+    filter.value = "no-matching";
+    filter.dispatchEvent(new Event("change", { bubbles: true }));
+    await settled(panel);
+    expect(panel.shadowRoot?.querySelectorAll(".availability-card")).toHaveLength(1);
+    expect(panel.shadowRoot?.querySelector(".availability-card")?.textContent).toContain("Requested");
+    filter.value = "all";
+    filter.dispatchEvent(new Event("change", { bubbles: true }));
+    await settled(panel);
+
+    failed = false;
+    panel.shadowRoot!.querySelectorAll<HTMLButtonElement>(".availability-card .action")[1].click();
+    await settled(panel);
+    expect(panel.shadowRoot?.textContent).not.toContain("Jellyseerr status unavailable");
+    active = false;
+    panel.shadowRoot!.querySelector<HTMLButtonElement>(".refresh")!.click();
+    await settled(panel);
+    expect(panel.shadowRoot?.querySelectorAll(".availability-card")).toHaveLength(2);
+    expect(panel.shadowRoot?.textContent).not.toContain("Requested");
   });
 
   it("sets a personal rating through the tracking API", async () => {

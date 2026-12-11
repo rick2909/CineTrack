@@ -77,12 +77,13 @@ cache keys include media type, TMDB ID and region; manual refresh bypasses it.
 Restart, unload or credential replacement clears the cache. Expired data is
 not shown as current when TMDB is unavailable.
 
-The Where to Watch view lists local titles and checks availability on request;
-details check it when opened. Results distinguish subscriptions, free, free
-with ads, rent and buy. Only subscription-category listings can match a
-configured subscription; rent/buy never count as included. Missing regional
-listings are shown as “No known availability,” and provider errors remain
-errors. Stale results are labelled until refreshed. The Where to Watch view
+The Where to Watch view lists titles in the library, watchlist, or an active
+request, and checks their availability automatically. It displays only
+configured subscription matches; rent/buy never count as included. Requests
+and media-server availability reported by Jellyseerr have separate indicators.
+Removing a request does not delete personal tracking data; a title disappears
+from this view when it is no longer in any of those lists. Provider errors
+remain visible, and stale results are labelled until refreshed. The view
 links to the TMDB watch URL supplied by the API; CineTrack does not invent playback links or
 scrape streaming services. TMDB watch-provider data is powered by JustWatch,
 and the UI attributes and links to JustWatch. Availability remains advisory
@@ -202,10 +203,9 @@ The detail view uses available artwork for a theme-aware backdrop and keeps
 library and watchlist actions near the title; missing artwork or provider
 metadata does not prevent local tracking.
 
-Where to Watch filters local titles by configured-subscription matches, other
-subscription services, free/ad-supported offers, rental/purchase, no known
-availability, and not-yet-checked titles. Provider data is separate from the
-personal tracking Store. Change the region and subscriptions through
+Where to Watch filters selected titles by configured-subscription matches,
+no matching subscriptions, or failed availability checks. Provider data is
+separate from the personal tracking Store. Change the region and subscriptions through
 **Settings > Devices & services > CineTrack > Configure**.
 
 TMDB poster, backdrop, and provider-logo images are requested directly from

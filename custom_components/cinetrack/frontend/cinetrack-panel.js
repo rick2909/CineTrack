@@ -1,13 +1,13 @@
 var kt = Object.defineProperty;
-var St = (o, i, t) => i in o ? kt(o, i, { enumerable: !0, configurable: !0, writable: !0, value: t }) : o[i] = t;
-var b = (o, i, t) => St(o, typeof i != "symbol" ? i + "" : i, t);
+var St = (n, i, t) => i in n ? kt(n, i, { enumerable: !0, configurable: !0, writable: !0, value: t }) : n[i] = t;
+var f = (n, i, t) => St(n, typeof i != "symbol" ? i + "" : i, t);
 /**
  * @license
  * Copyright 2019 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const Y = globalThis, $e = Y.ShadowRoot && (Y.ShadyCSS === void 0 || Y.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, xe = Symbol(), tt = /* @__PURE__ */ new WeakMap();
-let gt = class {
+const Y = globalThis, $e = Y.ShadowRoot && (Y.ShadyCSS === void 0 || Y.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, xe = Symbol(), et = /* @__PURE__ */ new WeakMap();
+let yt = class {
   constructor(i, t, e) {
     if (this._$cssResult$ = !0, e !== xe) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
     this.cssText = i, this.t = t;
@@ -17,7 +17,7 @@ let gt = class {
     const t = this.t;
     if ($e && i === void 0) {
       const e = t !== void 0 && t.length === 1;
-      e && (i = tt.get(t)), i === void 0 && ((this.o = i = new CSSStyleSheet()).replaceSync(this.cssText), e && tt.set(t, i));
+      e && (i = et.get(t)), i === void 0 && ((this.o = i = new CSSStyleSheet()).replaceSync(this.cssText), e && et.set(t, i));
     }
     return i;
   }
@@ -25,58 +25,58 @@ let gt = class {
     return this.cssText;
   }
 };
-const At = (o) => new gt(typeof o == "string" ? o : o + "", void 0, xe), T = (o, ...i) => {
-  const t = o.length === 1 ? o[0] : i.reduce((e, s, a) => e + ((r) => {
+const At = (n) => new yt(typeof n == "string" ? n : n + "", void 0, xe), T = (n, ...i) => {
+  const t = n.length === 1 ? n[0] : i.reduce((e, a, s) => e + ((r) => {
     if (r._$cssResult$ === !0) return r.cssText;
     if (typeof r == "number") return r;
     throw Error("Value passed to 'css' function must be a 'css' function result: " + r + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
-  })(s) + o[a + 1], o[0]);
-  return new gt(t, o, xe);
-}, qt = (o, i) => {
-  if ($e) o.adoptedStyleSheets = i.map((t) => t instanceof CSSStyleSheet ? t : t.styleSheet);
+  })(a) + n[s + 1], n[0]);
+  return new yt(t, n, xe);
+}, qt = (n, i) => {
+  if ($e) n.adoptedStyleSheets = i.map((t) => t instanceof CSSStyleSheet ? t : t.styleSheet);
   else for (const t of i) {
-    const e = document.createElement("style"), s = Y.litNonce;
-    s !== void 0 && e.setAttribute("nonce", s), e.textContent = t.cssText, o.appendChild(e);
+    const e = document.createElement("style"), a = Y.litNonce;
+    a !== void 0 && e.setAttribute("nonce", a), e.textContent = t.cssText, n.appendChild(e);
   }
-}, it = $e ? (o) => o : (o) => o instanceof CSSStyleSheet ? ((i) => {
+}, tt = $e ? (n) => n : (n) => n instanceof CSSStyleSheet ? ((i) => {
   let t = "";
   for (const e of i.cssRules) t += e.cssText;
   return At(t);
-})(o) : o;
+})(n) : n;
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const { is: Ct, defineProperty: It, getOwnPropertyDescriptor: Tt, getOwnPropertyNames: Mt, getOwnPropertySymbols: Et, getPrototypeOf: Rt } = Object, I = globalThis, st = I.trustedTypes, Dt = st ? st.emptyScript : "", se = I.reactiveElementPolyfillSupport, O = (o, i) => o, ue = { toAttribute(o, i) {
+const { is: Ct, defineProperty: It, getOwnPropertyDescriptor: Tt, getOwnPropertyNames: Mt, getOwnPropertySymbols: Et, getPrototypeOf: Rt } = Object, I = globalThis, it = I.trustedTypes, Dt = it ? it.emptyScript : "", ae = I.reactiveElementPolyfillSupport, U = (n, i) => n, ue = { toAttribute(n, i) {
   switch (i) {
     case Boolean:
-      o = o ? Dt : null;
+      n = n ? Dt : null;
       break;
     case Object:
     case Array:
-      o = o == null ? o : JSON.stringify(o);
+      n = n == null ? n : JSON.stringify(n);
   }
-  return o;
-}, fromAttribute(o, i) {
-  let t = o;
+  return n;
+}, fromAttribute(n, i) {
+  let t = n;
   switch (i) {
     case Boolean:
-      t = o !== null;
+      t = n !== null;
       break;
     case Number:
-      t = o === null ? null : Number(o);
+      t = n === null ? null : Number(n);
       break;
     case Object:
     case Array:
       try {
-        t = JSON.parse(o);
+        t = JSON.parse(n);
       } catch {
         t = null;
       }
   }
   return t;
-} }, bt = (o, i) => !Ct(o, i), at = { attribute: !0, type: String, converter: ue, reflect: !1, useDefault: !1, hasChanged: bt };
+} }, bt = (n, i) => !Ct(n, i), at = { attribute: !0, type: String, converter: ue, reflect: !1, useDefault: !1, hasChanged: bt };
 Symbol.metadata ?? (Symbol.metadata = Symbol("metadata")), I.litPropertyMetadata ?? (I.litPropertyMetadata = /* @__PURE__ */ new WeakMap());
 let L = class extends HTMLElement {
   static addInitializer(i) {
@@ -87,44 +87,44 @@ let L = class extends HTMLElement {
   }
   static createProperty(i, t = at) {
     if (t.state && (t.attribute = !1), this._$Ei(), this.prototype.hasOwnProperty(i) && ((t = Object.create(t)).wrapped = !0), this.elementProperties.set(i, t), !t.noAccessor) {
-      const e = Symbol(), s = this.getPropertyDescriptor(i, e, t);
-      s !== void 0 && It(this.prototype, i, s);
+      const e = Symbol(), a = this.getPropertyDescriptor(i, e, t);
+      a !== void 0 && It(this.prototype, i, a);
     }
   }
   static getPropertyDescriptor(i, t, e) {
-    const { get: s, set: a } = Tt(this.prototype, i) ?? { get() {
+    const { get: a, set: s } = Tt(this.prototype, i) ?? { get() {
       return this[t];
     }, set(r) {
       this[t] = r;
     } };
-    return { get: s, set(r) {
-      const n = s == null ? void 0 : s.call(this);
-      a == null || a.call(this, r), this.requestUpdate(i, n, e);
+    return { get: a, set(r) {
+      const o = a == null ? void 0 : a.call(this);
+      s == null || s.call(this, r), this.requestUpdate(i, o, e);
     }, configurable: !0, enumerable: !0 };
   }
   static getPropertyOptions(i) {
     return this.elementProperties.get(i) ?? at;
   }
   static _$Ei() {
-    if (this.hasOwnProperty(O("elementProperties"))) return;
+    if (this.hasOwnProperty(U("elementProperties"))) return;
     const i = Rt(this);
     i.finalize(), i.l !== void 0 && (this.l = [...i.l]), this.elementProperties = new Map(i.elementProperties);
   }
   static finalize() {
-    if (this.hasOwnProperty(O("finalized"))) return;
-    if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(O("properties"))) {
+    if (this.hasOwnProperty(U("finalized"))) return;
+    if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(U("properties"))) {
       const t = this.properties, e = [...Mt(t), ...Et(t)];
-      for (const s of e) this.createProperty(s, t[s]);
+      for (const a of e) this.createProperty(a, t[a]);
     }
     const i = this[Symbol.metadata];
     if (i !== null) {
       const t = litPropertyMetadata.get(i);
-      if (t !== void 0) for (const [e, s] of t) this.elementProperties.set(e, s);
+      if (t !== void 0) for (const [e, a] of t) this.elementProperties.set(e, a);
     }
     this._$Eh = /* @__PURE__ */ new Map();
     for (const [t, e] of this.elementProperties) {
-      const s = this._$Eu(t, e);
-      s !== void 0 && this._$Eh.set(s, t);
+      const a = this._$Eu(t, e);
+      a !== void 0 && this._$Eh.set(a, t);
     }
     this.elementStyles = this.finalizeStyles(this.styles);
   }
@@ -132,8 +132,8 @@ let L = class extends HTMLElement {
     const t = [];
     if (Array.isArray(i)) {
       const e = new Set(i.flat(1 / 0).reverse());
-      for (const s of e) t.unshift(it(s));
-    } else i !== void 0 && t.push(it(i));
+      for (const a of e) t.unshift(tt(a));
+    } else i !== void 0 && t.push(tt(i));
     return t;
   }
   static _$Eu(i, t) {
@@ -184,34 +184,34 @@ let L = class extends HTMLElement {
     this._$AK(i, e);
   }
   _$ET(i, t) {
-    var a;
-    const e = this.constructor.elementProperties.get(i), s = this.constructor._$Eu(i, e);
-    if (s !== void 0 && e.reflect === !0) {
-      const r = (((a = e.converter) == null ? void 0 : a.toAttribute) !== void 0 ? e.converter : ue).toAttribute(t, e.type);
-      this._$Em = i, r == null ? this.removeAttribute(s) : this.setAttribute(s, r), this._$Em = null;
+    var s;
+    const e = this.constructor.elementProperties.get(i), a = this.constructor._$Eu(i, e);
+    if (a !== void 0 && e.reflect === !0) {
+      const r = (((s = e.converter) == null ? void 0 : s.toAttribute) !== void 0 ? e.converter : ue).toAttribute(t, e.type);
+      this._$Em = i, r == null ? this.removeAttribute(a) : this.setAttribute(a, r), this._$Em = null;
     }
   }
   _$AK(i, t) {
-    var a, r;
-    const e = this.constructor, s = e._$Eh.get(i);
-    if (s !== void 0 && this._$Em !== s) {
-      const n = e.getPropertyOptions(s), c = typeof n.converter == "function" ? { fromAttribute: n.converter } : ((a = n.converter) == null ? void 0 : a.fromAttribute) !== void 0 ? n.converter : ue;
-      this._$Em = s;
-      const u = c.fromAttribute(t, n.type);
-      this[s] = u ?? ((r = this._$Ej) == null ? void 0 : r.get(s)) ?? u, this._$Em = null;
+    var s, r;
+    const e = this.constructor, a = e._$Eh.get(i);
+    if (a !== void 0 && this._$Em !== a) {
+      const o = e.getPropertyOptions(a), d = typeof o.converter == "function" ? { fromAttribute: o.converter } : ((s = o.converter) == null ? void 0 : s.fromAttribute) !== void 0 ? o.converter : ue;
+      this._$Em = a;
+      const u = d.fromAttribute(t, o.type);
+      this[a] = u ?? ((r = this._$Ej) == null ? void 0 : r.get(a)) ?? u, this._$Em = null;
     }
   }
-  requestUpdate(i, t, e, s = !1, a) {
+  requestUpdate(i, t, e, a = !1, s) {
     var r;
     if (i !== void 0) {
-      const n = this.constructor;
-      if (s === !1 && (a = this[i]), e ?? (e = n.getPropertyOptions(i)), !((e.hasChanged ?? bt)(a, t) || e.useDefault && e.reflect && a === ((r = this._$Ej) == null ? void 0 : r.get(i)) && !this.hasAttribute(n._$Eu(i, e)))) return;
+      const o = this.constructor;
+      if (a === !1 && (s = this[i]), e ?? (e = o.getPropertyOptions(i)), !((e.hasChanged ?? bt)(s, t) || e.useDefault && e.reflect && s === ((r = this._$Ej) == null ? void 0 : r.get(i)) && !this.hasAttribute(o._$Eu(i, e)))) return;
       this.C(i, t, e);
     }
     this.isUpdatePending === !1 && (this._$ES = this._$EP());
   }
-  C(i, t, { useDefault: e, reflect: s, wrapped: a }, r) {
-    e && !(this._$Ej ?? (this._$Ej = /* @__PURE__ */ new Map())).has(i) && (this._$Ej.set(i, r ?? t ?? this[i]), a !== !0 || r !== void 0) || (this._$AL.has(i) || (this.hasUpdated || e || (t = void 0), this._$AL.set(i, t)), s === !0 && this._$Em !== i && (this._$Eq ?? (this._$Eq = /* @__PURE__ */ new Set())).add(i));
+  C(i, t, { useDefault: e, reflect: a, wrapped: s }, r) {
+    e && !(this._$Ej ?? (this._$Ej = /* @__PURE__ */ new Map())).has(i) && (this._$Ej.set(i, r ?? t ?? this[i]), s !== !0 || r !== void 0) || (this._$AL.has(i) || (this.hasUpdated || e || (t = void 0), this._$AL.set(i, t)), a === !0 && this._$Em !== i && (this._$Eq ?? (this._$Eq = /* @__PURE__ */ new Set())).add(i));
   }
   async _$EP() {
     this.isUpdatePending = !0;
@@ -231,24 +231,24 @@ let L = class extends HTMLElement {
     if (!this.isUpdatePending) return;
     if (!this.hasUpdated) {
       if (this.renderRoot ?? (this.renderRoot = this.createRenderRoot()), this._$Ep) {
-        for (const [a, r] of this._$Ep) this[a] = r;
+        for (const [s, r] of this._$Ep) this[s] = r;
         this._$Ep = void 0;
       }
-      const s = this.constructor.elementProperties;
-      if (s.size > 0) for (const [a, r] of s) {
-        const { wrapped: n } = r, c = this[a];
-        n !== !0 || this._$AL.has(a) || c === void 0 || this.C(a, void 0, r, c);
+      const a = this.constructor.elementProperties;
+      if (a.size > 0) for (const [s, r] of a) {
+        const { wrapped: o } = r, d = this[s];
+        o !== !0 || this._$AL.has(s) || d === void 0 || this.C(s, void 0, r, d);
       }
     }
     let i = !1;
     const t = this._$AL;
     try {
-      i = this.shouldUpdate(t), i ? (this.willUpdate(t), (e = this._$EO) == null || e.forEach((s) => {
-        var a;
-        return (a = s.hostUpdate) == null ? void 0 : a.call(s);
+      i = this.shouldUpdate(t), i ? (this.willUpdate(t), (e = this._$EO) == null || e.forEach((a) => {
+        var s;
+        return (s = a.hostUpdate) == null ? void 0 : s.call(a);
       }), this.update(t)) : this._$EM();
-    } catch (s) {
-      throw i = !1, this._$EM(), s;
+    } catch (a) {
+      throw i = !1, this._$EM(), a;
     }
     i && this._$AE(t);
   }
@@ -257,8 +257,8 @@ let L = class extends HTMLElement {
   _$AE(i) {
     var t;
     (t = this._$EO) == null || t.forEach((e) => {
-      var s;
-      return (s = e.hostUpdated) == null ? void 0 : s.call(e);
+      var a;
+      return (a = e.hostUpdated) == null ? void 0 : a.call(e);
     }), this.hasUpdated || (this.hasUpdated = !0, this.firstUpdated(i)), this.updated(i);
   }
   _$EM() {
@@ -281,74 +281,74 @@ let L = class extends HTMLElement {
   firstUpdated(i) {
   }
 };
-L.elementStyles = [], L.shadowRootOptions = { mode: "open" }, L[O("elementProperties")] = /* @__PURE__ */ new Map(), L[O("finalized")] = /* @__PURE__ */ new Map(), se == null || se({ ReactiveElement: L }), (I.reactiveElementVersions ?? (I.reactiveElementVersions = [])).push("2.1.2");
+L.elementStyles = [], L.shadowRootOptions = { mode: "open" }, L[U("elementProperties")] = /* @__PURE__ */ new Map(), L[U("finalized")] = /* @__PURE__ */ new Map(), ae == null || ae({ ReactiveElement: L }), (I.reactiveElementVersions ?? (I.reactiveElementVersions = [])).push("2.1.2");
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const H = globalThis, rt = (o) => o, X = H.trustedTypes, ot = X ? X.createPolicy("lit-html", { createHTML: (o) => o }) : void 0, ft = "$lit$", C = `lit$${Math.random().toFixed(9).slice(2)}$`, wt = "?" + C, Lt = `<${wt}>`, D = document, B = () => D.createComment(""), N = (o) => o === null || typeof o != "object" && typeof o != "function", _e = Array.isArray, Pt = (o) => _e(o) || typeof (o == null ? void 0 : o[Symbol.iterator]) == "function", ae = `[ 	
-\f\r]`, j = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, nt = /-->/g, lt = />/g, M = RegExp(`>|${ae}(?:([^\\s"'>=/]+)(${ae}*=${ae}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), ct = /'/g, dt = /"/g, $t = /^(?:script|style|textarea|title)$/i, zt = (o) => (i, ...t) => ({ _$litType$: o, strings: i, values: t }), l = zt(1), P = Symbol.for("lit-noChange"), h = Symbol.for("lit-nothing"), ht = /* @__PURE__ */ new WeakMap(), E = D.createTreeWalker(D, 129);
-function xt(o, i) {
-  if (!_e(o) || !o.hasOwnProperty("raw")) throw Error("invalid template strings array");
-  return ot !== void 0 ? ot.createHTML(i) : i;
+const W = globalThis, st = (n) => n, X = W.trustedTypes, rt = X ? X.createPolicy("lit-html", { createHTML: (n) => n }) : void 0, gt = "$lit$", C = `lit$${Math.random().toFixed(9).slice(2)}$`, ft = "?" + C, Pt = `<${ft}>`, P = document, N = () => P.createComment(""), V = (n) => n === null || typeof n != "object" && typeof n != "function", _e = Array.isArray, Lt = (n) => _e(n) || typeof (n == null ? void 0 : n[Symbol.iterator]) == "function", se = `[ 	
+\f\r]`, O = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ot = /-->/g, nt = />/g, M = RegExp(`>|${se}(?:([^\\s"'>=/]+)(${se}*=${se}*(?:[^ 	
+\f\r"'\`<>=]|("|')|))|$)`, "g"), lt = /'/g, ct = /"/g, wt = /^(?:script|style|textarea|title)$/i, zt = (n) => (i, ...t) => ({ _$litType$: n, strings: i, values: t }), l = zt(1), z = Symbol.for("lit-noChange"), h = Symbol.for("lit-nothing"), dt = /* @__PURE__ */ new WeakMap(), E = P.createTreeWalker(P, 129);
+function $t(n, i) {
+  if (!_e(n) || !n.hasOwnProperty("raw")) throw Error("invalid template strings array");
+  return rt !== void 0 ? rt.createHTML(i) : i;
 }
-const jt = (o, i) => {
-  const t = o.length - 1, e = [];
-  let s, a = i === 2 ? "<svg>" : i === 3 ? "<math>" : "", r = j;
-  for (let n = 0; n < t; n++) {
-    const c = o[n];
-    let u, p, d = -1, y = 0;
-    for (; y < c.length && (r.lastIndex = y, p = r.exec(c), p !== null); ) y = r.lastIndex, r === j ? p[1] === "!--" ? r = nt : p[1] !== void 0 ? r = lt : p[2] !== void 0 ? ($t.test(p[2]) && (s = RegExp("</" + p[2], "g")), r = M) : p[3] !== void 0 && (r = M) : r === M ? p[0] === ">" ? (r = s ?? j, d = -1) : p[1] === void 0 ? d = -2 : (d = r.lastIndex - p[2].length, u = p[1], r = p[3] === void 0 ? M : p[3] === '"' ? dt : ct) : r === dt || r === ct ? r = M : r === nt || r === lt ? r = j : (r = M, s = void 0);
-    const f = r === M && o[n + 1].startsWith("/>") ? " " : "";
-    a += r === j ? c + Lt : d >= 0 ? (e.push(u), c.slice(0, d) + ft + c.slice(d) + C + f) : c + C + (d === -2 ? n : f);
+const jt = (n, i) => {
+  const t = n.length - 1, e = [];
+  let a, s = i === 2 ? "<svg>" : i === 3 ? "<math>" : "", r = O;
+  for (let o = 0; o < t; o++) {
+    const d = n[o];
+    let u, p, c = -1, v = 0;
+    for (; v < d.length && (r.lastIndex = v, p = r.exec(d), p !== null); ) v = r.lastIndex, r === O ? p[1] === "!--" ? r = ot : p[1] !== void 0 ? r = nt : p[2] !== void 0 ? (wt.test(p[2]) && (a = RegExp("</" + p[2], "g")), r = M) : p[3] !== void 0 && (r = M) : r === M ? p[0] === ">" ? (r = a ?? O, c = -1) : p[1] === void 0 ? c = -2 : (c = r.lastIndex - p[2].length, u = p[1], r = p[3] === void 0 ? M : p[3] === '"' ? ct : lt) : r === ct || r === lt ? r = M : r === ot || r === nt ? r = O : (r = M, a = void 0);
+    const g = r === M && n[o + 1].startsWith("/>") ? " " : "";
+    s += r === O ? d + Pt : c >= 0 ? (e.push(u), d.slice(0, c) + gt + d.slice(c) + C + g) : d + C + (c === -2 ? o : g);
   }
-  return [xt(o, a + (o[t] || "<?>") + (i === 2 ? "</svg>" : i === 3 ? "</math>" : "")), e];
+  return [$t(n, s + (n[t] || "<?>") + (i === 2 ? "</svg>" : i === 3 ? "</math>" : "")), e];
 };
-class V {
+class J {
   constructor({ strings: i, _$litType$: t }, e) {
-    let s;
+    let a;
     this.parts = [];
-    let a = 0, r = 0;
-    const n = i.length - 1, c = this.parts, [u, p] = jt(i, t);
-    if (this.el = V.createElement(u, e), E.currentNode = this.el.content, t === 2 || t === 3) {
-      const d = this.el.content.firstChild;
-      d.replaceWith(...d.childNodes);
+    let s = 0, r = 0;
+    const o = i.length - 1, d = this.parts, [u, p] = jt(i, t);
+    if (this.el = J.createElement(u, e), E.currentNode = this.el.content, t === 2 || t === 3) {
+      const c = this.el.content.firstChild;
+      c.replaceWith(...c.childNodes);
     }
-    for (; (s = E.nextNode()) !== null && c.length < n; ) {
-      if (s.nodeType === 1) {
-        if (s.hasAttributes()) for (const d of s.getAttributeNames()) if (d.endsWith(ft)) {
-          const y = p[r++], f = s.getAttribute(d).split(C), g = /([.?@])?(.*)/.exec(y);
-          c.push({ type: 1, index: a, name: g[2], strings: f, ctor: g[1] === "." ? Ht : g[1] === "?" ? Ut : g[1] === "@" ? Wt : te }), s.removeAttribute(d);
-        } else d.startsWith(C) && (c.push({ type: 6, index: a }), s.removeAttribute(d));
-        if ($t.test(s.tagName)) {
-          const d = s.textContent.split(C), y = d.length - 1;
-          if (y > 0) {
-            s.textContent = X ? X.emptyScript : "";
-            for (let f = 0; f < y; f++) s.append(d[f], B()), E.nextNode(), c.push({ type: 2, index: ++a });
-            s.append(d[y], B());
+    for (; (a = E.nextNode()) !== null && d.length < o; ) {
+      if (a.nodeType === 1) {
+        if (a.hasAttributes()) for (const c of a.getAttributeNames()) if (c.endsWith(gt)) {
+          const v = p[r++], g = a.getAttribute(c).split(C), b = /([.?@])?(.*)/.exec(v);
+          d.push({ type: 1, index: s, name: b[2], strings: g, ctor: b[1] === "." ? Ht : b[1] === "?" ? Ut : b[1] === "@" ? Wt : te }), a.removeAttribute(c);
+        } else c.startsWith(C) && (d.push({ type: 6, index: s }), a.removeAttribute(c));
+        if (wt.test(a.tagName)) {
+          const c = a.textContent.split(C), v = c.length - 1;
+          if (v > 0) {
+            a.textContent = X ? X.emptyScript : "";
+            for (let g = 0; g < v; g++) a.append(c[g], N()), E.nextNode(), d.push({ type: 2, index: ++s });
+            a.append(c[v], N());
           }
         }
-      } else if (s.nodeType === 8) if (s.data === wt) c.push({ type: 2, index: a });
+      } else if (a.nodeType === 8) if (a.data === ft) d.push({ type: 2, index: s });
       else {
-        let d = -1;
-        for (; (d = s.data.indexOf(C, d + 1)) !== -1; ) c.push({ type: 7, index: a }), d += C.length - 1;
+        let c = -1;
+        for (; (c = a.data.indexOf(C, c + 1)) !== -1; ) d.push({ type: 7, index: s }), c += C.length - 1;
       }
-      a++;
+      s++;
     }
   }
   static createElement(i, t) {
-    const e = D.createElement("template");
+    const e = P.createElement("template");
     return e.innerHTML = i, e;
   }
 }
-function z(o, i, t = o, e) {
-  var r, n;
-  if (i === P) return i;
-  let s = e !== void 0 ? (r = t._$Co) == null ? void 0 : r[e] : t._$Cl;
-  const a = N(i) ? void 0 : i._$litDirective$;
-  return (s == null ? void 0 : s.constructor) !== a && ((n = s == null ? void 0 : s._$AO) == null || n.call(s, !1), a === void 0 ? s = void 0 : (s = new a(o), s._$AT(o, t, e)), e !== void 0 ? (t._$Co ?? (t._$Co = []))[e] = s : t._$Cl = s), s !== void 0 && (i = z(o, s._$AS(o, i.values), s, e)), i;
+function j(n, i, t = n, e) {
+  var r, o;
+  if (i === z) return i;
+  let a = e !== void 0 ? (r = t._$Co) == null ? void 0 : r[e] : t._$Cl;
+  const s = V(i) ? void 0 : i._$litDirective$;
+  return (a == null ? void 0 : a.constructor) !== s && ((o = a == null ? void 0 : a._$AO) == null || o.call(a, !1), s === void 0 ? a = void 0 : (a = new s(n), a._$AT(n, t, e)), e !== void 0 ? (t._$Co ?? (t._$Co = []))[e] = a : t._$Cl = a), a !== void 0 && (i = j(n, a._$AS(n, i.values), a, e)), i;
 }
 class Ot {
   constructor(i, t) {
@@ -361,30 +361,30 @@ class Ot {
     return this._$AM._$AU;
   }
   u(i) {
-    const { el: { content: t }, parts: e } = this._$AD, s = ((i == null ? void 0 : i.creationScope) ?? D).importNode(t, !0);
-    E.currentNode = s;
-    let a = E.nextNode(), r = 0, n = 0, c = e[0];
-    for (; c !== void 0; ) {
-      if (r === c.index) {
+    const { el: { content: t }, parts: e } = this._$AD, a = ((i == null ? void 0 : i.creationScope) ?? P).importNode(t, !0);
+    E.currentNode = a;
+    let s = E.nextNode(), r = 0, o = 0, d = e[0];
+    for (; d !== void 0; ) {
+      if (r === d.index) {
         let u;
-        c.type === 2 ? u = new J(a, a.nextSibling, this, i) : c.type === 1 ? u = new c.ctor(a, c.name, c.strings, this, i) : c.type === 6 && (u = new Bt(a, this, i)), this._$AV.push(u), c = e[++n];
+        d.type === 2 ? u = new F(s, s.nextSibling, this, i) : d.type === 1 ? u = new d.ctor(s, d.name, d.strings, this, i) : d.type === 6 && (u = new Bt(s, this, i)), this._$AV.push(u), d = e[++o];
       }
-      r !== (c == null ? void 0 : c.index) && (a = E.nextNode(), r++);
+      r !== (d == null ? void 0 : d.index) && (s = E.nextNode(), r++);
     }
-    return E.currentNode = D, s;
+    return E.currentNode = P, a;
   }
   p(i) {
     let t = 0;
     for (const e of this._$AV) e !== void 0 && (e.strings !== void 0 ? (e._$AI(i, e, t), t += e.strings.length - 2) : e._$AI(i[t])), t++;
   }
 }
-class J {
+class F {
   get _$AU() {
     var i;
     return ((i = this._$AM) == null ? void 0 : i._$AU) ?? this._$Cv;
   }
-  constructor(i, t, e, s) {
-    this.type = 2, this._$AH = h, this._$AN = void 0, this._$AA = i, this._$AB = t, this._$AM = e, this.options = s, this._$Cv = (s == null ? void 0 : s.isConnected) ?? !0;
+  constructor(i, t, e, a) {
+    this.type = 2, this._$AH = h, this._$AN = void 0, this._$AA = i, this._$AB = t, this._$AM = e, this.options = a, this._$Cv = (a == null ? void 0 : a.isConnected) ?? !0;
   }
   get parentNode() {
     let i = this._$AA.parentNode;
@@ -398,7 +398,7 @@ class J {
     return this._$AB;
   }
   _$AI(i, t = this) {
-    i = z(this, i, t), N(i) ? i === h || i == null || i === "" ? (this._$AH !== h && this._$AR(), this._$AH = h) : i !== this._$AH && i !== P && this._(i) : i._$litType$ !== void 0 ? this.$(i) : i.nodeType !== void 0 ? this.T(i) : Pt(i) ? this.k(i) : this._(i);
+    i = j(this, i, t), V(i) ? i === h || i == null || i === "" ? (this._$AH !== h && this._$AR(), this._$AH = h) : i !== this._$AH && i !== z && this._(i) : i._$litType$ !== void 0 ? this.$(i) : i.nodeType !== void 0 ? this.T(i) : Lt(i) ? this.k(i) : this._(i);
   }
   O(i) {
     return this._$AA.parentNode.insertBefore(i, this._$AB);
@@ -407,33 +407,33 @@ class J {
     this._$AH !== i && (this._$AR(), this._$AH = this.O(i));
   }
   _(i) {
-    this._$AH !== h && N(this._$AH) ? this._$AA.nextSibling.data = i : this.T(D.createTextNode(i)), this._$AH = i;
+    this._$AH !== h && V(this._$AH) ? this._$AA.nextSibling.data = i : this.T(P.createTextNode(i)), this._$AH = i;
   }
   $(i) {
-    var a;
-    const { values: t, _$litType$: e } = i, s = typeof e == "number" ? this._$AC(i) : (e.el === void 0 && (e.el = V.createElement(xt(e.h, e.h[0]), this.options)), e);
-    if (((a = this._$AH) == null ? void 0 : a._$AD) === s) this._$AH.p(t);
+    var s;
+    const { values: t, _$litType$: e } = i, a = typeof e == "number" ? this._$AC(i) : (e.el === void 0 && (e.el = J.createElement($t(e.h, e.h[0]), this.options)), e);
+    if (((s = this._$AH) == null ? void 0 : s._$AD) === a) this._$AH.p(t);
     else {
-      const r = new Ot(s, this), n = r.u(this.options);
-      r.p(t), this.T(n), this._$AH = r;
+      const r = new Ot(a, this), o = r.u(this.options);
+      r.p(t), this.T(o), this._$AH = r;
     }
   }
   _$AC(i) {
-    let t = ht.get(i.strings);
-    return t === void 0 && ht.set(i.strings, t = new V(i)), t;
+    let t = dt.get(i.strings);
+    return t === void 0 && dt.set(i.strings, t = new J(i)), t;
   }
   k(i) {
     _e(this._$AH) || (this._$AH = [], this._$AR());
     const t = this._$AH;
-    let e, s = 0;
-    for (const a of i) s === t.length ? t.push(e = new J(this.O(B()), this.O(B()), this, this.options)) : e = t[s], e._$AI(a), s++;
-    s < t.length && (this._$AR(e && e._$AB.nextSibling, s), t.length = s);
+    let e, a = 0;
+    for (const s of i) a === t.length ? t.push(e = new F(this.O(N()), this.O(N()), this, this.options)) : e = t[a], e._$AI(s), a++;
+    a < t.length && (this._$AR(e && e._$AB.nextSibling, a), t.length = a);
   }
   _$AR(i = this._$AA.nextSibling, t) {
     var e;
     for ((e = this._$AP) == null ? void 0 : e.call(this, !1, !0, t); i !== this._$AB; ) {
-      const s = rt(i).nextSibling;
-      rt(i).remove(), i = s;
+      const a = st(i).nextSibling;
+      st(i).remove(), i = a;
     }
   }
   setConnected(i) {
@@ -448,19 +448,19 @@ class te {
   get _$AU() {
     return this._$AM._$AU;
   }
-  constructor(i, t, e, s, a) {
-    this.type = 1, this._$AH = h, this._$AN = void 0, this.element = i, this.name = t, this._$AM = s, this.options = a, e.length > 2 || e[0] !== "" || e[1] !== "" ? (this._$AH = Array(e.length - 1).fill(new String()), this.strings = e) : this._$AH = h;
+  constructor(i, t, e, a, s) {
+    this.type = 1, this._$AH = h, this._$AN = void 0, this.element = i, this.name = t, this._$AM = a, this.options = s, e.length > 2 || e[0] !== "" || e[1] !== "" ? (this._$AH = Array(e.length - 1).fill(new String()), this.strings = e) : this._$AH = h;
   }
-  _$AI(i, t = this, e, s) {
-    const a = this.strings;
+  _$AI(i, t = this, e, a) {
+    const s = this.strings;
     let r = !1;
-    if (a === void 0) i = z(this, i, t, 0), r = !N(i) || i !== this._$AH && i !== P, r && (this._$AH = i);
+    if (s === void 0) i = j(this, i, t, 0), r = !V(i) || i !== this._$AH && i !== z, r && (this._$AH = i);
     else {
-      const n = i;
-      let c, u;
-      for (i = a[0], c = 0; c < a.length - 1; c++) u = z(this, n[e + c], t, c), u === P && (u = this._$AH[c]), r || (r = !N(u) || u !== this._$AH[c]), u === h ? i = h : i !== h && (i += (u ?? "") + a[c + 1]), this._$AH[c] = u;
+      const o = i;
+      let d, u;
+      for (i = s[0], d = 0; d < s.length - 1; d++) u = j(this, o[e + d], t, d), u === z && (u = this._$AH[d]), r || (r = !V(u) || u !== this._$AH[d]), u === h ? i = h : i !== h && (i += (u ?? "") + s[d + 1]), this._$AH[d] = u;
     }
-    r && !s && this.j(i);
+    r && !a && this.j(i);
   }
   j(i) {
     i === h ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, i ?? "");
@@ -483,13 +483,13 @@ class Ut extends te {
   }
 }
 class Wt extends te {
-  constructor(i, t, e, s, a) {
-    super(i, t, e, s, a), this.type = 5;
+  constructor(i, t, e, a, s) {
+    super(i, t, e, a, s), this.type = 5;
   }
   _$AI(i, t = this) {
-    if ((i = z(this, i, t, 0) ?? h) === P) return;
-    const e = this._$AH, s = i === h && e !== h || i.capture !== e.capture || i.once !== e.once || i.passive !== e.passive, a = i !== h && (e === h || s);
-    s && this.element.removeEventListener(this.name, this, e), a && this.element.addEventListener(this.name, this, i), this._$AH = i;
+    if ((i = j(this, i, t, 0) ?? h) === z) return;
+    const e = this._$AH, a = i === h && e !== h || i.capture !== e.capture || i.once !== e.once || i.passive !== e.passive, s = i !== h && (e === h || a);
+    a && this.element.removeEventListener(this.name, this, e), s && this.element.addEventListener(this.name, this, i), this._$AH = i;
   }
   handleEvent(i) {
     var t;
@@ -504,19 +504,19 @@ class Bt {
     return this._$AM._$AU;
   }
   _$AI(i) {
-    z(this, i);
+    j(this, i);
   }
 }
-const re = H.litHtmlPolyfillSupport;
-re == null || re(V, J), (H.litHtmlVersions ?? (H.litHtmlVersions = [])).push("3.3.3");
-const Nt = (o, i, t) => {
+const re = W.litHtmlPolyfillSupport;
+re == null || re(J, F), (W.litHtmlVersions ?? (W.litHtmlVersions = [])).push("3.3.3");
+const Nt = (n, i, t) => {
   const e = (t == null ? void 0 : t.renderBefore) ?? i;
-  let s = e._$litPart$;
-  if (s === void 0) {
-    const a = (t == null ? void 0 : t.renderBefore) ?? null;
-    e._$litPart$ = s = new J(i.insertBefore(B(), a), a, void 0, t ?? {});
+  let a = e._$litPart$;
+  if (a === void 0) {
+    const s = (t == null ? void 0 : t.renderBefore) ?? null;
+    e._$litPart$ = a = new F(i.insertBefore(N(), s), s, void 0, t ?? {});
   }
-  return s._$AI(o), s;
+  return a._$AI(n), a;
 };
 /**
  * @license
@@ -546,7 +546,7 @@ class S extends L {
     super.disconnectedCallback(), (i = this._$Do) == null || i.setConnected(!1);
   }
   render() {
-    return P;
+    return z;
   }
 }
 var vt;
@@ -568,190 +568,187 @@ const Vt = T`
     font: inherit;
   }
 `;
-function _t(o) {
+function xt(n) {
   return {
-    ...o,
-    media_type: o.reference.media_type,
-    external_id: o.reference.external_id.value
+    ...n,
+    media_type: n.reference.media_type,
+    external_id: n.reference.external_id.value
   };
 }
-function pe(o, i = Date.now()) {
-  const t = Date.parse(o.fetched_at);
+function pe(n, i = Date.now()) {
+  const t = Date.parse(n.fetched_at);
   return !Number.isFinite(t) || i - t >= 720 * 60 * 1e3;
 }
-function Jt(o, i) {
-  return o.callWS({ type: "cinetrack/v1/overview", config_entry_id: i });
+function Jt(n, i) {
+  return n.callWS({ type: "cinetrack/v1/overview", config_entry_id: i });
 }
-async function Ft(o, i, t) {
-  return (await ke(o, "requests", i, t)).items;
+async function Ft(n, i, t) {
+  return (await _t(n, "requests", i, t)).items;
 }
-async function Qt(o, i, t) {
-  return await o.callWS({
+async function Qt(n, i, t) {
+  return await n.callWS({
     type: "cinetrack/v1/jellyseerr/search",
     config_entry_id: i,
     query: t
   });
 }
-async function Q(o, i, t, e, s) {
-  return (await o.callWS({
+async function H(n, i, t, e, a) {
+  return (await n.callWS({
     type: "cinetrack/v1/jellyseerr/status",
     config_entry_id: i,
     profile_id: t,
     media_type: e,
-    external_id: s
+    external_id: a
   })).status;
 }
-async function ut(o, i, t, e) {
-  return (await o.callWS({
+async function ht(n, i, t, e) {
+  return (await n.callWS({
     type: `cinetrack/v1/${e}`,
     config_entry_id: i,
     profile_id: t
   })).items;
 }
-async function Gt(o, i, t) {
-  return (await ke(o, "media/list", i, t)).items;
+async function Gt(n, i, t) {
+  return (await _t(n, "history/detailed", i, t)).items;
 }
-async function Zt(o, i, t) {
-  return (await ke(o, "history/detailed", i, t)).items;
-}
-async function pt(o, i, t, e) {
-  return (await o.callWS({
+async function ut(n, i, t, e) {
+  return (await n.callWS({
     type: "cinetrack/v1/collection/recent",
     config_entry_id: i,
     profile_id: t,
     kind: e
   })).items;
 }
-async function mt(o, i, t, e) {
-  return o.callWS({
+async function pt(n, i, t, e) {
+  return n.callWS({
     type: "cinetrack/v1/details",
     config_entry_id: i,
     profile_id: t,
     media_id: e
   });
 }
-async function ne(o, i, t, e, s) {
-  return o.callWS({
+async function ne(n, i, t, e, a) {
+  return n.callWS({
     type: "cinetrack/v1/media/lookup",
     config_entry_id: i,
     profile_id: t,
     media_type: e,
-    namespace: s.namespace,
-    external_id: s.value
+    namespace: a.namespace,
+    external_id: a.value
   });
 }
-async function Yt(o, i, t, e, s = 1) {
-  return (await o.callWS({
+async function Zt(n, i, t, e, a = 1) {
+  return (await n.callWS({
     type: "cinetrack/v1/metadata/search",
     config_entry_id: i,
     media_type: t,
     query: e,
-    page: s
+    page: a
   })).metadata;
 }
-async function le(o, i, t, e) {
-  return (await o.callWS({
+async function le(n, i, t, e) {
+  return (await n.callWS({
     type: "cinetrack/v1/metadata/details",
     config_entry_id: i,
     media_type: t,
     external_id: e
   })).metadata;
 }
-async function ce(o, i, t, e, s = !1) {
-  return (await o.callWS({
+async function ce(n, i, t, e, a = !1) {
+  return (await n.callWS({
     type: "cinetrack/v1/metadata/availability",
     config_entry_id: i,
     media_type: t,
     external_id: e,
-    refresh: s
+    refresh: a
   })).availability;
 }
-async function yt(o, i, t, e, s) {
+async function mt(n, i, t, e, a) {
   return k(
-    o,
+    n,
     "request/create",
     i,
     t,
     e,
-    { media_id: s }
+    { media_id: a }
   );
 }
-async function de(o, i, t, e) {
-  return o.callWS({
+async function de(n, i, t, e) {
+  return n.callWS({
     type: "cinetrack/v1/requests/refresh",
     config_entry_id: i,
     profile_id: t,
     request_id: e
   });
 }
-async function Kt(o, i, t, e, s) {
-  return o.callWS({
+async function Yt(n, i, t, e, a) {
+  return n.callWS({
     type: "cinetrack/v1/requests/remove",
     config_entry_id: i,
     profile_id: t,
     expected_revision: e,
-    request_id: s
+    request_id: a
   });
 }
-async function ke(o, i, t, e) {
-  return o.callWS({
+async function _t(n, i, t, e) {
+  return n.callWS({
     type: `cinetrack/v1/${i}`,
     config_entry_id: t,
     profile_id: e
   });
 }
-async function k(o, i, t, e, s, a) {
-  return o.callWS({
+async function k(n, i, t, e, a, s) {
+  return n.callWS({
     type: `cinetrack/v1/${i}`,
     config_entry_id: t,
     profile_id: e,
-    expected_revision: s,
-    ...a
+    expected_revision: a,
+    ...s
   });
 }
-function U(o, i = "w342") {
-  if (!(!o || !/^\/[A-Za-z0-9._/-]+$/.test(o) || o.includes("..")))
-    return `https://image.tmdb.org/t/p/${i}${o}`;
+function D(n, i = "w342") {
+  if (!(!n || !/^\/[A-Za-z0-9._/-]+$/.test(n) || n.includes("..")))
+    return `https://image.tmdb.org/t/p/${i}${n}`;
 }
-function K(o) {
+function K(n) {
   var t;
-  const i = (t = o.external_ids) == null ? void 0 : t.find((e) => e.namespace === "tmdb");
-  return { ...o, external_id: i == null ? void 0 : i.value };
+  const i = (t = n.external_ids) == null ? void 0 : t.find((e) => e.namespace === "tmdb");
+  return { ...n, external_id: i == null ? void 0 : i.value };
 }
-function ie(o) {
-  const i = new Date(o), t = i.getTimezoneOffset() * 6e4;
+function ie(n) {
+  const i = new Date(n), t = i.getTimezoneOffset() * 6e4;
   return new Date(i.getTime() - t).toISOString().slice(0, 16);
 }
-function W(o, i, t = !1) {
-  var y, f, g, x;
-  const e = o == null ? void 0 : o.locale, s = (e == null ? void 0 : e.date_format) === "system" || e == null ? void 0 : e.language, a = t ? "UTC" : (e == null ? void 0 : e.time_zone) === "server" ? (y = o == null ? void 0 : o.config) == null ? void 0 : y.time_zone : void 0, r = new Date(t ? `${i}T00:00:00Z` : i), n = new Intl.DateTimeFormat(s, {
+function B(n, i, t = !1) {
+  var v, g, b, x;
+  const e = n == null ? void 0 : n.locale, a = (e == null ? void 0 : e.date_format) === "system" || e == null ? void 0 : e.language, s = t ? "UTC" : (e == null ? void 0 : e.time_zone) === "server" ? (v = n == null ? void 0 : n.config) == null ? void 0 : v.time_zone : void 0, r = new Date(t ? `${i}T00:00:00Z` : i), o = new Intl.DateTimeFormat(a, {
     year: "numeric",
     month: "numeric",
     day: "numeric",
-    timeZone: a
+    timeZone: s
   });
-  let c = n.format(r);
+  let d = o.format(r);
   if ((e == null ? void 0 : e.date_format) === "DMY" || (e == null ? void 0 : e.date_format) === "MDY" || (e == null ? void 0 : e.date_format) === "YMD") {
-    const v = n.formatToParts(r), $ = {
-      D: (f = v.find((w) => w.type === "day")) == null ? void 0 : f.value,
-      M: (g = v.find((w) => w.type === "month")) == null ? void 0 : g.value,
-      Y: (x = v.find((w) => w.type === "year")) == null ? void 0 : x.value
-    }, _ = e.date_format.split("").map((w) => $[w]);
+    const y = o.formatToParts(r), w = {
+      D: (g = y.find(($) => $.type === "day")) == null ? void 0 : g.value,
+      M: (b = y.find(($) => $.type === "month")) == null ? void 0 : b.value,
+      Y: (x = y.find(($) => $.type === "year")) == null ? void 0 : x.value
+    }, _ = e.date_format.split("").map(($) => w[$]);
     let A = 0;
-    c = v.map(
-      (w) => w.type === "day" || w.type === "month" || w.type === "year" ? _[A++] : w.value
+    d = y.map(
+      ($) => $.type === "day" || $.type === "month" || $.type === "year" ? _[A++] : $.value
     ).join("");
   }
-  if (t) return c;
-  const u = (e == null ? void 0 : e.time_format) === "system" || e == null ? void 0 : e.language, p = (e == null ? void 0 : e.time_format) === "12" ? !0 : (e == null ? void 0 : e.time_format) === "24" ? !1 : new Intl.DateTimeFormat(u, { hour: "numeric" }).resolvedOptions().hour12, d = new Intl.DateTimeFormat(u, {
+  if (t) return d;
+  const u = (e == null ? void 0 : e.time_format) === "system" || e == null ? void 0 : e.language, p = (e == null ? void 0 : e.time_format) === "12" ? !0 : (e == null ? void 0 : e.time_format) === "24" ? !1 : new Intl.DateTimeFormat(u, { hour: "numeric" }).resolvedOptions().hour12, c = new Intl.DateTimeFormat(u, {
     hour: "numeric",
     minute: "2-digit",
     hourCycle: p ? "h12" : "h23",
-    timeZone: a
+    timeZone: s
   }).format(r);
-  return `${c}, ${d}`;
+  return `${d}, ${c}`;
 }
-function ee(o, i) {
+function ee(n, i) {
   if (i)
     try {
       const t = new URL(i);
@@ -759,12 +756,12 @@ function ee(o, i) {
         return t.href;
     } catch {
     }
-  return `https://letterboxd.com/search/${encodeURIComponent(o)}/`;
+  return `https://letterboxd.com/search/${encodeURIComponent(n)}/`;
 }
 class me extends S {
   constructor() {
     super();
-    b(this, "touchPointer", !1);
+    f(this, "touchPointer", !1);
     this.compact = !1, this.posterOnly = !1, this.posterFailed = !1, this.quickActions = !1, this.preview = !1, this.busy = !1, this.inWatchlist = !1, this.upcoming = !1;
   }
   select(t) {
@@ -802,12 +799,12 @@ class me extends S {
     t.has("media") && (this.posterFailed = !1);
   }
   render() {
-    var r, n, c, u;
+    var r, o, d, u;
     if (!this.media) return h;
-    const t = U(this.media.poster_path), e = !!(t && !this.posterFailed), s = this.media.media_type === "movie" ? "mdi:movie-open-outline" : "mdi:television", a = (r = this.media.release_date) == null ? void 0 : r.slice(0, 4);
+    const t = D(this.media.poster_path), e = !!(t && !this.posterFailed), a = this.media.media_type === "movie" ? "mdi:movie-open-outline" : "mdi:television", s = (r = this.media.release_date) == null ? void 0 : r.slice(0, 4);
     return this.quickActions ? l`<div class="search-card ${this.preview ? "active" : ""}" @pointerenter=${this.inspect} @focusin=${this.inspect}>
       <div class="poster">
-        <div class="fallback-icon"><ha-icon icon=${s}></ha-icon></div>
+        <div class="fallback-icon"><ha-icon icon=${a}></ha-icon></div>
         ${e ? l`<img src=${t} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${() => {
       this.posterFailed = !0;
     }}>` : h}
@@ -817,37 +814,37 @@ class me extends S {
     }}
           @click=${this.select}></button>
         <div class="overlay ${this.upcoming ? "upcoming" : ""}" aria-hidden="true">
-          ${this.upcoming ? l`<p>Releases ${this.media.release_date}</p>` : a ? l`<p>${a}</p>` : h}
+          ${this.upcoming ? l`<p>Releases ${this.media.release_date}</p>` : s ? l`<p>${s}</p>` : h}
           <h3>${this.media.title}</h3>
           ${this.media.overview ? l`<p class="overview">${this.media.overview}</p>` : h}
         </div>
         <div class="quick-controls">
           <button type="button" class="icon-action watchlist ${this.inWatchlist ? "marked" : ""} ${this.animateAction === "watchlist" ? "celebrate" : ""}" aria-label="${this.inWatchlist ? "Remove from watchlist" : "Add to watchlist"}: ${this.media.title}" title=${this.inWatchlist ? "Remove from watchlist" : "Add to watchlist"} aria-pressed=${this.inWatchlist} ?disabled=${this.busy} @click=${() => this.quickAction("watchlist")}><ha-icon icon=${this.inWatchlist ? "mdi:bookmark" : "mdi:bookmark-plus-outline"}></ha-icon></button>
           ${this.upcoming ? h : l`
-            <button type="button" class="icon-action request ${this.requestInfo ? "marked" : ""} ${(n = this.requestInfo) != null && n.uncertain ? "uncertain" : ""} ${this.animateAction === "request" ? "celebrate" : ""}" aria-label="${this.requestInfo ? this.requestInfo.label : "Request on Jellyseerr"}: ${this.media.title}" title=${((c = this.requestInfo) == null ? void 0 : c.label) ?? "Request on Jellyseerr"} ?disabled=${this.busy} @click=${() => this.requestInfo ? this.select() : this.quickAction("request")}><ha-icon icon=${(u = this.requestInfo) != null && u.uncertain ? "mdi:help-circle-outline" : this.requestInfo ? "mdi:check-circle" : "mdi:download-outline"}></ha-icon></button>
+            <button type="button" class="icon-action request ${this.requestInfo ? "marked" : ""} ${(o = this.requestInfo) != null && o.uncertain ? "uncertain" : ""} ${this.animateAction === "request" ? "celebrate" : ""}" aria-label="${this.requestInfo ? this.requestInfo.label : "Request on Jellyseerr"}: ${this.media.title}" title=${((d = this.requestInfo) == null ? void 0 : d.label) ?? "Request on Jellyseerr"} ?disabled=${this.busy} @click=${() => this.requestInfo ? this.select() : this.quickAction("request")}><ha-icon icon=${(u = this.requestInfo) != null && u.uncertain ? "mdi:help-circle-outline" : this.requestInfo ? "mdi:check-circle" : "mdi:download-outline"}></ha-icon></button>
             <button type="button" class="log" ?disabled=${this.busy} @click=${() => this.quickAction("log")}><ha-icon icon="mdi:eye-check-outline"></ha-icon>Log viewing</button>
           `}
         </div>
       </div>
     </div>` : l`<button type="button" aria-label="View details for ${this.media.title}" @click=${this.select}>
       <div class="poster ${this.posterOnly ? "poster-only" : ""} ${this.posterOnly && !e ? "poster-fallback" : ""}">
-        <div class="fallback-icon"><ha-icon icon=${s}></ha-icon></div>
+        <div class="fallback-icon"><ha-icon icon=${a}></ha-icon></div>
         ${e ? l`<img src=${t} alt="Poster for ${this.media.title}" loading="lazy" referrerpolicy="no-referrer" @error=${() => {
       this.posterFailed = !0;
     }}>` : h}
-        ${this.posterOnly && e ? l`<span class="media-type" aria-label=${this.media.media_type === "movie" ? "Movie" : "TV show"} title=${this.media.media_type === "movie" ? "Movie" : "TV show"}><ha-icon icon=${s}></ha-icon></span>` : h}
+        ${this.posterOnly && e ? l`<span class="media-type" aria-label=${this.media.media_type === "movie" ? "Movie" : "TV show"} title=${this.media.media_type === "movie" ? "Movie" : "TV show"}><ha-icon icon=${a}></ha-icon></span>` : h}
         ${this.posterOnly && !e ? l`<h3 class="fallback-title">${this.media.title}</h3>` : h}
         ${this.status ? l`<span class="status">${this.status}</span>` : h}
       </div>
       ${this.posterOnly ? h : l`
         <h3>${this.media.title}</h3>
-        <p>${this.media.media_type === "movie" ? "Movie" : "TV show"}${a ? ` · ${a}` : ""}</p>
+        <p>${this.media.media_type === "movie" ? "Movie" : "TV show"}${s ? ` · ${s}` : ""}</p>
         ${!this.compact && this.media.overview ? l`<p class="overview">${this.media.overview}</p>` : h}
       `}
     </button>`;
   }
 }
-b(me, "properties", {
+f(me, "properties", {
   media: { attribute: !1 },
   status: { type: String },
   compact: { type: Boolean },
@@ -860,7 +857,7 @@ b(me, "properties", {
   upcoming: { type: Boolean },
   requestInfo: { attribute: !1 },
   animateAction: { type: String }
-}), b(me, "styles", T`
+}), f(me, "styles", T`
     :host { display: block; min-width: 0; color: var(--primary-text-color); }
     button { width: 100%; padding: 0; border: 0; text-align: left; background: transparent; color: inherit; font: inherit; cursor: pointer; }
     .poster { position: relative; aspect-ratio: 2 / 3; display: grid; place-items: center; overflow: hidden; border-radius: var(--ha-card-border-radius, 12px); background: var(--secondary-background-color, var(--card-background-color)); color: var(--secondary-text-color); border: 1px solid var(--divider-color); }
@@ -904,8 +901,8 @@ b(me, "properties", {
     .quick-controls .log { right: 8px; bottom: 8px; left: 8px; width: auto; min-height: 40px; gap: 6px; background: var(--primary-color); color: var(--text-primary-color, var(--primary-text-color)); }
   `);
 customElements.get("cinetrack-media-tile") || customElements.define("cinetrack-media-tile", me);
-const Xt = new URL("data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20489.04%2035.4'%20role='img'%20aria-labelledby='title'%3e%3ctitle%20id='title'%3eThe%20Movie%20Database%3c/title%3e%3cdefs%3e%3clinearGradient%20id='tmdb-gradient'%20y1='17.7'%20x2='489.04'%20y2='17.7'%20gradientUnits='userSpaceOnUse'%3e%3cstop%20offset='0'%20stop-color='%2390cea1'/%3e%3cstop%20offset='.56'%20stop-color='%233cbec9'/%3e%3cstop%20offset='1'%20stop-color='%2300b3e5'/%3e%3c/linearGradient%3e%3c/defs%3e%3cpath%20fill='url(%23tmdb-gradient)'%20d='M293.5%200h8.9l8.75%2023.2h.1L320.15%200h8.35L313.9%2035.4h-6.25zm46.6%200h7.8v35.4h-7.8zm22.2%200h24.05v7.2H370.1v6.6h15.35V21H370.1v7.2h17.15v7.2H362.3zm55%200H429a33.54%2033.54%200%200%201%208.07%201A18.55%2018.55%200%200%201%20443.75%204a15.1%2015.1%200%200%201%204.52%205.53A18.5%2018.5%200%200%201%20450%2017.8a16.91%2016.91%200%200%201-1.63%207.58%2016.37%2016.37%200%200%201-4.37%205.5%2019.52%2019.52%200%200%201-6.35%203.37A24.59%2024.59%200%200%201%20430%2035.4h-12.71zm7.81%2028.2h4a21.57%2021.57%200%200%200%205-.55%2010.87%2010.87%200%200%200%204-1.83%208.69%208.69%200%200%200%202.67-3.34%2011.92%2011.92%200%200%200%201-5.08%209.87%209.87%200%200%200-1-4.52%209%209%200%200%200-2.62-3.18%2011.68%2011.68%200%200%200-3.88-1.88%2017.43%2017.43%200%200%200-4.67-.62h-4.6zM461.24%200h13.2a34.42%2034.42%200%200%201%204.63.32%2012.9%2012.9%200%200%201%204.17%201.3%207.88%207.88%200%200%201%203%202.73A8.34%208.34%200%200%201%20487.39%209a7.42%207.42%200%200%201-1.67%205%209.28%209.28%200%200%201-4.43%202.82v.1a10%2010%200%200%201%203.18%201%208.38%208.38%200%200%201%202.45%201.85%207.79%207.79%200%200%201%201.57%202.62%209.16%209.16%200%200%201%20.55%203.2%208.52%208.52%200%200%201-1.2%204.68%209.42%209.42%200%200%201-3.1%203%2013.38%2013.38%200%200%201-4.27%201.65%2023.11%2023.11%200%200%201-4.73.5h-14.5ZM469%2014.15h5.65a8.16%208.16%200%200%200%201.78-.2A4.78%204.78%200%200%200%20478%2013.3a3.34%203.34%200%200%200%201.13-1.2%203.63%203.63%200%200%200%20.42-1.8%203.22%203.22%200%200%200-.47-1.82%203.33%203.33%200%200%200-1.23-1.13%205.77%205.77%200%200%200-1.7-.58%2010.79%2010.79%200%200%200-1.85-.17H469zm0%2014.65h7a8.91%208.91%200%200%200%201.83-.2%204.78%204.78%200%200%200%201.67-.7%204%204%200%200%200%201.23-1.3%203.71%203.71%200%200%200%20.47-2%203.13%203.13%200%200%200-.62-2A4%204%200%200%200%20479%2021.45%207.83%207.83%200%200%200%20477%2020.9a15.12%2015.12%200%200%200-2.05-.15H469zM204.06%2035.33H271a17.66%2017.66%200%200%200%2017.66-17.66%2017.67%2017.67%200%200%200-17.66-17.67h-66.94a17.67%2017.67%200%200%200-17.66%2017.67%2017.66%2017.66%200%200%200%2017.66%2017.66ZM10.1%206.9H0V0h28v6.9H17.9v28.5h-7.8ZM39%200h7.8v13.2H61.9V0h7.8v35.4h-7.8V20.1H46.75v15.3H39ZM80.2%200h24v7.2H88v6.6h15.35V21H88v7.2h17.15v7.2h-25zm55%200H147l8.15%2023.1h.1L163.45%200h11.75v35.4h-7.8V8.25h-.1L158%2035.4h-5.95l-9-27.15H143V35.4h-7.8Z'/%3e%3c/svg%3e", import.meta.url).href;
-class ye extends S {
+const Kt = new URL("data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20489.04%2035.4'%20role='img'%20aria-labelledby='title'%3e%3ctitle%20id='title'%3eThe%20Movie%20Database%3c/title%3e%3cdefs%3e%3clinearGradient%20id='tmdb-gradient'%20y1='17.7'%20x2='489.04'%20y2='17.7'%20gradientUnits='userSpaceOnUse'%3e%3cstop%20offset='0'%20stop-color='%2390cea1'/%3e%3cstop%20offset='.56'%20stop-color='%233cbec9'/%3e%3cstop%20offset='1'%20stop-color='%2300b3e5'/%3e%3c/linearGradient%3e%3c/defs%3e%3cpath%20fill='url(%23tmdb-gradient)'%20d='M293.5%200h8.9l8.75%2023.2h.1L320.15%200h8.35L313.9%2035.4h-6.25zm46.6%200h7.8v35.4h-7.8zm22.2%200h24.05v7.2H370.1v6.6h15.35V21H370.1v7.2h17.15v7.2H362.3zm55%200H429a33.54%2033.54%200%200%201%208.07%201A18.55%2018.55%200%200%201%20443.75%204a15.1%2015.1%200%200%201%204.52%205.53A18.5%2018.5%200%200%201%20450%2017.8a16.91%2016.91%200%200%201-1.63%207.58%2016.37%2016.37%200%200%201-4.37%205.5%2019.52%2019.52%200%200%201-6.35%203.37A24.59%2024.59%200%200%201%20430%2035.4h-12.71zm7.81%2028.2h4a21.57%2021.57%200%200%200%205-.55%2010.87%2010.87%200%200%200%204-1.83%208.69%208.69%200%200%200%202.67-3.34%2011.92%2011.92%200%200%200%201-5.08%209.87%209.87%200%200%200-1-4.52%209%209%200%200%200-2.62-3.18%2011.68%2011.68%200%200%200-3.88-1.88%2017.43%2017.43%200%200%200-4.67-.62h-4.6zM461.24%200h13.2a34.42%2034.42%200%200%201%204.63.32%2012.9%2012.9%200%200%201%204.17%201.3%207.88%207.88%200%200%201%203%202.73A8.34%208.34%200%200%201%20487.39%209a7.42%207.42%200%200%201-1.67%205%209.28%209.28%200%200%201-4.43%202.82v.1a10%2010%200%200%201%203.18%201%208.38%208.38%200%200%201%202.45%201.85%207.79%207.79%200%200%201%201.57%202.62%209.16%209.16%200%200%201%20.55%203.2%208.52%208.52%200%200%201-1.2%204.68%209.42%209.42%200%200%201-3.1%203%2013.38%2013.38%200%200%201-4.27%201.65%2023.11%2023.11%200%200%201-4.73.5h-14.5ZM469%2014.15h5.65a8.16%208.16%200%200%200%201.78-.2A4.78%204.78%200%200%200%20478%2013.3a3.34%203.34%200%200%200%201.13-1.2%203.63%203.63%200%200%200%20.42-1.8%203.22%203.22%200%200%200-.47-1.82%203.33%203.33%200%200%200-1.23-1.13%205.77%205.77%200%200%200-1.7-.58%2010.79%2010.79%200%200%200-1.85-.17H469zm0%2014.65h7a8.91%208.91%200%200%200%201.83-.2%204.78%204.78%200%200%200%201.67-.7%204%204%200%200%200%201.23-1.3%203.71%203.71%200%200%200%20.47-2%203.13%203.13%200%200%200-.62-2A4%204%200%200%200%20479%2021.45%207.83%207.83%200%200%200%20477%2020.9a15.12%2015.12%200%200%200-2.05-.15H469zM204.06%2035.33H271a17.66%2017.66%200%200%200%2017.66-17.66%2017.67%2017.67%200%200%200-17.66-17.67h-66.94a17.67%2017.67%200%200%200-17.66%2017.67%2017.66%2017.66%200%200%200%2017.66%2017.66ZM10.1%206.9H0V0h28v6.9H17.9v28.5h-7.8ZM39%200h7.8v13.2H61.9V0h7.8v35.4h-7.8V20.1H46.75v15.3H39ZM80.2%200h24v7.2H88v6.6h15.35V21H88v7.2h17.15v7.2h-25zm55%200H147l8.15%2023.1h.1L163.45%200h11.75v35.4h-7.8V8.25h-.1L158%2035.4h-5.95l-9-27.15H143V35.4h-7.8Z'/%3e%3c/svg%3e", import.meta.url).href;
+class ve extends S {
   constructor() {
     super(), this.busy = !1;
   }
@@ -922,18 +919,18 @@ class ye extends S {
     this.emit({ action: "rating", value: Number(new FormData(t).get("rating")) });
   }
   async recordViewing(i) {
-    var n, c, u;
+    var o, d, u;
     i.preventDefault();
-    const t = i.currentTarget, e = new FormData(t), s = String(e.get("watched_at")), a = String(e.get("season") ?? ""), r = String(e.get("episode") ?? "");
-    if (((n = this.media) == null ? void 0 : n.media_type) === "tv" && a === "" != (r === "")) {
+    const t = i.currentTarget, e = new FormData(t), a = String(e.get("watched_at")), s = String(e.get("season") ?? ""), r = String(e.get("episode") ?? "");
+    if (((o = this.media) == null ? void 0 : o.media_type) === "tv" && s === "" != (r === "")) {
       const p = t.querySelectorAll("[name=season], [name=episode]");
-      p.forEach((d) => d.setCustomValidity("Enter both season and episode, or leave both blank.")), (c = p[0]) == null || c.reportValidity(), p.forEach((d) => d.setCustomValidity(""));
+      p.forEach((c) => c.setCustomValidity("Enter both season and episode, or leave both blank.")), (d = p[0]) == null || d.reportValidity(), p.forEach((c) => c.setCustomValidity(""));
       return;
     }
     this.emit({
       action: "record-viewing",
-      watchedAt: new Date(s).toISOString(),
-      ...((u = this.media) == null ? void 0 : u.media_type) === "tv" && a !== "" && r !== "" ? { season: Number(a), episode: Number(r) } : {}
+      watchedAt: new Date(a).toISOString(),
+      ...((u = this.media) == null ? void 0 : u.media_type) === "tv" && s !== "" && r !== "" ? { season: Number(s), episode: Number(r) } : {}
     });
   }
   async setProgress(i) {
@@ -946,17 +943,17 @@ class ye extends S {
     });
   }
   render() {
-    var w, Se, Ae, qe, Ce, Ie, Te, Me, Ee, Re, De, Le, Pe, ze, je, Oe, He, Ue, We, Be, Ne, Ve, Je, Fe, Qe, Ge, Ze, Ye, Ke, Xe, et;
+    var $, ke, Se, Ae, qe, Ce, Ie, Te, Me, Ee, Re, De, Pe, Le, ze, je, Oe, He, Ue, We, Be, Ne, Ve, Je, Fe, Qe, Ge, Ze, Ye, Ke, Xe;
     if (!this.media) return h;
-    const i = (w = this.metadata) == null ? void 0 : w.summary, t = (i == null ? void 0 : i.title) ?? this.media.title, e = (i == null ? void 0 : i.overview) ?? this.media.overview, s = U((i == null ? void 0 : i.poster_path) ?? this.media.poster_path), a = U((i == null ? void 0 : i.backdrop_path) ?? this.media.backdrop_path, "w500"), r = (Se = this.local) == null ? void 0 : Se.media.id, n = (i == null ? void 0 : i.release_date) ?? this.media.release_date, c = (i == null ? void 0 : i.reference.external_id.value) ?? this.media.external_id, u = c && /^\d{1,12}$/.test(c) ? `https://www.themoviedb.org/${this.media.media_type}/${c}` : void 0, p = this.media.media_type === "movie" ? !!((Ae = this.local) != null && Ae.viewings.length) : !!((qe = this.local) != null && qe.viewings.some(
+    const i = ($ = this.metadata) == null ? void 0 : $.summary, t = (i == null ? void 0 : i.title) ?? this.media.title, e = (i == null ? void 0 : i.overview) ?? this.media.overview, a = D((i == null ? void 0 : i.poster_path) ?? this.media.poster_path), s = D((i == null ? void 0 : i.backdrop_path) ?? this.media.backdrop_path, "w500"), r = (ke = this.local) == null ? void 0 : ke.media.id, o = (i == null ? void 0 : i.release_date) ?? this.media.release_date, d = (i == null ? void 0 : i.reference.external_id.value) ?? this.media.external_id, u = d && /^\d{1,12}$/.test(d) ? `https://www.themoviedb.org/${this.media.media_type}/${d}` : void 0, p = this.media.media_type === "movie" ? !!((Se = this.local) != null && Se.viewings.length) : !!((Ae = this.local) != null && Ae.viewings.some(
       (m) => m.season === null && m.episode === null
-    )), d = (Ce = this.local) == null ? void 0 : Ce.progress, y = (Ie = this.availability) == null ? void 0 : Ie.providers.some(
+    )), c = (qe = this.local) == null ? void 0 : qe.progress, v = (Ce = this.availability) == null ? void 0 : Ce.providers.some(
       (m) => m.categories.includes("subscription")
-    ), f = (Te = this.availability) == null ? void 0 : Te.providers.some(
+    ), g = (Ie = this.availability) == null ? void 0 : Ie.providers.some(
       (m) => m.included_in_subscription && m.categories.includes("subscription")
-    ), g = this.availability ? pe(this.availability) : !1, x = ((Me = this.availability) == null ? void 0 : Me.providers) ?? [], v = [
+    ), b = this.availability ? pe(this.availability) : !1, x = ((Te = this.availability) == null ? void 0 : Te.providers) ?? [], y = [
       {
-        title: g ? "Included in your subscriptions (last checked)" : "Included in your subscriptions",
+        title: b ? "Included in your subscriptions (last checked)" : "Included in your subscriptions",
         providers: x.filter((m) => m.included_in_subscription && m.categories.includes("subscription"))
       },
       {
@@ -970,10 +967,10 @@ class ye extends S {
         ["Buy", "buy"]
       ].map(([m, q]) => ({
         title: m,
-        providers: x.filter((F) => F.categories.includes(q))
+        providers: x.filter((Q) => Q.categories.includes(q))
       }))
-    ], $ = ((Ee = this.jellyseerr) == null ? void 0 : Ee.local_request_status) ?? ((Re = this.jellyseerr) == null ? void 0 : Re.request_status) ?? null, _ = ["pending", "approved", "available", "unknown"].includes(
-      $ ?? ""
+    ], w = ((Me = this.jellyseerr) == null ? void 0 : Me.local_request_status) ?? ((Ee = this.jellyseerr) == null ? void 0 : Ee.request_status) ?? null, _ = ["pending", "approved", "available", "unknown"].includes(
+      w ?? ""
     ), A = {
       pending: "Pending approval",
       approved: "Approved, not yet available",
@@ -984,15 +981,15 @@ class ye extends S {
     };
     return l`
       <div class="hero">
-        ${a ? l`<img class="backdrop" src=${a} alt="" loading="lazy" referrerpolicy="no-referrer">` : h}
-        ${s ? l`<img class="poster" src=${s} alt="Poster for ${t}" loading="lazy" referrerpolicy="no-referrer">` : l`<div class="poster poster-empty" aria-hidden="true"><ha-icon icon="mdi:movie-open-outline"></ha-icon></div>`}
+        ${s ? l`<img class="backdrop" src=${s} alt="" loading="lazy" referrerpolicy="no-referrer">` : h}
+        ${a ? l`<img class="poster" src=${a} alt="Poster for ${t}" loading="lazy" referrerpolicy="no-referrer">` : l`<div class="poster poster-empty" aria-hidden="true"><ha-icon icon="mdi:movie-open-outline"></ha-icon></div>`}
         <div class="hero-copy">
-          <div class="eyebrow">${this.media.media_type === "movie" ? "Movie" : "TV show"}${n ? ` · ${n.slice(0, 4)}` : ""}${p ? " · Watched" : ""}</div>
+          <div class="eyebrow">${this.media.media_type === "movie" ? "Movie" : "TV show"}${o ? ` · ${o.slice(0, 4)}` : ""}${p ? " · Watched" : ""}</div>
           <h1>${t}</h1>
-          ${(De = this.metadata) != null && De.genres.length ? l`<div class="genres">${this.metadata.genres.map((m) => l`<span class="chip">${m.name}</span>`)}</div>` : h}
+          ${(Re = this.metadata) != null && Re.genres.length ? l`<div class="genres">${this.metadata.genres.map((m) => l`<span class="chip">${m.name}</span>`)}</div>` : h}
           <p>${e || "No overview is available for this title."}</p>
           <div class="actions">
-            <button class="action ${(Le = this.local) != null && Le.in_library ? "" : "primary"}" ?disabled=${this.busy}
+            <button class="action ${(De = this.local) != null && De.in_library ? "" : "primary"}" ?disabled=${this.busy}
               @click=${() => {
       var m;
       return this.emit({ action: "collection", kind: "library", present: !((m = this.local) != null && m.in_library) });
@@ -1004,14 +1001,14 @@ class ye extends S {
       var m;
       return this.emit({ action: "collection", kind: "watchlist", present: !((m = this.local) != null && m.in_watchlist) });
     }}>
-              ${(ze = this.local) != null && ze.in_watchlist ? "Remove from watchlist" : "Add to watchlist"}
+              ${(Le = this.local) != null && Le.in_watchlist ? "Remove from watchlist" : "Add to watchlist"}
             </button>
           </div>
           <div class="metadata-line">
-            ${this.media.media_type === "tv" && d ? l`<span>Currently watching · Season ${d.season}, episode ${d.episode}</span>` : this.media.media_type === "tv" && !p ? l`<span>${(je = this.local) != null && je.viewings.length ? "No TV progress saved · an episode viewing is logged" : "Unstarted"}</span>` : h}
-            ${this.media.media_type === "tv" && ((Oe = this.local) != null && Oe.viewings.length) ? l`<span>Viewing history recorded · episode sessions do not mark the show watched</span>` : h}
+            ${this.media.media_type === "tv" && c ? l`<span>Currently watching · Season ${c.season}, episode ${c.episode}</span>` : this.media.media_type === "tv" && !p ? l`<span>${(ze = this.local) != null && ze.viewings.length ? "No TV progress saved · an episode viewing is logged" : "Unstarted"}</span>` : h}
+            ${this.media.media_type === "tv" && ((je = this.local) != null && je.viewings.length) ? l`<span>Viewing history recorded · episode sessions do not mark the show watched</span>` : h}
             ${u ? l`<a href=${u} target="_blank" rel="noopener noreferrer">View on TMDB ↗</a>` : h}
-            ${this.media.media_type === "movie" ? l`<a href=${ee(t, (Ue = (He = this.local) == null ? void 0 : He.viewings.find((m) => m.diary_url)) == null ? void 0 : Ue.diary_url)} target="_blank" rel="noopener noreferrer">Open Letterboxd ↗</a>` : h}
+            ${this.media.media_type === "movie" ? l`<a href=${ee(t, (He = (Oe = this.local) == null ? void 0 : Oe.viewings.find((m) => m.diary_url)) == null ? void 0 : He.diary_url)} target="_blank" rel="noopener noreferrer">Open Letterboxd ↗</a>` : h}
           </div>
         </div>
       </div>
@@ -1019,25 +1016,25 @@ class ye extends S {
         ${this.media.media_type === "movie" ? l`<section aria-label="Letterboxd assisted logging">
           <h2>Letterboxd</h2>
           <p class="muted">CineTrack does not write to Letterboxd. Open Letterboxd and complete your diary entry there.</p>
-          <a href=${ee(t, (Be = (We = this.local) == null ? void 0 : We.viewings.find((m) => m.diary_url)) == null ? void 0 : Be.diary_url)} target="_blank" rel="noopener noreferrer">Open Letterboxd ↗</a>
+          <a href=${ee(t, (We = (Ue = this.local) == null ? void 0 : Ue.viewings.find((m) => m.diary_url)) == null ? void 0 : We.diary_url)} target="_blank" rel="noopener noreferrer">Open Letterboxd ↗</a>
         </section>` : h}
         <section class="jellyseerr" aria-label="Jellyseerr request status">
           <h2>Media server requests</h2>
           ${this.jellyseerrState === "loading" ? l`<p role="status">Checking Jellyseerr…</p>` : h}
           ${this.jellyseerrState === "unconfigured" ? l`<p class="muted">Jellyseerr is optional and is not configured. Set it up in Settings › Devices & services › CineTrack › Configure.</p>` : h}
           ${this.jellyseerrState === "error" ? l`<p class="muted" role="alert">${this.jellyseerrError ?? "Jellyseerr is unavailable. Local CineTrack tracking is unaffected."}</p>` : h}
-          ${this.jellyseerrState === "ready" && ((Ne = this.jellyseerr) != null && Ne.configured) ? l`
+          ${this.jellyseerrState === "ready" && ((Be = this.jellyseerr) != null && Be.configured) ? l`
               <p class="muted">
                 Library status: ${this.jellyseerr.library_status === "available" ? "Available" : this.jellyseerr.library_status === "partially_available" ? "Partially available" : this.jellyseerr.library_status === "processing" ? "Being added" : this.jellyseerr.library_status === "pending" ? "Pending in the media server" : this.jellyseerr.library_status === "removed" ? "Previously removed" : "Not in the library"}
               </p>
-              ${$ ? l`<p class="muted">Request status: ${A[$] ?? "Unknown"}</p>` : h}
-              ${$ === "unknown" ? l`<p class="muted" role="status">CineTrack will reconcile this uncertain request before another submission.</p>` : h}
+              ${w ? l`<p class="muted">Request status: ${A[w] ?? "Unknown"}</p>` : h}
+              ${w === "unknown" ? l`<p class="muted" role="status">CineTrack will reconcile this uncertain request before another submission.</p>` : h}
               ${this.jellyseerr.local_request_id ? l`<button class="action" ?disabled=${this.busy}
                     @click=${() => this.emit({
       action: "request-refresh",
       requestId: this.jellyseerr.local_request_id
     })}>Refresh request status</button>` : h}
-              ${!this.jellyseerr.already_in_library && !_ ? l`<button class="action primary" ?disabled=${this.busy || !c}
+              ${!this.jellyseerr.already_in_library && !_ ? l`<button class="action primary" ?disabled=${this.busy || !d}
                     @click=${() => this.emit({ action: "request" })}>
                     Request ${this.media.media_type === "movie" ? "movie" : "TV show"}
                   </button>` : h}
@@ -1045,22 +1042,22 @@ class ye extends S {
         </section>
         <section class="availability" aria-label="Streaming availability">
           <h2>Where to watch</h2>
-          <p class="muted availability-status">Region: ${((Ve = this.availability) == null ? void 0 : Ve.region) ?? "your configured region"}</p>
+          <p class="muted availability-status">Region: ${((Ne = this.availability) == null ? void 0 : Ne.region) ?? "your configured region"}</p>
           ${this.availabilityState === "loading" ? l`<p role="status">Checking provider availability…</p>` : h}
           ${this.availabilityState === "error" ? l`<p class="muted" role="alert">${this.availabilityError ?? "Availability could not be checked. Try again."}</p>` : h}
-          ${this.availabilityState === "idle" && !c ? l`<p class="muted">This title has no TMDB reference, so availability has not been checked.</p>` : h}
-          ${this.availabilityState === "ready" && g ? l`<p class="muted availability-status" role="status">Last checked ${new Date(this.availability.fetched_at).toLocaleString()}. This availability data may be out of date.</p>` : h}
-          ${this.availabilityState === "ready" && ((Je = this.availability) != null && Je.providers.length) ? l`
-              ${y && !f ? l`<p class="muted availability-status">${g ? "At the last check, subscription services were listed, but none matched your subscriptions." : "Subscription services are available, but none match your subscriptions."}</p>` : h}
-              ${v.filter((m) => m.providers.length).map((m) => l`
+          ${this.availabilityState === "idle" && !d ? l`<p class="muted">This title has no TMDB reference, so availability has not been checked.</p>` : h}
+          ${this.availabilityState === "ready" && b ? l`<p class="muted availability-status" role="status">Last checked ${new Date(this.availability.fetched_at).toLocaleString()}. This availability data may be out of date.</p>` : h}
+          ${this.availabilityState === "ready" && ((Ve = this.availability) != null && Ve.providers.length) ? l`
+              ${v && !g ? l`<p class="muted availability-status">${b ? "At the last check, subscription services were listed, but none matched your subscriptions." : "Subscription services are available, but none match your subscriptions."}</p>` : h}
+              ${y.filter((m) => m.providers.length).map((m) => l`
                 <div class="provider-group">
                   <h3>${m.title}</h3>
                   <ul class="provider-list" aria-label=${m.title}>
                     ${m.providers.map((q) => this.renderProvider(q))}
                   </ul>
                 </div>`)}
-            ` : this.availabilityState === "ready" ? l`<p class="muted">${g ? "No providers were listed at the last check; refresh to confirm." : `No known availability in ${(Fe = this.availability) == null ? void 0 : Fe.region}.`}</p>` : h}
-          <button class="action" ?disabled=${this.availabilityState === "loading" || !c}
+            ` : this.availabilityState === "ready" ? l`<p class="muted">${b ? "No providers were listed at the last check; refresh to confirm." : `No known availability in ${(Je = this.availability) == null ? void 0 : Je.region}.`}</p>` : h}
+          <button class="action" ?disabled=${this.availabilityState === "loading" || !d}
             @click=${() => this.emit({ action: "availability-refresh" })}>
             ${this.availabilityState === "ready" ? "Refresh availability" : "Check availability"}
           </button>
@@ -1070,31 +1067,31 @@ class ye extends S {
           <h2>Your tracking</h2>
           ${r ? h : l`<p class="muted">Add this title to your CineTrack library to start tracking it.</p>`}
           ${r ? l`
-            <p class="muted">${(Qe = this.local) != null && Qe.in_library ? "In your library" : "Not in your library"} · ${(Ge = this.local) != null && Ge.in_watchlist ? "On your watchlist" : "Not on your watchlist"}</p>
+            <p class="muted">${(Fe = this.local) != null && Fe.in_library ? "In your library" : "Not in your library"} · ${(Qe = this.local) != null && Qe.in_watchlist ? "On your watchlist" : "Not on your watchlist"}</p>
             <form @submit=${this.setRating}>
               <div class="fields">
-                <label>Personal rating · ${(Ze = this.local) != null && Ze.rating ? `${this.local.rating.value / 2} / 5 stars` : "not rated"}
+                <label>Personal rating · ${(Ge = this.local) != null && Ge.rating ? `${this.local.rating.value / 2} / 5 stars` : "not rated"}
                   <select name="rating" ?disabled=${this.busy}>
                     ${Array.from({ length: 10 }, (m, q) => q + 1).map((m) => {
-      var q, F;
-      return l`<option value=${m} ?selected=${m === (((F = (q = this.local) == null ? void 0 : q.rating) == null ? void 0 : F.value) ?? 10)}>${m / 2} / 5</option>`;
+      var q, Q;
+      return l`<option value=${m} ?selected=${m === (((Q = (q = this.local) == null ? void 0 : q.rating) == null ? void 0 : Q.value) ?? 10)}>${m / 2} / 5</option>`;
     })}
                   </select>
                 </label>
-                <button class="action" ?disabled=${this.busy} type="submit">${(Ye = this.local) != null && Ye.rating ? "Update rating" : "Set rating"}</button>
+                <button class="action" ?disabled=${this.busy} type="submit">${(Ze = this.local) != null && Ze.rating ? "Update rating" : "Set rating"}</button>
               </div>
             </form>
-            ${(Ke = this.local) != null && Ke.rating ? l`<button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "rating", value: 0 })}>Remove rating</button>` : h}
+            ${(Ye = this.local) != null && Ye.rating ? l`<button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "rating", value: 0 })}>Remove rating</button>` : h}
           ` : h}
         </section>
         ${this.media.media_type === "tv" && r ? l`
           <section>
             <h2>TV progress</h2>
-            <p class="muted">${d ? `Currently watching · Season ${d.season}, episode ${d.episode}` : "Unstarted · progress is tracked separately from watched episodes."}</p>
+            <p class="muted">${c ? `Currently watching · Season ${c.season}, episode ${c.episode}` : "Unstarted · progress is tracked separately from watched episodes."}</p>
             <form @submit=${this.setProgress}>
               <div class="fields">
-                <label>Season<input name="season" type="number" min="0" max="10000" required .value=${String((d == null ? void 0 : d.season) ?? 0)}></label>
-                <label>Episode<input name="episode" type="number" min="1" max="10000" required .value=${String((d == null ? void 0 : d.episode) ?? 1)}></label>
+                <label>Season<input name="season" type="number" min="0" max="10000" required .value=${String((c == null ? void 0 : c.season) ?? 0)}></label>
+                <label>Episode<input name="episode" type="number" min="1" max="10000" required .value=${String((c == null ? void 0 : c.episode) ?? 1)}></label>
                 <button class="action" ?disabled=${this.busy} type="submit">Save progress</button>
               </div>
             </form>
@@ -1115,7 +1112,7 @@ class ye extends S {
           </section>
           <section>
             <h2>Viewing history</h2>
-            ${(Xe = this.local) != null && Xe.viewings.length ? l`<div class="history">${this.local.viewings.map((m) => l`<div class="viewing"><span class="small">${m.diary_date ? `Letterboxd diary date ${m.diary_date}${m.updated_at !== m.created_at ? ` · Updated viewing: ${new Date(m.watched_at).toLocaleString()}` : ""}` : new Date(m.watched_at).toLocaleString()}${m.diary_rating != null ? ` · Diary rating ${m.diary_rating / 2} / 5` : ""}${m.season !== null ? ` · S${m.season} E${m.episode}` : ""}</span><button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "remove-viewing", viewingId: m.id })}>Remove</button></div>`)}</div>` : l`<p class="muted">No viewings recorded.</p>`}
+            ${(Ke = this.local) != null && Ke.viewings.length ? l`<div class="history">${this.local.viewings.map((m) => l`<div class="viewing"><span class="small">${m.diary_date ? `Letterboxd diary date ${m.diary_date}${m.updated_at !== m.created_at ? ` · Updated viewing: ${new Date(m.watched_at).toLocaleString()}` : ""}` : new Date(m.watched_at).toLocaleString()}${m.diary_rating != null ? ` · Diary rating ${m.diary_rating / 2} / 5` : ""}${m.season !== null ? ` · S${m.season} E${m.episode}` : ""}</span><button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "remove-viewing", viewingId: m.id })}>Remove</button></div>`)}</div>` : l`<p class="muted">No viewings recorded.</p>`}
           </section>` : h}
       </div>
       ${this.metadata ? l`<section class="credits" aria-label="Cast and crew">
@@ -1123,29 +1120,29 @@ class ye extends S {
         ${this.metadata.cast.length ? l`<ul class="credit-list">${this.metadata.cast.slice(0, 8).map((m) => l`<li><strong>${m.name}</strong>${m.role ? l`<span>${m.role}</span>` : h}</li>`)}</ul>` : l`<p class="muted">No cast information available.</p>`}
         ${this.metadata.crew.length ? l`<h2 class="crew-heading">Crew</h2><ul class="credit-list">${this.metadata.crew.slice(0, 4).map((m) => l`<li><strong>${m.name}</strong>${m.role ? l`<span>${m.role}</span>` : h}</li>`)}</ul>` : h}
       </section>` : h}
-      ${(et = this.metadata) != null && et.recommendations.length ? l`<section class="recommended"><h2>Recommended</h2><div class="recommendations">${this.metadata.recommendations.slice(0, 6).map((m) => l`<cinetrack-media-tile .media=${_t(m)} compact></cinetrack-media-tile>`)}</div></section>` : h}
-      ${this.metadata ? l`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${Xt} alt="The Movie Database" loading="lazy"></a> · This product uses the TMDB API but is not endorsed or certified by TMDB. Artwork is loaded from TMDB and may disclose your IP address to its image host.</p>` : h}
+      ${(Xe = this.metadata) != null && Xe.recommendations.length ? l`<section class="recommended"><h2>Recommended</h2><div class="recommendations">${this.metadata.recommendations.slice(0, 6).map((m) => l`<cinetrack-media-tile .media=${xt(m)} compact></cinetrack-media-tile>`)}</div></section>` : h}
+      ${this.metadata ? l`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${Kt} alt="The Movie Database" loading="lazy"></a> · This product uses the TMDB API but is not endorsed or certified by TMDB. Artwork is loaded from TMDB and may disclose your IP address to its image host.</p>` : h}
     `;
   }
   renderProvider(i) {
-    const t = U(i.logo_path, "w92");
+    const t = D(i.logo_path, "w92");
     return l`<li title=${i.name}>
       ${t ? l`<img class="provider-logo" src=${t} alt=${i.name} loading="lazy" referrerpolicy="no-referrer" @load=${(e) => {
-      const s = e.currentTarget;
-      s.hidden = !1;
-      const a = s.nextElementSibling;
-      a instanceof HTMLElement && (a.hidden = !0);
+      const a = e.currentTarget;
+      a.hidden = !1;
+      const s = a.nextElementSibling;
+      s instanceof HTMLElement && (s.hidden = !0);
     }} @error=${(e) => {
-      const s = e.currentTarget;
-      s.hidden = !0;
-      const a = s.nextElementSibling;
-      a instanceof HTMLElement && (a.hidden = !1);
+      const a = e.currentTarget;
+      a.hidden = !0;
+      const s = a.nextElementSibling;
+      s instanceof HTMLElement && (s.hidden = !1);
     }}>` : h}
       <span class="provider-fallback" ?hidden=${!!t}>${i.name}</span>
     </li>`;
   }
 }
-b(ye, "properties", {
+f(ve, "properties", {
   media: { attribute: !1 },
   local: { attribute: !1 },
   metadata: { attribute: !1 },
@@ -1156,7 +1153,7 @@ b(ye, "properties", {
   jellyseerrState: { type: String },
   jellyseerrError: { type: String },
   busy: { type: Boolean }
-}), b(ye, "styles", T`
+}), f(ve, "styles", T`
     :host { display: block; color: var(--primary-text-color); container-type: inline-size; }
     * { box-sizing: border-box; }
     button, input, select { font: inherit; color: inherit; }
@@ -1217,8 +1214,8 @@ b(ye, "properties", {
       .credit-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   `);
-customElements.get("cinetrack-media-detail") || customElements.define("cinetrack-media-detail", ye);
-class ve extends S {
+customElements.get("cinetrack-media-detail") || customElements.define("cinetrack-media-detail", ve);
+class ye extends S {
   constructor() {
     super(), this.mediaType = "movie", this.failed = !1;
   }
@@ -1226,7 +1223,7 @@ class ve extends S {
     i.has("posterPath") && (this.failed = !1);
   }
   render() {
-    const i = U(this.posterPath);
+    const i = D(this.posterPath);
     return l`<div class="poster" aria-hidden="true">
       <ha-icon icon=${this.mediaType === "movie" ? "mdi:movie-open-outline" : "mdi:television"}></ha-icon>
       ${i && !this.failed ? l`<img src=${i} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${() => {
@@ -1235,18 +1232,18 @@ class ve extends S {
     </div>`;
   }
 }
-b(ve, "properties", {
+f(ye, "properties", {
   mediaType: { attribute: !1 },
   posterPath: { attribute: !1 },
   failed: { state: !0 }
-}), b(ve, "styles", T`
+}), f(ye, "styles", T`
     :host { display: block; width: 60px; height: 90px; flex: none; }
     .poster { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border: 1px solid var(--divider-color); border-radius: 6px; background: var(--secondary-background-color, var(--card-background-color)); color: var(--secondary-text-color); box-sizing: border-box; }
     img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     ha-icon { --mdc-icon-size: 28px; }
   `);
-customElements.get("cinetrack-row-poster") || customElements.define("cinetrack-row-poster", ve);
-class ge extends S {
+customElements.get("cinetrack-row-poster") || customElements.define("cinetrack-row-poster", ye);
+class be extends S {
   constructor() {
     super(), this.lastLogged = !1, this.busy = !1, this.editing = !1;
   }
@@ -1268,7 +1265,7 @@ class ge extends S {
       <cinetrack-row-poster .mediaType=${t.media_type} .posterPath=${this.posterPath}></cinetrack-row-poster>
       <div>
         <button class="title" @click=${() => this.emit("open-media", { media: K(t) })}>${t.title}</button>
-        <div class="meta">${t.media_type === "movie" ? "Movie" : "TV show"} · ${this.lastLogged ? "Last logged" : "Logged"}: ${i.diary_date ? `Letterboxd diary date ${W(this.hass, i.diary_date, !0)}${i.updated_at !== i.created_at ? ` · Updated viewing: ${W(this.hass, i.watched_at)}` : ""}` : W(this.hass, i.watched_at)}${i.season !== null ? ` · Season ${i.season}, episode ${i.episode}` : ""}${e ? ` · Personal rating ${e.value / 2} / 5` : ""}${i.diary_rating != null ? ` · Diary rating ${i.diary_rating / 2} / 5` : ""}</div>
+        <div class="meta">${t.media_type === "movie" ? "Movie" : "TV show"} · ${this.lastLogged ? "Last logged" : "Logged"}: ${i.diary_date ? `Letterboxd diary date ${B(this.hass, i.diary_date, !0)}${i.updated_at !== i.created_at ? ` · Updated viewing: ${B(this.hass, i.watched_at)}` : ""}` : B(this.hass, i.watched_at)}${i.season !== null ? ` · Season ${i.season}, episode ${i.episode}` : ""}${e ? ` · Personal rating ${e.value / 2} / 5` : ""}${i.diary_rating != null ? ` · Diary rating ${i.diary_rating / 2} / 5` : ""}</div>
         ${t.media_type === "movie" ? l`<a href=${ee(t.title, i.diary_url)} target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:open-in-new"></ha-icon>Open Letterboxd to log manually</a>` : h}
       </div>
       <div class="actions">
@@ -1287,14 +1284,14 @@ class ge extends S {
     </article>`;
   }
 }
-b(ge, "properties", {
+f(be, "properties", {
   item: { attribute: !1 },
   hass: { attribute: !1 },
   posterPath: { attribute: !1 },
   lastLogged: { type: Boolean },
   busy: { type: Boolean },
   editing: { type: Boolean }
-}), b(ge, "styles", T`
+}), f(be, "styles", T`
     :host { display: block; }
     article { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; align-items: center; border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 10px); background: var(--card-background-color); padding: 14px; }
     button, input { font: inherit; color: inherit; }
@@ -1312,31 +1309,31 @@ b(ge, "properties", {
     :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
     @media (max-width: 480px) { article { gap: 8px; padding: 10px; } .actions { flex-direction: column; } }
   `);
-customElements.get("cinetrack-viewing-row") || customElements.define("cinetrack-viewing-row", ge);
-class be extends S {
+customElements.get("cinetrack-viewing-row") || customElements.define("cinetrack-viewing-row", be);
+class ge extends S {
   constructor() {
     super();
-    b(this, "csv", "");
+    f(this, "csv", "");
     this.busy = !1, this.message = "";
   }
   async selectFile(t) {
-    var a;
+    var s;
     this.preview = void 0, this.csv = "", this.message = "";
-    const e = t.target, s = (a = e.files) == null ? void 0 : a[0];
-    if (e.value = "", !(!s || !this.hass || !this.entryId || !this.profileId)) {
-      if (s.size > 1e6) {
+    const e = t.target, a = (s = e.files) == null ? void 0 : s[0];
+    if (e.value = "", !(!a || !this.hass || !this.entryId || !this.profileId)) {
+      if (a.size > 1e6) {
         this.message = "The file must be at most 1 MB.";
         return;
       }
       this.busy = !0;
       try {
-        const r = new TextDecoder("utf-8", { fatal: !0 }).decode(await s.arrayBuffer()), n = await this.hass.callWS({
+        const r = new TextDecoder("utf-8", { fatal: !0 }).decode(await a.arrayBuffer()), o = await this.hass.callWS({
           type: "cinetrack/v1/letterboxd/preview",
           config_entry_id: this.entryId,
           profile_id: this.profileId,
           csv: r
         });
-        this.csv = r, this.preview = n;
+        this.csv = r, this.preview = o;
       } catch {
         this.message = "Could not read the diary CSV. Check the format, dates, ratings and 500-row limit.";
       } finally {
@@ -1346,24 +1343,24 @@ class be extends S {
   }
   async importRows(t) {
     if (t.preventDefault(), !this.preview || !this.hass || !this.entryId || !this.profileId || this.busy) return;
-    const e = t.currentTarget, s = Array.from(e.querySelectorAll("select")).filter((a) => a.value !== "skip").map((a) => ({ index: Number(a.name), media_id: a.value }));
-    if (!s.length) {
+    const e = t.currentTarget, a = Array.from(e.querySelectorAll("select")).filter((s) => s.value !== "skip").map((s) => ({ index: Number(s.name), media_id: s.value }));
+    if (!a.length) {
       this.message = "Choose at least one entry to import.";
       return;
     }
-    if (window.confirm(`Import ${s.length} selected diary entries into CineTrack?`)) {
+    if (window.confirm(`Import ${a.length} selected diary entries into CineTrack?`)) {
       this.busy = !0, this.message = "";
       try {
-        const a = await this.hass.callWS({
+        const s = await this.hass.callWS({
           type: "cinetrack/v1/letterboxd/import",
           config_entry_id: this.entryId,
           profile_id: this.profileId,
           expected_revision: this.preview.revision,
           csv: this.csv,
-          selections: s
+          selections: a
         });
-        this.csv = "", this.preview = void 0, this.message = `Imported ${a.count} viewing sessions. Personal ratings were not changed.`, this.dispatchEvent(new CustomEvent("diary-imported", {
-          detail: { count: a.count },
+        this.csv = "", this.preview = void 0, this.message = `Imported ${s.count} viewing sessions. Personal ratings were not changed.`, this.dispatchEvent(new CustomEvent("diary-imported", {
+          detail: { count: s.count },
           bubbles: !0,
           composed: !0
         }));
@@ -1383,16 +1380,16 @@ class be extends S {
       ${this.preview ? l`<form @submit=${this.importRows}>
         <p>Choose an existing movie or create a new one. Titles and years are hints, not verified matches. Entries on a date with an existing viewing are rejected to prevent duplicates.</p>
         ${this.preview.rows.map((t) => {
-      const e = new Map(t.candidates.map((s) => [s.id, s]));
+      const e = new Map(t.candidates.map((a) => [a.id, a]));
       return l`<div class="row">
             <strong>${t.title}${t.year ? ` (${t.year})` : ""}</strong>
             <p>${t.watched_date}${t.rating !== null ? ` · Diary rating ${t.rating / 2} / 5` : ""}</p>
             <label>Import as<select name=${String(t.index)} ?disabled=${this.busy}>
               <option value="skip">Skip</option>
               <option value="new" ?disabled=${t.candidates.length > 0}>Create a new movie${t.candidates.length ? " · review the possible matches" : ""}</option>
-              ${this.preview.media.map((s) => {
-        var a, r;
-        return l`<option value=${s.id} ?disabled=${((a = e.get(s.id)) == null ? void 0 : a.duplicate) ?? !1}>${s.title}${e.has(s.id) ? " · possible match" : ""}${(r = e.get(s.id)) != null && r.duplicate ? " · already viewed on this date" : ""}</option>`;
+              ${this.preview.media.map((a) => {
+        var s, r;
+        return l`<option value=${a.id} ?disabled=${((s = e.get(a.id)) == null ? void 0 : s.duplicate) ?? !1}>${a.title}${e.has(a.id) ? " · possible match" : ""}${(r = e.get(a.id)) != null && r.duplicate ? " · already viewed on this date" : ""}</option>`;
       })}
             </select></label>
           </div>`;
@@ -1402,14 +1399,14 @@ class be extends S {
     </section>`;
   }
 }
-b(be, "properties", {
+f(ge, "properties", {
   hass: { attribute: !1 },
   entryId: { attribute: !1 },
   profileId: { attribute: !1 },
   preview: { state: !0 },
   busy: { state: !0 },
   message: { state: !0 }
-}), b(be, "styles", T`
+}), f(ge, "styles", T`
     :host { display: block; color: var(--primary-text-color); }
     section { border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 10px); background: var(--card-background-color); padding: 18px; margin-bottom: 20px; }
     h2 { margin: 0 0 10px; font-size: 1.1rem; }
@@ -1423,11 +1420,11 @@ b(be, "properties", {
     .error { color: var(--error-color, var(--error-state-color)); }
     :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
   `);
-customElements.get("cinetrack-letterboxd-import") || customElements.define("cinetrack-letterboxd-import", be);
+customElements.get("cinetrack-letterboxd-import") || customElements.define("cinetrack-letterboxd-import", ge);
 class fe extends S {
   constructor() {
     super();
-    b(this, "now", ie((/* @__PURE__ */ new Date()).toISOString()));
+    f(this, "now", ie((/* @__PURE__ */ new Date()).toISOString()));
     this.busy = !1, this.result = "form", this.message = "";
   }
   firstUpdated() {
@@ -1439,23 +1436,23 @@ class fe extends S {
   submit(t) {
     var p;
     if (t.preventDefault(), this.busy) return;
-    const e = t.currentTarget, s = new FormData(e), a = String(s.get("watched_at") ?? ""), r = String(s.get("season") ?? ""), n = String(s.get("episode") ?? "");
-    if (r === "" != (n === "")) {
-      const d = e.querySelector(r === "" ? '[name="season"]' : '[name="episode"]');
-      d.setCustomValidity("Enter both season and episode, or leave both blank."), d.reportValidity(), d.setCustomValidity("");
+    const e = t.currentTarget, a = new FormData(e), s = String(a.get("watched_at") ?? ""), r = String(a.get("season") ?? ""), o = String(a.get("episode") ?? "");
+    if (r === "" != (o === "")) {
+      const c = e.querySelector(r === "" ? '[name="season"]' : '[name="episode"]');
+      c.setCustomValidity("Enter both season and episode, or leave both blank."), c.reportValidity(), c.setCustomValidity("");
       return;
     }
-    const c = new Date(a);
-    if (!a || !Number.isFinite(c.getTime())) {
+    const d = new Date(s);
+    if (!s || !Number.isFinite(d.getTime())) {
       (p = e.querySelector('[name="watched_at"]')) == null || p.reportValidity();
       return;
     }
-    const u = String(s.get("rating") ?? "");
+    const u = String(a.get("rating") ?? "");
     this.dispatchEvent(new CustomEvent("quick-log-save", {
       detail: {
-        watchedAt: c.toISOString(),
+        watchedAt: d.toISOString(),
         ...u ? { rating: Number(u) } : {},
-        ...r !== "" ? { season: Number(r), episode: Number(n) } : {}
+        ...r !== "" ? { season: Number(r), episode: Number(o) } : {}
       },
       bubbles: !0,
       composed: !0
@@ -1493,12 +1490,12 @@ class fe extends S {
     </dialog>`;
   }
 }
-b(fe, "properties", {
+f(fe, "properties", {
   media: { attribute: !1 },
   busy: { type: Boolean },
   result: { type: String },
   message: { type: String }
-}), b(fe, "styles", T`
+}), f(fe, "styles", T`
     dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; box-sizing: border-box; border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); padding: 22px; background: var(--card-background-color); color: var(--primary-text-color); font: inherit; }
     dialog::backdrop { background: color-mix(in srgb, var(--primary-text-color) 45%, transparent); }
     h2 { margin: 0 0 12px; font-size: 1.2rem; }
@@ -1525,7 +1522,7 @@ const he = [
   { id: "availability", label: "Where to Watch", icon: "mdi:television-play" },
   { id: "requests", label: "Requests", icon: "mdi:inbox-arrow-down-outline" },
   { id: "settings", label: "Settings", icon: "mdi:cog-outline" }
-], ei = {
+], Xt = {
   availability: {
     title: "Find where to watch",
     text: "Streaming availability is not available yet.",
@@ -1540,31 +1537,32 @@ const he = [
 class we extends S {
   constructor() {
     super();
-    b(this, "requestId", 0);
-    b(this, "collectionArtworkRequestId", 0);
-    b(this, "searchRequestId", 0);
-    b(this, "searchTimer");
-    b(this, "animationTimer");
-    b(this, "requestCheckGeneration", 0);
-    b(this, "jellyseerrUnconfigured", !1);
-    b(this, "detailRequestId", 0);
-    b(this, "availabilityRequestId", 0);
-    b(this, "availabilityCheckIds", /* @__PURE__ */ new Map());
-    b(this, "connection");
-    b(this, "connected");
-    b(this, "entryId");
-    b(this, "profileId");
-    this.narrow = !1, this.section = "overview", this.state = "loading", this.library = [], this.watchlist = [], this.collectionArtwork = {}, this.collectionRefreshBusy = !1, this.history = [], this.recentLibrary = [], this.recentWatchlist = [], this.suggestions = [], this.detailState = "loading", this.notice = "", this.busy = !1, this.discoverQuery = "", this.discoverType = "movie", this.searchPage = 1, this.searchState = "idle", this.searchError = "", this.filterType = "all", this.filterStatus = "all", this.filterQuery = "", this.sortOrder = "recent", this.historyBusy = !1, this.availabilityMedia = [], this.availabilityState = "loading", this.availabilityChecks = {}, this.availabilityFilter = "all", this.availabilityQuery = "", this.selectedAvailabilityState = "idle", this.requests = [], this.jellyseerrQuery = "", this.jellyseerrSearchResults = [], this.jellyseerrSearchState = "idle", this.jellyseerrSearchError = "", this.selectedJellyseerrState = "idle", this.quickLogResult = "form", this.quickLogMessage = "", this.requestChecks = {};
+    f(this, "requestId", 0);
+    f(this, "collectionArtworkRequestId", 0);
+    f(this, "searchRequestId", 0);
+    f(this, "searchTimer");
+    f(this, "animationTimer");
+    f(this, "requestCheckGeneration", 0);
+    f(this, "jellyseerrUnconfigured", !1);
+    f(this, "detailRequestId", 0);
+    f(this, "availabilityRequestId", 0);
+    f(this, "availabilityCheckIds", /* @__PURE__ */ new Map());
+    f(this, "availabilityServerCheckIds", /* @__PURE__ */ new Map());
+    f(this, "connection");
+    f(this, "connected");
+    f(this, "entryId");
+    f(this, "profileId");
+    this.narrow = !1, this.section = "overview", this.state = "loading", this.library = [], this.watchlist = [], this.collectionArtwork = {}, this.collectionRefreshBusy = !1, this.history = [], this.recentLibrary = [], this.recentWatchlist = [], this.suggestions = [], this.detailState = "loading", this.notice = "", this.busy = !1, this.discoverQuery = "", this.discoverType = "movie", this.searchPage = 1, this.searchState = "idle", this.searchError = "", this.filterType = "all", this.filterStatus = "all", this.filterQuery = "", this.sortOrder = "recent", this.historyBusy = !1, this.availabilityMedia = [], this.availabilityState = "loading", this.availabilityChecks = {}, this.availabilityServerChecks = {}, this.availabilityFilter = "all", this.availabilityQuery = "", this.selectedAvailabilityState = "idle", this.requests = [], this.jellyseerrQuery = "", this.jellyseerrSearchResults = [], this.jellyseerrSearchState = "idle", this.jellyseerrSearchError = "", this.selectedJellyseerrState = "idle", this.quickLogResult = "form", this.quickLogMessage = "", this.requestChecks = {};
   }
   updated() {
-    var a, r, n, c;
-    const t = (a = this.hass) == null ? void 0 : a.connection, e = (r = this.hass) == null ? void 0 : r.connected, s = (c = (n = this.panel) == null ? void 0 : n.config) == null ? void 0 : c.config_entry_id;
-    (t !== this.connection || e !== this.connected || s !== this.entryId) && (this.cancelPendingSearch(), this.requestCheckGeneration++, this.requestChecks = {}, this.jellyseerrUnconfigured = !1, this.connection = t, this.connected = e, this.entryId = s, this.loadWorkspace().then(() => {
+    var s, r, o, d;
+    const t = (s = this.hass) == null ? void 0 : s.connection, e = (r = this.hass) == null ? void 0 : r.connected, a = (d = (o = this.panel) == null ? void 0 : o.config) == null ? void 0 : d.config_entry_id;
+    (t !== this.connection || e !== this.connected || a !== this.entryId) && (this.cancelPendingSearch(), this.requestCheckGeneration++, this.requestChecks = {}, this.jellyseerrUnconfigured = !1, this.connection = t, this.connected = e, this.entryId = a, this.loadWorkspace().then(() => {
       this.state === "ready" && this.section === "discover" && this.discoverQuery.trim() && this.search();
     }));
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), this.requestId++, this.detailRequestId++, this.cancelPendingSearch(), this.requestCheckGeneration++, this.animationTimer && clearTimeout(this.animationTimer);
+    super.disconnectedCallback(), this.requestId++, this.availabilityRequestId++, this.detailRequestId++, this.cancelPendingSearch(), this.requestCheckGeneration++, this.animationTimer && clearTimeout(this.animationTimer);
   }
   connectedCallback() {
     super.connectedCallback(), this.hasUpdated && this.loadWorkspace().then(() => {
@@ -1572,81 +1570,81 @@ class we extends S {
     });
   }
   async loadWorkspace(t = !1) {
-    var r, n, c, u;
-    const e = ++this.requestId, s = this.hass, a = (n = (r = this.panel) == null ? void 0 : r.config) == null ? void 0 : n.config_entry_id;
-    if (t || (this.overview = void 0, this.profileId = void 0), !s || !a) {
-      this.state = s && !a ? "error" : "loading";
+    var r, o, d, u;
+    const e = ++this.requestId, a = this.hass, s = (o = (r = this.panel) == null ? void 0 : r.config) == null ? void 0 : o.config_entry_id;
+    if (t || (this.overview = void 0, this.profileId = void 0), !a || !s) {
+      this.state = a && !s ? "error" : "loading";
       return;
     }
-    if (!s.connected) {
+    if (!a.connected) {
       this.state = "offline";
       return;
     }
     t || (this.state = "loading");
     try {
-      const p = await Jt(s, a), d = p.profile.id, [y, f, g, x, v, $] = await Promise.all([
-        ut(s, a, d, "library"),
-        ut(s, a, d, "watchlist"),
-        Zt(s, a, d),
-        pt(s, a, d, "library"),
-        pt(s, a, d, "watchlist"),
-        Ft(s, a, d)
+      const p = await Jt(a, s), c = p.profile.id, [v, g, b, x, y, w] = await Promise.all([
+        ht(a, s, c, "library"),
+        ht(a, s, c, "watchlist"),
+        Gt(a, s, c),
+        ut(a, s, c, "library"),
+        ut(a, s, c, "watchlist"),
+        Ft(a, s, c)
       ]);
       if (e !== this.requestId || !this.isConnected) return;
-      this.overview = p, this.profileId = d, this.library = y, this.watchlist = f, this.history = g, this.recentLibrary = x, this.recentWatchlist = v, this.requests = $, this.state = "ready", this.section === "overview" ? (this.loadCollectionArtwork(s, a, this.overviewMedia()), this.loadSuggestions(s, a, g)) : this.section === "library" || this.section === "watchlist" ? this.loadCollectionArtwork(
-        s,
+      this.overview = p, this.profileId = c, this.library = v, this.watchlist = g, this.history = b, this.recentLibrary = x, this.recentWatchlist = y, this.requests = w, this.state = "ready", this.section === "overview" ? (this.loadCollectionArtwork(a, s, this.overviewMedia()), this.loadSuggestions(a, s, b)) : this.section === "library" || this.section === "watchlist" ? this.loadCollectionArtwork(
         a,
-        this.section === "library" ? y : f
+        s,
+        this.section === "library" ? v : g
       ) : (this.section === "history" || this.section === "requests") && this.loadCollectionArtwork(
-        s,
         a,
-        this.section === "history" ? g.map((_) => _.media) : $.map((_) => _.media)
-      ), this.section === "availability" && this.loadAvailabilityItems(s, a, d);
+        s,
+        this.section === "history" ? b.map((_) => _.media) : w.map((_) => _.media)
+      ), this.section === "availability" && this.loadAvailabilityItems(a, s, c);
     } catch {
       if (e !== this.requestId || !this.isConnected) return;
-      t && ((c = this.hass) != null && c.connected) ? this.notice = `${this.notice ? `${this.notice} ` : ""}Could not refresh CineTrack data. Try refreshing again.` : this.state = (u = this.hass) != null && u.connected ? "error" : "offline";
+      t && ((d = this.hass) != null && d.connected) ? this.notice = `${this.notice ? `${this.notice} ` : ""}Could not refresh CineTrack data. Try refreshing again.` : this.state = (u = this.hass) != null && u.connected ? "error" : "offline";
     }
   }
-  async loadSuggestions(t, e, s) {
-    var n;
-    const a = (n = s == null ? void 0 : s[0]) == null ? void 0 : n.media, r = a == null ? void 0 : a.external_ids.find((c) => c.namespace === "tmdb");
-    if (!a || !r) {
+  async loadSuggestions(t, e, a) {
+    var o;
+    const s = (o = a == null ? void 0 : a[0]) == null ? void 0 : o.media, r = s == null ? void 0 : s.external_ids.find((d) => d.namespace === "tmdb");
+    if (!s || !r) {
       this.suggestions = [];
       return;
     }
     try {
-      const c = await le(t, e, a.media_type, r.value);
-      this.section === "overview" && this.isConnected && (this.suggestions = c.recommendations);
+      const d = await le(t, e, s.media_type, r.value);
+      this.section === "overview" && this.isConnected && (this.suggestions = d.recommendations);
     } catch {
       this.suggestions = [];
     }
   }
   navigate(t) {
-    var e, s, a, r, n, c, u, p;
+    var e, a, s, r, o, d, u, p;
     if (!(t === this.section && !this.selected)) {
-      if (this.selected = void 0, this.localDetails = void 0, this.metadataDetails = void 0, this.notice = "", this.previewKey = void 0, this.section = t, this.state === "ready" && (t === "library" || t === "watchlist")) {
-        const d = this.hass, y = (s = (e = this.panel) == null ? void 0 : e.config) == null ? void 0 : s.config_entry_id;
-        d && y && this.loadCollectionArtwork(
-          d,
-          y,
+      if (this.section === "availability" && t !== "availability" && this.availabilityRequestId++, this.selected = void 0, this.localDetails = void 0, this.metadataDetails = void 0, this.notice = "", this.previewKey = void 0, this.section = t, this.state === "ready" && (t === "library" || t === "watchlist")) {
+        const c = this.hass, v = (a = (e = this.panel) == null ? void 0 : e.config) == null ? void 0 : a.config_entry_id;
+        c && v && this.loadCollectionArtwork(
+          c,
+          v,
           t === "library" ? this.library : this.watchlist
         );
       }
       if (this.state === "ready" && t === "overview") {
-        const d = this.hass, y = (r = (a = this.panel) == null ? void 0 : a.config) == null ? void 0 : r.config_entry_id;
-        d && y && (this.loadCollectionArtwork(d, y, this.overviewMedia()), this.loadSuggestions(d, y, this.history));
+        const c = this.hass, v = (r = (s = this.panel) == null ? void 0 : s.config) == null ? void 0 : r.config_entry_id;
+        c && v && (this.loadCollectionArtwork(c, v, this.overviewMedia()), this.loadSuggestions(c, v, this.history));
       }
       if (this.state === "ready" && (t === "history" || t === "requests")) {
-        const d = this.hass, y = (c = (n = this.panel) == null ? void 0 : n.config) == null ? void 0 : c.config_entry_id;
-        d && y && this.loadCollectionArtwork(
-          d,
-          y,
-          t === "history" ? this.history.map((f) => f.media) : this.requests.map((f) => f.media)
+        const c = this.hass, v = (d = (o = this.panel) == null ? void 0 : o.config) == null ? void 0 : d.config_entry_id;
+        c && v && this.loadCollectionArtwork(
+          c,
+          v,
+          t === "history" ? this.history.map((g) => g.media) : this.requests.map((g) => g.media)
         );
       }
       if (this.state === "ready" && t === "availability") {
-        const d = this.hass, y = (p = (u = this.panel) == null ? void 0 : u.config) == null ? void 0 : p.config_entry_id;
-        d && y && this.profileId && this.loadAvailabilityItems(d, y, this.profileId);
+        const c = this.hass, v = (p = (u = this.panel) == null ? void 0 : u.config) == null ? void 0 : p.config_entry_id;
+        c && v && this.profileId && this.loadAvailabilityItems(c, v, this.profileId);
       }
     }
   }
@@ -1662,9 +1660,9 @@ class we extends S {
     return [...new Map(t.map((e) => [e.id, e])).values()];
   }
   async refreshCollection() {
-    var s, a;
+    var a, s;
     if (this.collectionRefreshBusy) return;
-    const t = this.hass, e = (a = (s = this.panel) == null ? void 0 : s.config) == null ? void 0 : a.config_entry_id;
+    const t = this.hass, e = (s = (a = this.panel) == null ? void 0 : a.config) == null ? void 0 : s.config_entry_id;
     if (!(!t || !e)) {
       this.collectionRefreshBusy = !0, this.collectionArtworkRequestId++, this.collectionArtwork = {};
       try {
@@ -1674,28 +1672,28 @@ class we extends S {
       }
     }
   }
-  async loadCollectionArtwork(t, e, s) {
-    const a = ++this.collectionArtworkRequestId, r = [...new Map(s.map((n) => [n.id, n])).values()].filter(
-      (n) => !Object.prototype.hasOwnProperty.call(this.collectionArtwork, n.id) && n.external_ids.some((c) => c.namespace === "tmdb")
+  async loadCollectionArtwork(t, e, a) {
+    const s = ++this.collectionArtworkRequestId, r = [...new Map(a.map((o) => [o.id, o])).values()].filter(
+      (o) => !Object.prototype.hasOwnProperty.call(this.collectionArtwork, o.id) && o.external_ids.some((d) => d.namespace === "tmdb")
     );
-    for (let n = 0; n < r.length; n += 6) {
-      const c = await Promise.all(
-        r.slice(n, n + 6).map(async (u) => {
-          var d;
-          const p = (d = u.external_ids.find((y) => y.namespace === "tmdb")) == null ? void 0 : d.value;
+    for (let o = 0; o < r.length; o += 6) {
+      const d = await Promise.all(
+        r.slice(o, o + 6).map(async (u) => {
+          var c;
+          const p = (c = u.external_ids.find((v) => v.namespace === "tmdb")) == null ? void 0 : c.value;
           if (!p) return [u.id, null];
           try {
-            const y = await le(t, e, u.media_type, p);
-            return [u.id, y.summary.poster_path];
+            const v = await le(t, e, u.media_type, p);
+            return [u.id, v.summary.poster_path];
           } catch {
             return [u.id, null];
           }
         })
       );
-      if (a !== this.collectionArtworkRequestId || !this.isConnected) return;
+      if (s !== this.collectionArtworkRequestId || !this.isConnected) return;
       this.collectionArtwork = {
         ...this.collectionArtwork,
-        ...Object.fromEntries(c)
+        ...Object.fromEntries(d)
       };
     }
   }
@@ -1710,35 +1708,35 @@ class we extends S {
     this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: !0, composed: !0 }));
   }
   async openMedia(t) {
-    var c, u, p;
+    var d, u, p;
     this.previewKey = void 0, this.selected = t, this.localDetails = void 0, this.metadataDetails = void 0, this.selectedAvailability = void 0, this.selectedAvailabilityError = void 0, this.selectedAvailabilityState = "idle", this.selectedJellyseerr = void 0, this.selectedJellyseerrError = void 0, this.selectedJellyseerrState = "idle", this.notice = "", this.detailState = "loading";
-    const e = ++this.detailRequestId, s = this.hass, a = (u = (c = this.panel) == null ? void 0 : c.config) == null ? void 0 : u.config_entry_id, r = this.profileId;
-    if (!s || !a || !r || !s.connected) {
+    const e = ++this.detailRequestId, a = this.hass, s = (u = (d = this.panel) == null ? void 0 : d.config) == null ? void 0 : u.config_entry_id, r = this.profileId;
+    if (!a || !s || !r || !a.connected) {
       this.detailState = "error";
       return;
     }
-    const n = ((p = t.external_ids) == null ? void 0 : p.find((d) => d.namespace === "tmdb")) ?? (t.external_id ? { namespace: "tmdb", value: t.external_id } : void 0);
+    const o = ((p = t.external_ids) == null ? void 0 : p.find((c) => c.namespace === "tmdb")) ?? (t.external_id ? { namespace: "tmdb", value: t.external_id } : void 0);
     try {
-      let d = t.id;
-      if (!d && n) {
-        const w = await ne(s, a, r, t.media_type, n);
-        w.media && (d = w.media.id);
+      let c = t.id;
+      if (!c && o) {
+        const $ = await ne(a, s, r, t.media_type, o);
+        $.media && (c = $.media.id);
       }
-      const y = d ? mt(s, a, r, d) : Promise.resolve(void 0), f = n ? le(s, a, t.media_type, n.value).catch(() => {
-      }) : Promise.resolve(void 0), g = n ? ce(s, a, t.media_type, n.value).then((w) => ({ availability: w })).catch(() => ({ error: "Availability could not be checked. Try refreshing." })) : Promise.resolve({}), x = n ? Q(
-        s,
+      const v = c ? pt(a, s, r, c) : Promise.resolve(void 0), g = o ? le(a, s, t.media_type, o.value).catch(() => {
+      }) : Promise.resolve(void 0), b = o ? ce(a, s, t.media_type, o.value).then(($) => ({ availability: $ })).catch(() => ({ error: "Availability could not be checked. Try refreshing." })) : Promise.resolve({}), x = o ? H(
         a,
+        s,
         r,
         t.media_type,
-        n.value
-      ).then((w) => ({ status: w })).catch(() => ({ error: "Jellyseerr is unavailable. Local CineTrack tracking is unaffected." })) : Promise.resolve({}), [v, $, _, A] = await Promise.all([
-        y,
-        f,
+        o.value
+      ).then(($) => ({ status: $ })).catch(() => ({ error: "Jellyseerr is unavailable. Local CineTrack tracking is unaffected." })) : Promise.resolve({}), [y, w, _, A] = await Promise.all([
+        v,
         g,
+        b,
         x
       ]);
       if (e !== this.detailRequestId || !this.isConnected) return;
-      this.localDetails = v, this.metadataDetails = $, _.availability ? (this.selectedAvailability = _.availability, this.selectedAvailabilityState = "ready") : _.error && (this.selectedAvailabilityError = _.error, this.selectedAvailabilityState = "error"), A.status ? (this.selectedJellyseerr = A.status, this.selectedJellyseerrState = A.status.configured ? "ready" : "unconfigured") : A.error && (this.selectedJellyseerrError = A.error, this.selectedJellyseerrState = "error"), this.detailState = "ready", n && !$ && (this.notice = "TMDB details are unavailable. Your local tracking data is still available.");
+      this.localDetails = y, this.metadataDetails = w, _.availability ? (this.selectedAvailability = _.availability, this.selectedAvailabilityState = "ready") : _.error && (this.selectedAvailabilityError = _.error, this.selectedAvailabilityState = "error"), A.status ? (this.selectedJellyseerr = A.status, this.selectedJellyseerrState = A.status.configured ? "ready" : "unconfigured") : A.error && (this.selectedJellyseerrError = A.error, this.selectedJellyseerrState = "error"), this.detailState = "ready", o && !w && (this.notice = "TMDB details are unavailable. Your local tracking data is still available.");
     } catch {
       if (e !== this.detailRequestId || !this.isConnected) return;
       this.detailState = "error";
@@ -1761,46 +1759,46 @@ class we extends S {
   async search(t, e = 1) {
     var u, p;
     t == null || t.preventDefault(), this.cancelPendingSearch();
-    const s = this.searchRequestId, a = this.discoverQuery.trim(), r = this.hass, n = (p = (u = this.panel) == null ? void 0 : u.config) == null ? void 0 : p.config_entry_id;
-    if (!a || !r || !n || !r.connected) {
+    const a = this.searchRequestId, s = this.discoverQuery.trim(), r = this.hass, o = (p = (u = this.panel) == null ? void 0 : u.config) == null ? void 0 : p.config_entry_id;
+    if (!s || !r || !o || !r.connected) {
       this.searchResults = void 0, this.searchState = "idle";
       return;
     }
     this.searchState = "loading", this.previewKey = void 0, this.searchError = "", this.searchPage = e;
-    const c = this.discoverType;
+    const d = this.discoverType;
     try {
-      const d = await Yt(r, n, c, a, e);
-      if (s !== this.searchRequestId || !this.isConnected) return;
-      this.searchResults = d, this.searchState = "ready";
+      const c = await Zt(r, o, d, s, e);
+      if (a !== this.searchRequestId || !this.isConnected) return;
+      this.searchResults = c, this.searchState = "ready";
     } catch {
-      if (s !== this.searchRequestId || !this.isConnected) return;
+      if (a !== this.searchRequestId || !this.isConnected) return;
       this.searchError = "TMDB search failed. Check your connection and try again.", this.searchState = "error";
     }
   }
   async searchJellyseerrCatalog(t) {
-    var r, n;
+    var r, o;
     t == null || t.preventDefault();
-    const e = this.jellyseerrQuery.trim(), s = this.hass, a = (n = (r = this.panel) == null ? void 0 : r.config) == null ? void 0 : n.config_entry_id;
-    if (!e || !s || !a) {
+    const e = this.jellyseerrQuery.trim(), a = this.hass, s = (o = (r = this.panel) == null ? void 0 : r.config) == null ? void 0 : o.config_entry_id;
+    if (!e || !a || !s) {
       this.jellyseerrSearchResults = [], this.jellyseerrSearchState = "idle";
       return;
     }
     this.jellyseerrSearchState = "loading", this.jellyseerrSearchError = "";
     try {
-      const c = await Qt(s, a, e);
-      this.jellyseerrSearchResults = c.items, this.jellyseerrSearchState = c.configured ? "ready" : "unconfigured";
+      const d = await Qt(a, s, e);
+      this.jellyseerrSearchResults = d.items, this.jellyseerrSearchState = d.configured ? "ready" : "unconfigured";
     } catch {
       this.jellyseerrSearchError = "Jellyseerr could not be reached. Check the URL and API key in CineTrack configuration.", this.jellyseerrSearchState = "error";
     }
   }
   async refreshRequestStatus(t) {
-    var a, r;
-    const e = this.hass, s = (r = (a = this.panel) == null ? void 0 : a.config) == null ? void 0 : r.config_entry_id;
-    if (!(!e || !s || !this.profileId || this.busy)) {
+    var s, r;
+    const e = this.hass, a = (r = (s = this.panel) == null ? void 0 : s.config) == null ? void 0 : r.config_entry_id;
+    if (!(!e || !a || !this.profileId || this.busy)) {
       this.busy = !0;
       try {
-        const n = await de(e, s, this.profileId, t);
-        this.notice = n.removed ? "The deleted Jellyseerr request was removed from CineTrack." : "Jellyseerr request status refreshed.", this.requestCheckGeneration++, this.requestChecks = {}, await this.loadWorkspace(!0);
+        const o = await de(e, a, this.profileId, t);
+        this.notice = o.removed ? "The deleted Jellyseerr request was removed from CineTrack." : "Jellyseerr request status refreshed.", this.requestCheckGeneration++, this.requestChecks = {}, await this.loadWorkspace(!0);
       } catch {
         this.notice = "Could not confirm the request status. Check Jellyseerr before retrying.";
       } finally {
@@ -1809,12 +1807,12 @@ class we extends S {
     }
   }
   async deleteRequest(t) {
-    var r, n;
-    const e = this.hass, s = (n = (r = this.panel) == null ? void 0 : r.config) == null ? void 0 : n.config_entry_id, a = this.profileId;
-    if (!(!e || !s || !a || !this.overview || this.busy) && window.confirm(`Cancel the request for ${t.media.title} in Jellyseerr and remove its CineTrack record? This may affect other users.`)) {
+    var r, o;
+    const e = this.hass, a = (o = (r = this.panel) == null ? void 0 : r.config) == null ? void 0 : o.config_entry_id, s = this.profileId;
+    if (!(!e || !a || !s || !this.overview || this.busy) && window.confirm(`Cancel the request for ${t.media.title} in Jellyseerr and remove its CineTrack record? This may affect other users.`)) {
       this.busy = !0;
       try {
-        await Kt(e, s, a, this.overview.revision, t.request.id), this.notice = "The request was removed from Jellyseerr and CineTrack.", this.requestCheckGeneration++, this.requestChecks = {}, await this.loadWorkspace(!0);
+        await Yt(e, a, s, this.overview.revision, t.request.id), this.notice = "The request was removed from Jellyseerr and CineTrack.", this.requestCheckGeneration++, this.requestChecks = {}, await this.loadWorkspace(!0);
       } catch {
         this.notice = "Could not confirm request removal. Refresh its status or check Jellyseerr before trying again.";
       } finally {
@@ -1832,40 +1830,40 @@ class we extends S {
   isUpcoming(t) {
     const e = t.release_date;
     if (!e || !/^\d{4}-\d{2}-\d{2}$/.test(e)) return !1;
-    const s = /* @__PURE__ */ new Date(`${e}T00:00:00Z`);
-    return !Number.isFinite(s.getTime()) || s.toISOString().slice(0, 10) !== e ? !1 : e > ie((/* @__PURE__ */ new Date()).toISOString()).slice(0, 10);
+    const a = /* @__PURE__ */ new Date(`${e}T00:00:00Z`);
+    return !Number.isFinite(a.getTime()) || a.toISOString().slice(0, 10) !== e ? !1 : e > ie((/* @__PURE__ */ new Date()).toISOString()).slice(0, 10);
   }
   matchesMedia(t, e) {
     return t.media_type === e.media_type && (t.id === e.id || !!(e.external_id && t.external_ids.some(
-      (s) => s.namespace === "tmdb" && s.value === e.external_id
+      (a) => a.namespace === "tmdb" && a.value === e.external_id
     )));
   }
   requestInfo(t) {
-    const e = this.requestChecks[this.mediaKey(t)], s = this.requests.find((n) => n.request.provider === "jellyseerr" && this.matchesMedia(n.media, t));
-    let a, r = !1;
-    if (e && typeof e != "string" && e.configured ? e.local_request_status === "unknown" ? (a = "unknown", r = !0) : e.library_status === "available" ? a = "available" : e.library_status === "partially_available" ? a = "partially available" : e.request_status && e.request_status !== "declined" ? a = e.request_status : e.library_status === "processing" || e.library_status === "pending" ? a = e.library_status === "processing" ? "being added" : "pending in media server" : (a = e.local_request_status, r = !!a) : (a = s == null ? void 0 : s.request.status, r = !!a), a && !["declined", "failed"].includes(a))
-      return { label: `${r ? "Last CineTrack request" : "Jellyseerr"}: ${a}`, uncertain: a === "unknown" };
+    const e = this.requestChecks[this.mediaKey(t)], a = this.requests.find((o) => o.request.provider === "jellyseerr" && this.matchesMedia(o.media, t));
+    let s, r = !1;
+    if (e && typeof e != "string" && e.configured ? e.local_request_status === "unknown" ? (s = "unknown", r = !0) : e.library_status === "available" ? s = "available" : e.library_status === "partially_available" ? s = "partially available" : e.request_status && e.request_status !== "declined" ? s = e.request_status : e.library_status === "processing" || e.library_status === "pending" ? s = e.library_status === "processing" ? "being added" : "pending in media server" : (s = e.local_request_status, r = !!s) : (s = a == null ? void 0 : a.request.status, r = !!s), s && !["declined", "failed"].includes(s))
+      return { label: `${r ? "Last CineTrack request" : "Jellyseerr"}: ${s}`, uncertain: s === "unknown" };
     if (e === "error") return { label: "Jellyseerr status unavailable", uncertain: !0 };
   }
   async inspectMedia(t) {
     var u, p;
-    const { media: e } = t.detail, s = this.mediaKey(e), a = this.hass, r = (p = (u = this.panel) == null ? void 0 : u.config) == null ? void 0 : p.config_entry_id, n = this.profileId;
-    if (this.isUpcoming(e) || !e.external_id || !(a != null && a.connected) || !r || !n || this.jellyseerrUnconfigured || this.requestChecks[s]) return;
-    const c = this.requestCheckGeneration;
-    this.requestChecks = { ...this.requestChecks, [s]: "loading" };
+    const { media: e } = t.detail, a = this.mediaKey(e), s = this.hass, r = (p = (u = this.panel) == null ? void 0 : u.config) == null ? void 0 : p.config_entry_id, o = this.profileId;
+    if (this.isUpcoming(e) || !e.external_id || !(s != null && s.connected) || !r || !o || this.jellyseerrUnconfigured || this.requestChecks[a]) return;
+    const d = this.requestCheckGeneration;
+    this.requestChecks = { ...this.requestChecks, [a]: "loading" };
     try {
-      let d = await Q(a, r, n, e.media_type, e.external_id);
-      if (c !== this.requestCheckGeneration || !this.isConnected) return;
-      if (d.configured && d.local_request_id && !d.request_status) {
-        const y = await de(a, r, n, d.local_request_id);
-        if (c !== this.requestCheckGeneration || !this.isConnected) return;
-        y.changed && (await this.loadWorkspace(!0), d = await Q(a, r, n, e.media_type, e.external_id));
+      let c = await H(s, r, o, e.media_type, e.external_id);
+      if (d !== this.requestCheckGeneration || !this.isConnected) return;
+      if (c.configured && c.local_request_id && !c.request_status) {
+        const v = await de(s, r, o, c.local_request_id);
+        if (d !== this.requestCheckGeneration || !this.isConnected) return;
+        v.changed && (await this.loadWorkspace(!0), c = await H(s, r, o, e.media_type, e.external_id));
       }
-      if (c !== this.requestCheckGeneration || !this.isConnected) return;
-      this.requestChecks = { ...this.requestChecks, [s]: d }, d.configured || (this.jellyseerrUnconfigured = !0);
+      if (d !== this.requestCheckGeneration || !this.isConnected) return;
+      this.requestChecks = { ...this.requestChecks, [a]: c }, c.configured || (this.jellyseerrUnconfigured = !0);
     } catch {
-      if (c !== this.requestCheckGeneration || !this.isConnected) return;
-      this.requestChecks = { ...this.requestChecks, [s]: "error" }, this.notice = "Could not check or reconcile Jellyseerr status. Local tracking is unaffected.";
+      if (d !== this.requestCheckGeneration || !this.isConnected) return;
+      this.requestChecks = { ...this.requestChecks, [a]: "error" }, this.notice = "Could not check or reconcile Jellyseerr status. Local tracking is unaffected.";
     }
   }
   celebrateQuickAction(t, e) {
@@ -1874,84 +1872,84 @@ class we extends S {
     }, 700);
   }
   async handleQuickAction(t) {
-    var d, y, f;
-    const { media: e, action: s } = t.detail;
-    if (this.busy || s !== "watchlist" && this.isUpcoming(e)) return;
-    if (s === "log") {
+    var c, v, g;
+    const { media: e, action: a } = t.detail;
+    if (this.busy || a !== "watchlist" && this.isUpcoming(e)) return;
+    if (a === "log") {
       this.quickLogMedia = e, this.quickLogResult = "form", this.quickLogMessage = "";
       return;
     }
-    const a = this.hass, r = (y = (d = this.panel) == null ? void 0 : d.config) == null ? void 0 : y.config_entry_id, n = this.profileId;
-    if (!a || !r || !n || !a.connected) {
+    const s = this.hass, r = (v = (c = this.panel) == null ? void 0 : c.config) == null ? void 0 : v.config_entry_id, o = this.profileId;
+    if (!s || !r || !o || !s.connected) {
       this.notice = "Home Assistant is disconnected. Reconnect and try again.";
       return;
     }
     this.busy = !0, this.notice = "";
-    let c = !1, u = !1;
-    const p = s === "watchlist" ? this.watchlist.find((g) => this.matchesMedia(g, e)) : void 0;
+    let d = !1, u = !1;
+    const p = a === "watchlist" ? this.watchlist.find((b) => this.matchesMedia(b, e)) : void 0;
     try {
-      if (s === "request") {
+      if (a === "request") {
         if (!e.external_id) throw new Error("Missing TMDB reference");
-        if (!(await Q(a, r, n, e.media_type, e.external_id)).configured) {
+        if (!(await H(s, r, o, e.media_type, e.external_id)).configured) {
           this.notice = "Jellyseerr is not configured. Configure it in CineTrack options to request titles.";
           return;
         }
       }
-      let g;
+      let b;
       if (p) {
         if (!e.external_id) throw new Error("Missing TMDB reference");
-        const x = await ne(a, r, n, e.media_type, {
+        const x = await ne(s, r, o, e.media_type, {
           namespace: "tmdb",
           value: e.external_id
         });
         if (!x.media || x.media.id !== p.id) throw new Error("Watchlist changed");
-        g = { mediaId: x.media.id, revision: x.revision };
+        b = { mediaId: x.media.id, revision: x.revision };
       } else
-        g = await this.resolveLocalMedia(a, r, n, e);
-      if (s === "watchlist")
-        await k(a, p ? "collection/remove" : "watchlist/add", r, n, g.revision, {
-          media_id: g.mediaId,
+        b = await this.resolveLocalMedia(s, r, o, e);
+      if (a === "watchlist")
+        await k(s, p ? "collection/remove" : "watchlist/add", r, o, b.revision, {
+          media_id: b.mediaId,
           ...p ? { kind: "watchlist" } : {}
         }), this.notice = p ? `${e.title} was removed from your watchlist.` : `${e.title} is on your watchlist.`, u = !0;
       else {
-        c = !0;
-        const v = ((f = (await yt(a, r, n, g.revision, g.mediaId)).value) == null ? void 0 : f.status) ?? "unknown";
-        this.notice = v === "unknown" ? "The request outcome is unknown. Check Requests and refresh its status before trying again." : `Jellyseerr request status for ${e.title}: ${v}.`, u = ["pending", "approved", "available"].includes(v);
+        d = !0;
+        const y = ((g = (await mt(s, r, o, b.revision, b.mediaId)).value) == null ? void 0 : g.status) ?? "unknown";
+        this.notice = y === "unknown" ? "The request outcome is unknown. Check Requests and refresh its status before trying again." : `Jellyseerr request status for ${e.title}: ${y}.`, u = ["pending", "approved", "available"].includes(y);
       }
-      this.requestCheckGeneration++, this.requestChecks = {}, await this.loadWorkspace(!0), u && this.celebrateQuickAction(e, s);
+      this.requestCheckGeneration++, this.requestChecks = {}, await this.loadWorkspace(!0), u && this.celebrateQuickAction(e, a);
     } catch {
-      this.notice = s === "request" ? c ? "Could not confirm the Jellyseerr request. Check Requests and refresh its status before retrying." : "Jellyseerr could not be reached or the title could not be prepared. No request was submitted." : "Could not update your watchlist. Refresh and try again.";
+      this.notice = a === "request" ? d ? "Could not confirm the Jellyseerr request. Check Requests and refresh its status before retrying." : "Jellyseerr could not be reached or the title could not be prepared. No request was submitted." : "Could not update your watchlist. Refresh and try again.";
     } finally {
       this.busy = !1;
     }
   }
   async saveQuickLog(t) {
-    var p, d;
-    const e = this.quickLogMedia, s = this.hass, a = (d = (p = this.panel) == null ? void 0 : p.config) == null ? void 0 : d.config_entry_id, r = this.profileId;
-    if (!e || !s || !a || !r || this.busy) return;
-    const n = t.detail;
+    var p, c;
+    const e = this.quickLogMedia, a = this.hass, s = (c = (p = this.panel) == null ? void 0 : p.config) == null ? void 0 : c.config_entry_id, r = this.profileId;
+    if (!e || !a || !s || !r || this.busy) return;
+    const o = t.detail;
     this.busy = !0, this.quickLogMessage = "";
-    let c = !1, u = !1;
+    let d = !1, u = !1;
     try {
-      const y = await this.resolveLocalMedia(s, a, r, e), f = await mt(s, a, r, y.mediaId);
-      c = !0;
-      const g = await k(s, "viewing/record", a, r, f.revision, {
-        media_id: y.mediaId,
-        watched_at: n.watchedAt,
-        ...n.season !== void 0 ? { season: n.season, episode: n.episode } : {}
+      const v = await this.resolveLocalMedia(a, s, r, e), g = await pt(a, s, r, v.mediaId);
+      d = !0;
+      const b = await k(a, "viewing/record", s, r, g.revision, {
+        media_id: v.mediaId,
+        watched_at: o.watchedAt,
+        ...o.season !== void 0 ? { season: o.season, episode: o.episode } : {}
       });
-      u = !0, this.quickLogResult = "saved", this.quickLogMessage = "Viewing saved in CineTrack.", n.rating !== void 0 && (await k(s, f.rating ? "rating/update" : "rating/set", a, r, g.revision, {
-        media_id: y.mediaId,
-        value: n.rating
+      u = !0, this.quickLogResult = "saved", this.quickLogMessage = "Viewing saved in CineTrack.", o.rating !== void 0 && (await k(a, g.rating ? "rating/update" : "rating/set", s, r, b.revision, {
+        media_id: v.mediaId,
+        value: o.rating
       }), this.quickLogMessage = "Viewing and personal rating saved in CineTrack."), await this.loadWorkspace();
     } catch {
-      u ? (this.quickLogMessage = "The viewing was saved, but the rating could not be confirmed. Check your personal rating before changing it again.", await this.loadWorkspace()) : c ? (this.quickLogResult = "uncertain", this.quickLogMessage = "The viewing could not be confirmed. Check History before trying again to avoid a duplicate.") : this.quickLogMessage = "Could not prepare this title for logging. Check the connection and try again.";
+      u ? (this.quickLogMessage = "The viewing was saved, but the rating could not be confirmed. Check your personal rating before changing it again.", await this.loadWorkspace()) : d ? (this.quickLogResult = "uncertain", this.quickLogMessage = "The viewing could not be confirmed. Check History before trying again to avoid a duplicate.") : this.quickLogMessage = "Could not prepare this title for logging. Check the connection and try again.";
     } finally {
       this.busy = !1;
     }
   }
   async handleTrackingAction(t) {
-    var n, c, u, p, d, y, f, g, x;
+    var o, d, u, p, c, v, g, b, x;
     const e = t.detail;
     if (!e || !this.selected || this.busy) return;
     if (e.action === "availability-refresh") {
@@ -1959,12 +1957,12 @@ class we extends S {
       return;
     }
     if (e.action === "request-refresh") {
-      const v = e.requestId, $ = this.hass, _ = (c = (n = this.panel) == null ? void 0 : n.config) == null ? void 0 : c.config_entry_id;
-      if (typeof v != "string" || !$ || !_ || !this.profileId) return;
+      const y = e.requestId, w = this.hass, _ = (d = (o = this.panel) == null ? void 0 : o.config) == null ? void 0 : d.config_entry_id;
+      if (typeof y != "string" || !w || !_ || !this.profileId) return;
       this.busy = !0;
       try {
-        const w = (await de($, _, this.profileId, v)).removed ? "The deleted Jellyseerr request was removed from CineTrack." : "Jellyseerr request status refreshed.";
-        await this.loadWorkspace(), this.selected && await this.openMedia(this.selected), this.notice = w;
+        const $ = (await de(w, _, this.profileId, y)).removed ? "The deleted Jellyseerr request was removed from CineTrack." : "Jellyseerr request status refreshed.";
+        await this.loadWorkspace(), this.selected && await this.openMedia(this.selected), this.notice = $;
       } catch {
         this.notice = "Could not confirm the request status. Do not retry until Jellyseerr has been checked.";
       } finally {
@@ -1975,101 +1973,101 @@ class we extends S {
     if (e.action === "collection" && e.present === !1 && !window.confirm(
       `Remove ${this.selected.title} from your ${e.kind}? Viewing history and ratings will remain.`
     ) || e.action === "remove-viewing" && !window.confirm("Remove this viewing session? This cannot be undone.") || e.action === "rating" && e.value === 0 && !window.confirm("Remove your personal rating?")) return;
-    const s = this.hass, a = (p = (u = this.panel) == null ? void 0 : u.config) == null ? void 0 : p.config_entry_id, r = this.profileId;
-    if (!(!s || !a || !r || !this.overview)) {
+    const a = this.hass, s = (p = (u = this.panel) == null ? void 0 : u.config) == null ? void 0 : p.config_entry_id, r = this.profileId;
+    if (!(!a || !s || !r || !this.overview)) {
       this.busy = !0, this.notice = "";
       try {
         if (e.action === "collection") {
-          const v = e.kind, $ = await this.ensureLocalMedia(s, a, r);
+          const y = e.kind, w = await this.ensureLocalMedia(a, s, r);
           e.present === !0 ? await k(
-            s,
-            `${v}/add`,
             a,
+            `${y}/add`,
+            s,
             r,
-            $.revision,
-            { media_id: $.mediaId }
+            w.revision,
+            { media_id: w.mediaId }
           ) : await k(
-            s,
-            "collection/remove",
             a,
+            "collection/remove",
+            s,
             r,
             this.overview.revision,
-            { media_id: $.mediaId, kind: v }
+            { media_id: w.mediaId, kind: y }
           );
         } else if (e.action === "request") {
-          const v = await this.ensureLocalMedia(s, a, r), _ = ((d = (await yt(
-            s,
+          const y = await this.ensureLocalMedia(a, s, r), _ = ((c = (await mt(
             a,
+            s,
             r,
-            v.revision,
-            v.mediaId
-          )).value) == null ? void 0 : d.status) ?? "unknown";
+            y.revision,
+            y.mediaId
+          )).value) == null ? void 0 : c.status) ?? "unknown";
           this.notice = _ === "unknown" ? "The request outcome is unknown. Refresh its status before trying again." : `Jellyseerr request status: ${_}.`;
         } else if (e.action === "rating") {
-          const v = this.localDetails;
-          if (!v) throw new Error("Missing local media");
-          const $ = v.media.id;
+          const y = this.localDetails;
+          if (!y) throw new Error("Missing local media");
+          const w = y.media.id;
           if (e.value === 0)
             await k(
-              s,
-              "rating/remove",
               a,
+              "rating/remove",
+              s,
               r,
               this.overview.revision,
-              { media_id: $ }
+              { media_id: w }
             );
           else {
-            const _ = v.rating ? "rating/update" : "rating/set";
+            const _ = y.rating ? "rating/update" : "rating/set";
             await k(
-              s,
-              _,
               a,
+              _,
+              s,
               r,
               this.overview.revision,
-              { media_id: $, value: e.value }
+              { media_id: w, value: e.value }
             );
           }
         } else if (e.action === "record-viewing") {
-          const v = await this.ensureLocalMedia(s, a, r);
+          const y = await this.ensureLocalMedia(a, s, r);
           await k(
-            s,
-            "viewing/record",
             a,
+            "viewing/record",
+            s,
             r,
-            v.revision,
+            y.revision,
             {
-              media_id: v.mediaId,
+              media_id: y.mediaId,
               watched_at: e.watchedAt,
               ...e.season !== void 0 ? { season: e.season, episode: e.episode } : {}
             }
           );
         } else if (e.action === "progress") {
-          const v = (y = this.localDetails) == null ? void 0 : y.media.id;
-          if (!v) throw new Error("Missing local media");
+          const y = (v = this.localDetails) == null ? void 0 : v.media.id;
+          if (!y) throw new Error("Missing local media");
           await k(
-            s,
-            "progress/set",
             a,
+            "progress/set",
+            s,
             r,
             this.overview.revision,
-            { media_id: v, season: e.season, episode: e.episode }
+            { media_id: y, season: e.season, episode: e.episode }
           );
         } else if (e.action === "edit-viewing") {
-          if (!((f = this.localDetails) == null ? void 0 : f.media.id)) throw new Error("Missing local media");
+          if (!((g = this.localDetails) == null ? void 0 : g.media.id)) throw new Error("Missing local media");
           await k(
-            s,
-            "viewing/update",
             a,
+            "viewing/update",
+            s,
             r,
             this.overview.revision,
             { viewing_id: e.viewingId, watched_at: e.watchedAt }
           );
         } else if (e.action === "remove-viewing") {
-          if (!((g = this.localDetails) == null ? void 0 : g.media.id)) throw new Error("Missing local media");
+          if (!((b = this.localDetails) == null ? void 0 : b.media.id)) throw new Error("Missing local media");
           await k(
-            s,
-            "viewing/remove",
             a,
+            "viewing/remove",
+            s,
             r,
             this.overview.revision,
             { viewing_id: e.viewingId }
@@ -2083,97 +2081,135 @@ class we extends S {
       }
     }
   }
-  async ensureLocalMedia(t, e, s) {
+  async ensureLocalMedia(t, e, a) {
     if (this.localDetails)
       return { mediaId: this.localDetails.media.id, revision: this.overview.revision };
     if (!this.selected) throw new Error("Missing selected title");
-    return this.resolveLocalMedia(t, e, s, this.selected);
+    return this.resolveLocalMedia(t, e, a, this.selected);
   }
-  async resolveLocalMedia(t, e, s, a) {
+  async resolveLocalMedia(t, e, a, s) {
     var u;
-    const r = ((u = a.external_ids) == null ? void 0 : u.find((p) => p.namespace === "tmdb")) ?? (a.external_id ? { namespace: "tmdb", value: a.external_id } : void 0);
+    const r = ((u = s.external_ids) == null ? void 0 : u.find((p) => p.namespace === "tmdb")) ?? (s.external_id ? { namespace: "tmdb", value: s.external_id } : void 0);
     if (!r) throw new Error("A provider reference is required for this title");
-    const n = await ne(
+    const o = await ne(
       t,
       e,
-      s,
-      a.media_type,
+      a,
+      s.media_type,
       r
     );
-    if (n.media) return { mediaId: n.media.id, revision: n.revision };
-    const c = await k(
+    if (o.media) return { mediaId: o.media.id, revision: o.revision };
+    const d = await k(
       t,
       "media/create",
       e,
-      s,
-      n.revision,
+      a,
+      o.revision,
       {
-        title: a.title,
-        media_type: a.media_type,
+        title: s.title,
+        media_type: s.media_type,
         external_ids: [r]
       }
     );
-    if (!c.value) throw new Error("Media creation returned no record");
-    return { mediaId: c.value.id, revision: c.revision };
+    if (!d.value) throw new Error("Media creation returned no record");
+    return { mediaId: d.value.id, revision: d.revision };
   }
   async refreshSelectedAvailability() {
-    var r, n, c;
+    var r, o, d;
     if (!this.selected) return;
-    const t = ((r = this.selected.external_ids) == null ? void 0 : r.find((u) => u.namespace === "tmdb")) ?? (this.selected.external_id ? { namespace: "tmdb", value: this.selected.external_id } : void 0), e = this.hass, s = (c = (n = this.panel) == null ? void 0 : n.config) == null ? void 0 : c.config_entry_id;
-    if (!t || !e || !s || !e.connected) return;
-    const a = this.detailRequestId;
+    const t = ((r = this.selected.external_ids) == null ? void 0 : r.find((u) => u.namespace === "tmdb")) ?? (this.selected.external_id ? { namespace: "tmdb", value: this.selected.external_id } : void 0), e = this.hass, a = (d = (o = this.panel) == null ? void 0 : o.config) == null ? void 0 : d.config_entry_id;
+    if (!t || !e || !a || !e.connected) return;
+    const s = this.detailRequestId;
     this.selectedAvailabilityState = "loading", this.selectedAvailabilityError = void 0;
     try {
       const u = await ce(
         e,
-        s,
+        a,
         this.selected.media_type,
         t.value,
         !0
       );
-      if (a !== this.detailRequestId || !this.isConnected) return;
+      if (s !== this.detailRequestId || !this.isConnected) return;
       this.selectedAvailability = u, this.selectedAvailabilityState = "ready";
     } catch {
-      if (a !== this.detailRequestId || !this.isConnected) return;
+      if (s !== this.detailRequestId || !this.isConnected) return;
       this.selectedAvailabilityError = "Availability could not be refreshed. Try again later.", this.selectedAvailabilityState = "error";
     }
   }
-  async loadAvailabilityItems(t, e, s) {
-    const a = ++this.availabilityRequestId;
-    this.availabilityState = "loading", this.availabilityChecks = {};
-    try {
-      const r = await Gt(t, e, s);
-      if (a !== this.availabilityRequestId || !this.isConnected) return;
-      this.availabilityMedia = r, this.availabilityState = "ready", this.section === "availability" && this.loadCollectionArtwork(t, e, r);
-    } catch {
-      if (a !== this.availabilityRequestId || !this.isConnected) return;
-      this.availabilityState = "error";
+  async loadAvailabilityItems(t, e, a) {
+    const s = ++this.availabilityRequestId;
+    this.availabilityChecks = {}, this.availabilityServerChecks = {};
+    const r = this.requests.filter(
+      (d) => ["pending", "approved", "available", "unknown"].includes(d.request.status)
+    ), o = [...new Map(
+      [...this.library, ...this.watchlist, ...r.map((d) => d.media)].map((d) => [d.id, d])
+    ).values()];
+    this.availabilityMedia = o, this.availabilityState = "ready", this.loadCollectionArtwork(t, e, o), this.loadAvailabilityStatuses(t, e, a, o, s);
+  }
+  async loadAvailabilityStatuses(t, e, a, s, r) {
+    let o = !1;
+    const d = s.filter((u) => u.external_ids.some((p) => p.namespace === "tmdb"));
+    for (let u = 0; u < d.length; u += 4) {
+      if (r !== this.availabilityRequestId || !this.isConnected) return;
+      const p = d.slice(u, u + 4);
+      if (await Promise.all(p.map(async (c) => {
+        await Promise.all([
+          this.checkAvailability(c),
+          o ? Promise.resolve() : this.checkAvailabilityServer(t, e, a, c, r)
+        ]);
+      })), r !== this.availabilityRequestId || !this.isConnected) return;
+      p.some((c) => {
+        const v = this.availabilityServerChecks[c.id];
+        return v && typeof v != "string" && !v.configured;
+      }) && (o = !0);
     }
   }
+  async checkAvailabilityServer(t, e, a, s, r) {
+    const o = s.external_ids.find((u) => u.namespace === "tmdb");
+    if (!o) return;
+    const d = (this.availabilityServerCheckIds.get(s.id) ?? 0) + 1;
+    this.availabilityServerCheckIds.set(s.id, d), this.availabilityServerChecks = { ...this.availabilityServerChecks, [s.id]: "loading" };
+    try {
+      const u = await H(t, e, a, s.media_type, o.value);
+      if (r !== this.availabilityRequestId || this.availabilityServerCheckIds.get(s.id) !== d || !this.isConnected) return;
+      this.availabilityServerChecks = { ...this.availabilityServerChecks, [s.id]: u };
+    } catch {
+      if (r !== this.availabilityRequestId || this.availabilityServerCheckIds.get(s.id) !== d || !this.isConnected) return;
+      this.availabilityServerChecks = { ...this.availabilityServerChecks, [s.id]: "error" };
+    }
+  }
+  async refreshAvailabilityRow(t, e) {
+    var o, d;
+    const a = this.hass, s = (d = (o = this.panel) == null ? void 0 : o.config) == null ? void 0 : d.config_entry_id, r = this.profileId;
+    !a || !s || !r || await Promise.all([
+      this.checkAvailability(t, e),
+      this.checkAvailabilityServer(a, s, r, t, this.availabilityRequestId)
+    ]);
+  }
   async checkAvailability(t, e = !1) {
-    var c, u;
-    const s = t.external_ids.find((p) => p.namespace === "tmdb"), a = this.hass, r = (u = (c = this.panel) == null ? void 0 : c.config) == null ? void 0 : u.config_entry_id;
-    if (!s || !a || !r || !a.connected) return;
-    const n = (this.availabilityCheckIds.get(t.id) ?? 0) + 1;
-    this.availabilityCheckIds.set(t.id, n), this.availabilityChecks = {
+    var u, p;
+    const a = t.external_ids.find((c) => c.namespace === "tmdb"), s = this.hass, r = (p = (u = this.panel) == null ? void 0 : u.config) == null ? void 0 : p.config_entry_id;
+    if (!a || !s || !r || !s.connected) return;
+    const o = this.availabilityRequestId, d = (this.availabilityCheckIds.get(t.id) ?? 0) + 1;
+    this.availabilityCheckIds.set(t.id, d), this.availabilityChecks = {
       ...this.availabilityChecks,
       [t.id]: { state: "loading" }
     };
     try {
-      const p = await ce(
-        a,
+      const c = await ce(
+        s,
         r,
         t.media_type,
-        s.value,
+        a.value,
         e
       );
-      if (this.availabilityCheckIds.get(t.id) !== n || !this.isConnected) return;
+      if (o !== this.availabilityRequestId || this.availabilityCheckIds.get(t.id) !== d || !this.isConnected) return;
       this.availabilityChecks = {
         ...this.availabilityChecks,
-        [t.id]: { state: "ready", availability: p }
+        [t.id]: { state: "ready", availability: c }
       };
     } catch {
-      if (this.availabilityCheckIds.get(t.id) !== n || !this.isConnected) return;
+      if (o !== this.availabilityRequestId || this.availabilityCheckIds.get(t.id) !== d || !this.isConnected) return;
       this.availabilityChecks = {
         ...this.availabilityChecks,
         [t.id]: { state: "error" }
@@ -2181,17 +2217,17 @@ class we extends S {
     }
   }
   async onHistoryRemove(t) {
-    var r, n;
+    var r, o;
     const e = t.detail;
     if (!(e != null && e.viewingId) || !this.overview || !this.profileId || !window.confirm("Remove this viewing session? This cannot be undone.")) return;
-    const s = this.hass, a = (n = (r = this.panel) == null ? void 0 : r.config) == null ? void 0 : n.config_entry_id;
-    if (!(!s || !a || this.historyBusy)) {
+    const a = this.hass, s = (o = (r = this.panel) == null ? void 0 : r.config) == null ? void 0 : o.config_entry_id;
+    if (!(!a || !s || this.historyBusy)) {
       this.historyBusy = !0, this.notice = "";
       try {
         await k(
-          s,
-          "viewing/remove",
           a,
+          "viewing/remove",
+          s,
           this.profileId,
           this.overview.revision,
           { viewing_id: e.viewingId }
@@ -2204,17 +2240,17 @@ class we extends S {
     }
   }
   async onHistoryEdit(t) {
-    var r, n;
+    var r, o;
     const e = t.detail;
     if (!(e != null && e.viewingId) || !this.overview || !this.profileId) return;
-    const s = this.hass, a = (n = (r = this.panel) == null ? void 0 : r.config) == null ? void 0 : n.config_entry_id;
-    if (!(!s || !a || this.historyBusy)) {
+    const a = this.hass, s = (o = (r = this.panel) == null ? void 0 : r.config) == null ? void 0 : o.config_entry_id;
+    if (!(!a || !s || this.historyBusy)) {
       this.historyBusy = !0, this.notice = "";
       try {
         await k(
-          s,
-          "viewing/update",
           a,
+          "viewing/update",
+          s,
           this.profileId,
           this.overview.revision,
           { viewing_id: e.viewingId, watched_at: e.watchedAt }
@@ -2230,16 +2266,16 @@ class we extends S {
     return this.section === "library" ? this.library : this.watchlist;
   }
   filteredMedia() {
-    const t = this.collectionItems().filter((s) => {
-      if (this.filterType !== "all" && s.media_type !== this.filterType || this.filterQuery && !s.title.toLocaleLowerCase().includes(this.filterQuery.toLocaleLowerCase())) return !1;
-      const a = this.history.some((n) => n.media.id === s.id), r = s.media_type === "movie" ? a : this.history.some(
-        (n) => n.media.id === s.id && n.viewing.season === null && n.viewing.episode === null
+    const t = this.collectionItems().filter((a) => {
+      if (this.filterType !== "all" && a.media_type !== this.filterType || this.filterQuery && !a.title.toLocaleLowerCase().includes(this.filterQuery.toLocaleLowerCase())) return !1;
+      const s = this.history.some((o) => o.media.id === a.id), r = a.media_type === "movie" ? s : this.history.some(
+        (o) => o.media.id === a.id && o.viewing.season === null && o.viewing.episode === null
       );
       return this.filterStatus === "all" || (this.filterStatus === "watched" ? r : !r);
     }), e = new Map(
-      (this.section === "library" ? this.recentLibrary : this.recentWatchlist).map((s, a) => [s.media.id, a])
+      (this.section === "library" ? this.recentLibrary : this.recentWatchlist).map((a, s) => [a.media.id, s])
     );
-    return t.sort((s, a) => this.sortOrder === "title" ? s.title.localeCompare(a.title) : this.sortOrder === "type" ? s.media_type.localeCompare(a.media_type) || s.title.localeCompare(a.title) : (e.get(s.id) ?? Number.MAX_SAFE_INTEGER) - (e.get(a.id) ?? Number.MAX_SAFE_INTEGER));
+    return t.sort((a, s) => this.sortOrder === "title" ? a.title.localeCompare(s.title) : this.sortOrder === "type" ? a.media_type.localeCompare(s.media_type) || a.title.localeCompare(s.title) : (e.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (e.get(s.id) ?? Number.MAX_SAFE_INTEGER));
   }
   statusFor(t) {
     return this.section === "watchlist" ? "Watchlist" : t.media_type === "tv" ? this.history.some(
@@ -2247,13 +2283,13 @@ class we extends S {
     ) ? "Watched" : this.history.some((e) => e.media.id === t.id) ? "Episode logged" : "Unstarted" : this.history.some((e) => e.media.id === t.id) ? "Watched" : "Unwatched";
   }
   cardFromSummary(t) {
-    return _t(t);
+    return xt(t);
   }
-  renderState(t, e, s, a = !1) {
+  renderState(t, e, a, s = !1) {
     return l`<div class="state" role="status">
       <div class="state-icon"><ha-icon icon=${t}></ha-icon></div>
-      <div><h2>${e}</h2><p class="muted">${s}</p></div>
-      ${a ? l`<button class="retry" @click=${this.refresh}>Try again</button>` : h}
+      <div><h2>${e}</h2><p class="muted">${a}</p></div>
+      ${s ? l`<button class="retry" @click=${this.refresh}>Try again</button>` : h}
     </div>`;
   }
   renderOverview() {
@@ -2263,17 +2299,17 @@ class we extends S {
       { label: "On your watchlist", value: t.watchlist, icon: "mdi:bookmark-outline" },
       { label: "Titles watched", value: t.watched, icon: "mdi:check-circle-outline" },
       { label: "Viewing sessions", value: t.viewings, icon: "mdi:history" }
-    ], s = this.history.slice(0, 5);
+    ], a = this.history.slice(0, 5);
     return l`
-      <div class="summary">${e.map((a) => l`<div class="stat"><ha-icon icon=${a.icon}></ha-icon><strong>${a.value}</strong><span>${a.label}</span></div>`)}</div>
+      <div class="summary">${e.map((s) => l`<div class="stat"><ha-icon icon=${s.icon}></ha-icon><strong>${s.value}</strong><span>${s.label}</span></div>`)}</div>
       <div class="subhead"><h2>Recently watched</h2><button @click=${() => this.navigate("history")}>All history</button></div>
-      ${s.length ? l`<div class="rail">${s.map((a) => l`<cinetrack-media-tile .media=${this.collectionMediaCard(a.media)} .posterOnly=${!0} status=${a.viewing.diary_date ?? new Date(a.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : l`<div class="empty">Your viewing history will show up here after your first viewing.</div>`}
+      ${a.length ? l`<div class="rail">${a.map((s) => l`<cinetrack-media-tile .media=${this.collectionMediaCard(s.media)} .posterOnly=${!0} status=${s.viewing.diary_date ?? new Date(s.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : l`<div class="empty">Your viewing history will show up here after your first viewing.</div>`}
       <div class="subhead"><h2>Watchlist highlights</h2><button @click=${() => this.navigate("watchlist")}>View watchlist</button></div>
-      ${this.recentWatchlist.length ? l`<div class="rail">${this.recentWatchlist.slice(0, 5).map((a) => l`<cinetrack-media-tile .media=${this.collectionMediaCard(a.media)} .posterOnly=${!0} status=${new Date(a.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : l`<div class="empty">Your watchlist is empty. Search for a title in Discover to add one.</div>`}
+      ${this.recentWatchlist.length ? l`<div class="rail">${this.recentWatchlist.slice(0, 5).map((s) => l`<cinetrack-media-tile .media=${this.collectionMediaCard(s.media)} .posterOnly=${!0} status=${new Date(s.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : l`<div class="empty">Your watchlist is empty. Search for a title in Discover to add one.</div>`}
       <div class="subhead"><h2>Recently added</h2><button @click=${() => this.navigate("library")}>Open library</button></div>
-      ${this.recentLibrary.length ? l`<div class="rail">${this.recentLibrary.slice(0, 5).map((a) => l`<cinetrack-media-tile .media=${this.collectionMediaCard(a.media)} .posterOnly=${!0} status=${new Date(a.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : l`<div class="empty">Your library is empty. Add a title from Discover to get started.</div>`}
-      ${this.suggestions.length ? l`<div class="subhead"><h2>Suggested for you</h2></div><div class="rail">${this.suggestions.slice(0, 6).map((a) => l`<cinetrack-media-tile .media=${this.cardFromSummary(a)} .posterOnly=${!0} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : h}
-      ${this.suggestions.length || this.overviewMedia().some((a) => a.external_ids.some((r) => r.namespace === "tmdb")) ? l`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${Z} alt="The Movie Database" loading="lazy"></a> · ${G} Poster images load from TMDB's image host and may disclose your IP address to it.</p>` : h}
+      ${this.recentLibrary.length ? l`<div class="rail">${this.recentLibrary.slice(0, 5).map((s) => l`<cinetrack-media-tile .media=${this.collectionMediaCard(s.media)} .posterOnly=${!0} status=${new Date(s.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : l`<div class="empty">Your library is empty. Add a title from Discover to get started.</div>`}
+      ${this.suggestions.length ? l`<div class="subhead"><h2>Suggested for you</h2></div><div class="rail">${this.suggestions.slice(0, 6).map((s) => l`<cinetrack-media-tile .media=${this.cardFromSummary(s)} .posterOnly=${!0} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : h}
+      ${this.suggestions.length || this.overviewMedia().some((s) => s.external_ids.some((r) => r.namespace === "tmdb")) ? l`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${Z} alt="The Movie Database" loading="lazy"></a> · ${G} Poster images load from TMDB's image host and may disclose your IP address to it.</p>` : h}
     `;
   }
   renderCollection() {
@@ -2290,8 +2326,8 @@ class we extends S {
               placeholder="Search by title">
             ${this.filterQuery ? l`<button type="button" aria-label="Clear search" title="Clear search"
               @click=${() => {
-      var e, s;
-      this.filterQuery = "", (s = (e = this.shadowRoot) == null ? void 0 : e.querySelector("#collection-search")) == null || s.focus();
+      var e, a;
+      this.filterQuery = "", (a = (e = this.shadowRoot) == null ? void 0 : e.querySelector("#collection-search")) == null || a.focus();
     }}><ha-icon icon="mdi:close"></ha-icon></button>` : h}
             <button type="submit" aria-label="Search collection" title="Search collection"><ha-icon icon="mdi:magnify"></ha-icon></button>
           </div>
@@ -2314,18 +2350,18 @@ class we extends S {
   renderDiscover() {
     var t, e;
     return l`
-      <form class="search-form discover-form" @submit=${(s) => this.search(s)}>
+      <form class="search-form discover-form" @submit=${(a) => this.search(a)}>
         <div class="discover-search">
           <label for="discover-search">Search movies and shows</label>
           <div class="search-field">
             <input id="discover-search" type="search" maxlength="500" .value=${this.discoverQuery}
-              @input=${(s) => this.updateSearchQuery(s.target.value, s.isComposing)}
-              @compositionend=${(s) => this.updateSearchQuery(s.target.value)}
+              @input=${(a) => this.updateSearchQuery(a.target.value, a.isComposing)}
+              @compositionend=${(a) => this.updateSearchQuery(a.target.value)}
               placeholder="Search by title">
             ${this.discoverQuery ? l`<button type="button" aria-label="Clear search" title="Clear search"
               @click=${() => {
-      var s, a;
-      this.updateSearchQuery(""), (a = (s = this.shadowRoot) == null ? void 0 : s.querySelector("#discover-search")) == null || a.focus();
+      var a, s;
+      this.updateSearchQuery(""), (s = (a = this.shadowRoot) == null ? void 0 : a.querySelector("#discover-search")) == null || s.focus();
     }}><ha-icon icon="mdi:close"></ha-icon></button>` : h}
             <button type="submit" aria-label="Search" title="Search"><ha-icon icon="mdi:magnify"></ha-icon></button>
           </div>
@@ -2338,17 +2374,17 @@ class we extends S {
       </form>
       ${this.searchState === "loading" ? this.renderState("mdi:loading", "Searching TMDB", "Looking for matching titles.") : h}
       ${this.searchState === "error" ? l`<div class="empty error" role="alert">${this.searchError}<button class="retry" @click=${() => this.search()}>Try again</button></div>` : h}
-      ${this.searchState === "ready" && ((t = this.searchResults) != null && t.items.length) ? l`<div class="media-grid discover-grid">${this.searchResults.items.map((s) => {
+      ${this.searchState === "ready" && ((t = this.searchResults) != null && t.items.length) ? l`<div class="media-grid discover-grid">${this.searchResults.items.map((a) => {
       var r;
-      const a = this.cardFromSummary(s);
-      return l`<cinetrack-media-tile .media=${a} .quickActions=${!0}
-              .preview=${this.previewKey === this.mediaKey(a)} .busy=${this.busy}
-              .inWatchlist=${this.watchlist.some((n) => this.matchesMedia(n, a))}
-              .upcoming=${this.isUpcoming(a)} .requestInfo=${this.requestInfo(a)}
-              .animateAction=${((r = this.animatedQuickAction) == null ? void 0 : r.key) === this.mediaKey(a) ? this.animatedQuickAction.action : void 0}
+      const s = this.cardFromSummary(a);
+      return l`<cinetrack-media-tile .media=${s} .quickActions=${!0}
+              .preview=${this.previewKey === this.mediaKey(s)} .busy=${this.busy}
+              .inWatchlist=${this.watchlist.some((o) => this.matchesMedia(o, s))}
+              .upcoming=${this.isUpcoming(s)} .requestInfo=${this.requestInfo(s)}
+              .animateAction=${((r = this.animatedQuickAction) == null ? void 0 : r.key) === this.mediaKey(s) ? this.animatedQuickAction.action : void 0}
               @inspect-media=${this.inspectMedia}
-              @preview-media=${(n) => {
-        this.previewKey = this.mediaKey(a), this.inspectMedia(n);
+              @preview-media=${(o) => {
+        this.previewKey = this.mediaKey(s), this.inspectMedia(o);
       }}
               @quick-action=${this.handleQuickAction}
               @select-media=${this.onSelectMedia}></cinetrack-media-tile>`;
@@ -2368,16 +2404,16 @@ class we extends S {
       this.notice = `Imported ${e.detail.count} viewing sessions. Personal ratings were not changed.`, this.loadWorkspace();
     }}></cinetrack-letterboxd-import>
       ${this.history.length ? l`<div class="history-list">${this.history.map((e) => {
-      const s = !t.has(e.media.id);
+      const a = !t.has(e.media.id);
       return t.add(e.media.id), l`<cinetrack-viewing-row .item=${e} .hass=${this.hass}
-            .posterPath=${this.collectionArtwork[e.media.id]} .lastLogged=${s}
+            .posterPath=${this.collectionArtwork[e.media.id]} .lastLogged=${a}
             .busy=${this.historyBusy} @open-media=${this.onSelectMedia} @remove-viewing=${this.onHistoryRemove} @edit-viewing=${this.onHistoryEdit}></cinetrack-viewing-row>`;
     })}</div>` : l`<div class="empty">No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.</div>`}
       ${this.renderPosterAttribution(this.history.map((e) => e.media))}
     `;
   }
   renderPosterAttribution(t) {
-    return t.some((e) => e.external_ids.some((s) => s.namespace === "tmdb")) ? l`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${Z} alt="The Movie Database" loading="lazy"></a> · ${G} Poster images load from TMDB's image host and may disclose your IP address to it.</p>` : h;
+    return t.some((e) => e.external_ids.some((a) => a.namespace === "tmdb")) ? l`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${Z} alt="The Movie Database" loading="lazy"></a> · ${G} Poster images load from TMDB's image host and may disclose your IP address to it.</p>` : h;
   }
   renderRequests() {
     const t = (e) => ({
@@ -2406,7 +2442,7 @@ class we extends S {
         ${this.jellyseerrSearchState === "unconfigured" ? l`<p class="empty">Jellyseerr is optional and is not configured. Set it up in Settings › Devices & services › CineTrack › Configure.</p>` : h}
         ${this.jellyseerrSearchState === "error" ? l`<p class="empty error" role="alert">${this.jellyseerrSearchError}</p>` : h}
         ${this.jellyseerrSearchState === "ready" && this.jellyseerrSearchResults.length ? l`<div class="media-grid">${this.jellyseerrSearchResults.map((e) => {
-      const s = e.library_status === "available" ? "Available in library" : e.library_status === "partially_available" ? "Partially available" : e.library_status === "processing" ? "Being added" : e.request_status ? `Request ${e.request_status}` : "Not in library";
+      const a = e.library_status === "available" ? "Available in library" : e.library_status === "partially_available" ? "Partially available" : e.library_status === "processing" ? "Being added" : e.request_status ? `Request ${e.request_status}` : "Not in library";
       return l`<cinetrack-media-tile
               .media=${{
         media_type: e.media_type,
@@ -2416,7 +2452,7 @@ class we extends S {
         poster_path: e.poster_path,
         external_id: e.external_id
       }}
-              status=${s}
+              status=${a}
               @select-media=${this.onSelectMedia}
             ></cinetrack-media-tile>`;
     })}</div>` : this.jellyseerrSearchState === "ready" ? l`<p class="empty">No Jellyseerr results found.</p>` : h}
@@ -2430,7 +2466,7 @@ class we extends S {
                 ${e.media.title}
               </button>
               <p>${e.request.request_type === "movie" ? "Movie" : "TV show"} · ${t(e.request.status)}</p>
-              <p>Created ${W(this.hass, e.request.created_at)}</p>
+              <p>Created ${B(this.hass, e.request.created_at)}</p>
             </div>
             <div class="request-actions">
               <button class="action" aria-label="Refresh request for ${e.media.title}" title="Refresh request" ?disabled=${this.busy}
@@ -2444,84 +2480,70 @@ class we extends S {
     `;
   }
   availabilitySummary(t, e) {
-    if (!t.external_ids.some((a) => a.namespace === "tmdb")) return "No TMDB reference";
-    if (!e) return "Availability not yet checked";
-    if (e.state === "loading") return "Checking availability…";
-    if (e.state === "error") return "Could not check availability";
-    if (pe(e.availability))
-      return `Last checked ${W(this.hass, e.availability.fetched_at)}; refresh to confirm`;
-    const s = e.availability.providers;
-    return s.length ? s.some((a) => a.included_in_subscription) ? `Available through your subscription in ${e.availability.region}` : s.some((a) => a.categories.includes("subscription")) ? `Other subscription services in ${e.availability.region}` : s.some(
-      (a) => a.categories.includes("free") || a.categories.includes("free_with_ads")
-    ) ? `Free options in ${e.availability.region}` : `Rental or purchase options in ${e.availability.region}` : `No known availability in ${e.availability.region}`;
+    return t.external_ids.some((s) => s.namespace === "tmdb") ? e ? e.state === "loading" ? "Checking availability…" : e.state === "error" ? "Could not check availability" : pe(e.availability) ? `Last checked ${B(this.hass, e.availability.fetched_at)}; refresh to confirm` : e.availability.providers.some((s) => s.included_in_subscription) ? `Available through your subscription in ${e.availability.region}` : `No matching subscriptions in ${e.availability.region}` : "Availability not yet checked" : "No TMDB reference";
   }
   availabilityMatchesFilter(t) {
     if (this.availabilityQuery && !t.title.toLocaleLowerCase().includes(this.availabilityQuery.toLocaleLowerCase()))
       return !1;
     const e = this.availabilityChecks[t.id];
     if (this.availabilityFilter === "all") return !0;
-    if (this.availabilityFilter === "not-checked") return e === void 0;
+    if (this.availabilityFilter === "unavailable") return (e == null ? void 0 : e.state) === "error";
     if (!e || e.state !== "ready" || pe(e.availability)) return !1;
-    const s = e.availability.providers;
-    return this.availabilityFilter === "no-known" ? s.length === 0 : this.availabilityFilter === "my-subscriptions" ? s.some((a) => a.included_in_subscription) : this.availabilityFilter === "other-subscriptions" ? s.some((a) => a.categories.includes("subscription") && !a.included_in_subscription) : this.availabilityFilter === "free" ? s.some(
-      (a) => a.categories.includes("free") || a.categories.includes("free_with_ads")
-    ) : s.some(
-      (a) => a.categories.includes("rent") || a.categories.includes("buy")
-    );
+    const a = e.availability.providers.some((s) => s.included_in_subscription);
+    return this.availabilityFilter === "my-subscriptions" ? a : !a;
   }
   renderAvailability() {
     if (this.availabilityState === "loading")
       return this.renderState("mdi:loading", "Loading titles", "Getting your local CineTrack titles.");
     if (this.availabilityState === "error")
       return this.renderState("mdi:alert-circle-outline", "Could not load titles", "Your local titles could not be loaded. Try again.", !0);
-    const t = this.availabilityMedia.filter((s) => this.availabilityMatchesFilter(s)), e = [
+    const t = this.availabilityMedia.filter((a) => this.availabilityMatchesFilter(a)), e = [
       ["all", "All titles"],
       ["my-subscriptions", "My subscriptions"],
-      ["other-subscriptions", "Other subscription services"],
-      ["free", "Free options"],
-      ["transactional", "Rent or buy"],
-      ["no-known", "No known availability"],
-      ["not-checked", "Not checked"]
+      ["no-matching", "No matching subscriptions"],
+      ["unavailable", "Availability check failed"]
     ];
     return l`
       <div class="toolbar">
         <label>Search titles<input type="search" .value=${this.availabilityQuery}
-          @input=${(s) => {
-      this.availabilityQuery = s.target.value;
+          @input=${(a) => {
+      this.availabilityQuery = a.target.value;
     }}></label>
-        <label>Availability<select @change=${(s) => {
-      this.availabilityFilter = s.target.value;
+        <label>Availability<select @change=${(a) => {
+      this.availabilityFilter = a.target.value;
     }}>
-          ${e.map(([s, a]) => l`<option value=${s} ?selected=${s === this.availabilityFilter}>${a}</option>`)}
+          ${e.map(([a, s]) => l`<option value=${a} ?selected=${a === this.availabilityFilter}>${s}</option>`)}
         </select></label>
       </div>
       ${t.length ? l`<div class="availability-list">
-        ${t.map((s) => {
-      const a = this.availabilityChecks[s.id], r = s.external_ids.some((p) => p.namespace === "tmdb"), n = (a == null ? void 0 : a.state) === "ready", c = (a == null ? void 0 : a.state) === "ready" || (a == null ? void 0 : a.state) === "error", u = (a == null ? void 0 : a.state) === "loading" ? "Checking availability" : n ? "Refresh availability" : (a == null ? void 0 : a.state) === "error" ? "Retry availability" : r ? "Check availability" : "No TMDB ID";
+        ${t.map((a) => {
+      const s = this.availabilityChecks[a.id], r = a.external_ids.some((y) => y.namespace === "tmdb"), o = (s == null ? void 0 : s.state) === "ready", d = (s == null ? void 0 : s.state) === "ready" || (s == null ? void 0 : s.state) === "error", u = (s == null ? void 0 : s.state) === "loading" ? "Checking availability" : o ? "Refresh availability" : (s == null ? void 0 : s.state) === "error" ? "Retry availability" : r ? "Check availability" : "No TMDB ID", p = this.availabilityServerChecks[a.id], c = p && typeof p != "string" && p.configured ? p : void 0, v = this.requests.find(
+        (y) => y.media.id === a.id && ["pending", "approved", "available", "unknown"].includes(y.request.status)
+      ), g = c != null && c.request_status && c.request_status !== "declined" ? `Jellyseerr request: ${c.request_status}` : v ? `Last recorded request: ${v.request.status}` : void 0, b = (c == null ? void 0 : c.library_status) === "available" ? "Available on media server" : (c == null ? void 0 : c.library_status) === "partially_available" ? "Partially available on media server" : (c == null ? void 0 : c.library_status) === "processing" ? "Processing on media server" : (c == null ? void 0 : c.library_status) === "pending" ? "Pending on media server" : c && (!c.library_status || c.library_status === "unknown") ? "Media server status unknown" : p === "error" ? "Jellyseerr status unavailable" : void 0, x = (s == null ? void 0 : s.state) === "ready" ? s.availability.providers.filter((y) => y.included_in_subscription) : [];
       return l`<article class="availability-card">
-            <cinetrack-row-poster .mediaType=${s.media_type} .posterPath=${this.collectionArtwork[s.id]}></cinetrack-row-poster>
+            <cinetrack-row-poster .mediaType=${a.media_type} .posterPath=${this.collectionArtwork[a.id]}></cinetrack-row-poster>
             <div>
-              <button class="availability-title" @click=${() => this.openMedia(K(s))}>${s.title}</button>
-              <p>${s.media_type === "movie" ? "Movie" : "TV show"} · ${this.availabilitySummary(s, a)}</p>
-              ${(a == null ? void 0 : a.state) === "ready" && a.availability.providers.length ? l`<div class="provider-list">${a.availability.providers.map((p) => l`
-                    <p><strong>${p.name}</strong> · ${p.categories.map((d) => ({
-        subscription: "Subscription",
-        free: "Free",
-        free_with_ads: "Free with ads",
-        rent: "Rent",
-        buy: "Buy"
-      })[d]).join(", ")}${p.included_in_subscription ? " · Included in your subscription" : ""}</p>
+              <button class="availability-title" @click=${() => this.openMedia(K(a))}>${a.title}</button>
+              <p>${a.media_type === "movie" ? "Movie" : "TV show"} · ${this.availabilitySummary(a, s)}</p>
+              ${g || b ? l`<div class="availability-badges">
+                ${g ? l`<span class="availability-badge" title=${g}><ha-icon icon="mdi:download-outline"></ha-icon>${g}</span>` : h}
+                ${b ? l`<span class="availability-badge" title="${b} (via Jellyseerr)"><ha-icon icon=${p === "error" || (c == null ? void 0 : c.library_status) === "unknown" || c && !c.library_status ? "mdi:alert-circle-outline" : "mdi:play-network-outline"}></ha-icon>${b}</span>` : h}
+              </div>` : h}
+              ${x.length && (s == null ? void 0 : s.state) === "ready" ? l`<div class="provider-list">${x.map((y) => l`
+                    <p>${D(y.logo_path, "w92") ? l`<img src=${D(y.logo_path, "w92")} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${(w) => {
+        w.currentTarget.hidden = !0;
+      }}>` : h}<strong>${y.name}</strong> · Included in your subscription</p>
                   `)}</div>
-                  ${a.availability.link ? l`<a href=${a.availability.link} target="_blank" rel="noopener noreferrer">View options on TMDB ↗</a>` : h}` : h}
-              ${(a == null ? void 0 : a.state) === "error" ? l`<p role="alert">Provider data could not be refreshed; no availability conclusion is available.</p>` : h}
+                  ${s.availability.link ? l`<a href=${s.availability.link} target="_blank" rel="noopener noreferrer">View options on TMDB ↗</a>` : h}` : h}
+              ${(s == null ? void 0 : s.state) === "error" ? l`<p role="alert">Provider data could not be refreshed; no availability conclusion is available.</p>` : h}
             </div>
-            <button class="action" type="button" aria-label="${u} for ${s.title}" title=${u} ?disabled=${!r || (a == null ? void 0 : a.state) === "loading"}
-              @click=${() => this.checkAvailability(s, c)}>
-              <ha-icon icon=${(a == null ? void 0 : a.state) === "loading" ? "mdi:loading" : c ? "mdi:refresh" : "mdi:television-play"}></ha-icon>
+            <button class="action" type="button" aria-label="${u} for ${a.title}" title=${u} ?disabled=${!r || (s == null ? void 0 : s.state) === "loading"}
+              @click=${() => this.refreshAvailabilityRow(a, d)}>
+              <ha-icon icon=${(s == null ? void 0 : s.state) === "loading" ? "mdi:loading" : d ? "mdi:refresh" : "mdi:television-play"}></ha-icon>
             </button>
           </article>`;
     })}
-      </div>` : l`<div class="empty">${this.availabilityMedia.length ? "No titles match this availability filter." : "No local media yet. Add titles in Discover to check their availability."}</div>`}
+      </div>` : l`<div class="empty">${this.availabilityMedia.length ? "No titles match this availability filter." : "No titles in your library, watchlist, or active requests."}</div>`}
       <p class="attribution">
         <a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${Z} alt="The Movie Database" loading="lazy"></a>
         · ${G} Streaming availability data provided by
@@ -2565,7 +2587,7 @@ class we extends S {
     if (this.section === "history") return this.renderHistory();
     if (this.section === "availability") return this.renderAvailability();
     if (this.section === "requests") return this.renderRequests();
-    const t = ei[this.section];
+    const t = Xt[this.section];
     return t ? this.renderState(t.icon, t.title, t.text) : h;
   }
   render() {
@@ -2596,7 +2618,7 @@ class we extends S {
       ></cinetrack-quick-log>` : h}`;
   }
 }
-b(we, "properties", {
+f(we, "properties", {
   hass: { attribute: !1 },
   panel: { attribute: !1 },
   narrow: { type: Boolean },
@@ -2631,6 +2653,7 @@ b(we, "properties", {
   availabilityMedia: { state: !0 },
   availabilityState: { state: !0 },
   availabilityChecks: { state: !0 },
+  availabilityServerChecks: { state: !0 },
   availabilityFilter: { state: !0 },
   availabilityQuery: { state: !0 },
   selectedAvailability: { state: !0 },
@@ -2650,7 +2673,7 @@ b(we, "properties", {
   quickLogMessage: { state: !0 },
   requestChecks: { state: !0 },
   animatedQuickAction: { state: !0 }
-}), b(we, "styles", [
+}), f(we, "styles", [
   Vt,
   T`
       :host { min-height: 100%; container-type: inline-size; }
@@ -2729,7 +2752,11 @@ b(we, "properties", {
       .request-actions { display: flex; flex: none; gap: 8px; }
       .request-actions .action, .availability-card > .action { display: grid; place-items: center; width: 40px; height: 40px; padding: 8px; }
       .provider-list { display: grid; gap: 3px; margin-top: 6px; }
-      .provider-list p { margin: 0; }
+      .provider-list p { display: flex; align-items: center; gap: 6px; margin: 0; }
+      .provider-list img { width: 22px; height: 22px; object-fit: cover; border-radius: 4px; }
+      .availability-badges { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; }
+      .availability-badge { display: inline-flex; align-items: center; gap: 4px; color: var(--secondary-text-color); font-size: .8rem; }
+      .availability-badge ha-icon { --mdc-icon-size: 18px; }
       :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
       @container (max-width: 800px) {
         .layout { display: block; }

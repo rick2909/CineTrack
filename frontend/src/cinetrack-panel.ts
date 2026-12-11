@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { themeStyles } from "./theme";
 import {
   availabilityIsStale,
+  artworkUrl,
   createRequest,
   dateTimeLocal,
   findLocalMedia,
@@ -11,7 +12,6 @@ import {
   getDetailedHistory,
   getJellyseerrStatus,
   getLocalDetails,
-  getMediaList,
   getMetadata,
   getOverview,
   getRecentCollection,
@@ -62,11 +62,8 @@ type SortOrder = "recent" | "title" | "type";
 type AvailabilityFilter =
   | "all"
   | "my-subscriptions"
-  | "other-subscriptions"
-  | "free"
-  | "transactional"
-  | "no-known"
-  | "not-checked";
+  | "no-matching"
+  | "unavailable";
 type AvailabilityCheck =
   | { state: "loading" }
   | { state: "error" }
@@ -136,6 +133,7 @@ export class CineTrackPanel extends LitElement {
     availabilityMedia: { state: true },
     availabilityState: { state: true },
     availabilityChecks: { state: true },
+    availabilityServerChecks: { state: true },
     availabilityFilter: { state: true },
     availabilityQuery: { state: true },
     selectedAvailability: { state: true },
@@ -191,6 +189,7 @@ export class CineTrackPanel extends LitElement {
   declare private availabilityMedia: Media[];
   declare private availabilityState: "loading" | "ready" | "error";
   declare private availabilityChecks: Record<string, AvailabilityCheck>;
+  declare private availabilityServerChecks: Record<string, JellyseerrStatus | "loading" | "error">;
   declare private availabilityFilter: AvailabilityFilter;
   declare private availabilityQuery: string;
   declare private selectedAvailability?: AvailabilityDetails;
@@ -221,6 +220,7 @@ export class CineTrackPanel extends LitElement {
   private detailRequestId = 0;
   private availabilityRequestId = 0;
   private availabilityCheckIds = new Map<string, number>();
+  private availabilityServerCheckIds = new Map<string, number>();
   private connection?: Hass["connection"];
   private connected?: boolean;
   private entryId?: string;
@@ -255,6 +255,7 @@ export class CineTrackPanel extends LitElement {
     this.availabilityMedia = [];
     this.availabilityState = "loading";
     this.availabilityChecks = {};
+    this.availabilityServerChecks = {};
     this.availabilityFilter = "all";
     this.availabilityQuery = "";
     this.selectedAvailabilityState = "idle";
@@ -348,7 +349,11 @@ export class CineTrackPanel extends LitElement {
       .request-actions { display: flex; flex: none; gap: 8px; }
       .request-actions .action, .availability-card > .action { display: grid; place-items: center; width: 40px; height: 40px; padding: 8px; }
       .provider-list { display: grid; gap: 3px; margin-top: 6px; }
-      .provider-list p { margin: 0; }
+      .provider-list p { display: flex; align-items: center; gap: 6px; margin: 0; }
+      .provider-list img { width: 22px; height: 22px; object-fit: cover; border-radius: 4px; }
+      .availability-badges { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; }
+      .availability-badge { display: inline-flex; align-items: center; gap: 4px; color: var(--secondary-text-color); font-size: .8rem; }
+      .availability-badge ha-icon { --mdc-icon-size: 18px; }
       :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
       @container (max-width: 800px) {
         .layout { display: block; }
@@ -402,6 +407,7 @@ export class CineTrackPanel extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.requestId++;
+    this.availabilityRequestId++;
     this.detailRequestId++;
     this.cancelPendingSearch();
     this.requestCheckGeneration++;
@@ -508,6 +514,7 @@ export class CineTrackPanel extends LitElement {
 
   private navigate(section: Section): void {
     if (section === this.section && !this.selected) return;
+    if (this.section === "availability" && section !== "availability") this.availabilityRequestId++;
     this.selected = undefined;
     this.localDetails = undefined;
     this.metadataDetails = undefined;
@@ -1253,18 +1260,74 @@ export class CineTrackPanel extends LitElement {
     hass: Hass, entryId: string, profileId: string,
   ): Promise<void> {
     const requestId = ++this.availabilityRequestId;
-    this.availabilityState = "loading";
     this.availabilityChecks = {};
-    try {
-      const media = await getMediaList(hass, entryId, profileId);
-      if (requestId !== this.availabilityRequestId || !this.isConnected) return;
-      this.availabilityMedia = media;
-      this.availabilityState = "ready";
-      if (this.section === "availability") void this.loadCollectionArtwork(hass, entryId, media);
-    } catch {
-      if (requestId !== this.availabilityRequestId || !this.isConnected) return;
-      this.availabilityState = "error";
+    this.availabilityServerChecks = {};
+    const activeRequests = this.requests.filter((item) =>
+      ["pending", "approved", "available", "unknown"].includes(item.request.status),
+    );
+    const media = [...new Map(
+      [...this.library, ...this.watchlist, ...activeRequests.map((item) => item.media)]
+        .map((item) => [item.id, item]),
+    ).values()];
+    this.availabilityMedia = media;
+    this.availabilityState = "ready";
+    void this.loadCollectionArtwork(hass, entryId, media);
+    void this.loadAvailabilityStatuses(hass, entryId, profileId, media, requestId);
+  }
+
+  private async loadAvailabilityStatuses(
+    hass: Hass, entryId: string, profileId: string, media: Media[], generation: number,
+  ): Promise<void> {
+    let serverUnconfigured = false;
+    const referenced = media.filter((item) => item.external_ids.some((id) => id.namespace === "tmdb"));
+    for (let index = 0; index < referenced.length; index += 4) {
+      if (generation !== this.availabilityRequestId || !this.isConnected) return;
+      const batch = referenced.slice(index, index + 4);
+      await Promise.all(batch.map(async (item) => {
+        await Promise.all([
+          this.checkAvailability(item),
+          serverUnconfigured
+            ? Promise.resolve()
+            : this.checkAvailabilityServer(hass, entryId, profileId, item, generation),
+        ]);
+      }));
+      if (generation !== this.availabilityRequestId || !this.isConnected) return;
+      if (batch.some((item) => {
+        const status = this.availabilityServerChecks[item.id];
+        return status && typeof status !== "string" && !status.configured;
+      })) {
+        serverUnconfigured = true;
+      }
     }
+  }
+
+  private async checkAvailabilityServer(
+    hass: Hass, entryId: string, profileId: string, media: Media, generation: number,
+  ): Promise<void> {
+    const tmdb = media.external_ids.find((id) => id.namespace === "tmdb");
+    if (!tmdb) return;
+    const requestId = (this.availabilityServerCheckIds.get(media.id) ?? 0) + 1;
+    this.availabilityServerCheckIds.set(media.id, requestId);
+    this.availabilityServerChecks = { ...this.availabilityServerChecks, [media.id]: "loading" };
+    try {
+      const status = await getJellyseerrStatus(hass, entryId, profileId, media.media_type, tmdb.value);
+      if (generation !== this.availabilityRequestId || this.availabilityServerCheckIds.get(media.id) !== requestId || !this.isConnected) return;
+      this.availabilityServerChecks = { ...this.availabilityServerChecks, [media.id]: status };
+    } catch {
+      if (generation !== this.availabilityRequestId || this.availabilityServerCheckIds.get(media.id) !== requestId || !this.isConnected) return;
+      this.availabilityServerChecks = { ...this.availabilityServerChecks, [media.id]: "error" };
+    }
+  }
+
+  private async refreshAvailabilityRow(media: Media, refresh: boolean): Promise<void> {
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    const profileId = this.profileId;
+    if (!hass || !entryId || !profileId) return;
+    await Promise.all([
+      this.checkAvailability(media, refresh),
+      this.checkAvailabilityServer(hass, entryId, profileId, media, this.availabilityRequestId),
+    ]);
   }
 
   private async checkAvailability(media: Media, refresh = false): Promise<void> {
@@ -1272,6 +1335,7 @@ export class CineTrackPanel extends LitElement {
     const hass = this.hass;
     const entryId = this.panel?.config?.config_entry_id;
     if (!external || !hass || !entryId || !hass.connected) return;
+    const generation = this.availabilityRequestId;
     const requestId = (this.availabilityCheckIds.get(media.id) ?? 0) + 1;
     this.availabilityCheckIds.set(media.id, requestId);
     this.availabilityChecks = {
@@ -1282,13 +1346,13 @@ export class CineTrackPanel extends LitElement {
       const availability = await getAvailability(
         hass, entryId, media.media_type, external.value, refresh,
       );
-      if (this.availabilityCheckIds.get(media.id) !== requestId || !this.isConnected) return;
+      if (generation !== this.availabilityRequestId || this.availabilityCheckIds.get(media.id) !== requestId || !this.isConnected) return;
       this.availabilityChecks = {
         ...this.availabilityChecks,
         [media.id]: { state: "ready", availability },
       };
     } catch {
-      if (this.availabilityCheckIds.get(media.id) !== requestId || !this.isConnected) return;
+      if (generation !== this.availabilityRequestId || this.availabilityCheckIds.get(media.id) !== requestId || !this.isConnected) return;
       this.availabilityChecks = {
         ...this.availabilityChecks,
         [media.id]: { state: "error" },
@@ -1602,19 +1666,10 @@ export class CineTrackPanel extends LitElement {
       return `Last checked ${formatHassDateTime(this.hass, check.availability.fetched_at)}; refresh to confirm`;
     }
     const providers = check.availability.providers;
-    if (!providers.length) return `No known availability in ${check.availability.region}`;
     if (providers.some((provider) => provider.included_in_subscription)) {
       return `Available through your subscription in ${check.availability.region}`;
     }
-    if (providers.some((provider) => provider.categories.includes("subscription"))) {
-      return `Other subscription services in ${check.availability.region}`;
-    }
-    if (providers.some((provider) =>
-      provider.categories.includes("free") || provider.categories.includes("free_with_ads"),
-    )) {
-      return `Free options in ${check.availability.region}`;
-    }
-    return `Rental or purchase options in ${check.availability.region}`;
+    return `No matching subscriptions in ${check.availability.region}`;
   }
 
   private availabilityMatchesFilter(media: Media): boolean {
@@ -1624,27 +1679,14 @@ export class CineTrackPanel extends LitElement {
     }
     const check = this.availabilityChecks[media.id];
     if (this.availabilityFilter === "all") return true;
-    if (this.availabilityFilter === "not-checked") return check === undefined;
+    if (this.availabilityFilter === "unavailable") return check?.state === "error";
     if (!check || check.state !== "ready") return false;
     if (availabilityIsStale(check.availability)) return false;
-    const providers = check.availability.providers;
-    if (this.availabilityFilter === "no-known") return providers.length === 0;
+    const matches = check.availability.providers.some((provider) => provider.included_in_subscription);
     if (this.availabilityFilter === "my-subscriptions") {
-      return providers.some((provider) => provider.included_in_subscription);
+      return matches;
     }
-    if (this.availabilityFilter === "other-subscriptions") {
-      return providers.some((provider) => provider.categories.includes("subscription") &&
-        !provider.included_in_subscription);
-    }
-    if (this.availabilityFilter === "free") {
-      return providers.some((provider) =>
-        provider.categories.includes("free") ||
-        provider.categories.includes("free_with_ads"),
-      );
-    }
-    return providers.some((provider) =>
-      provider.categories.includes("rent") || provider.categories.includes("buy"),
-    );
+    return !matches;
   }
 
   private renderAvailability() {
@@ -1658,11 +1700,8 @@ export class CineTrackPanel extends LitElement {
     const filters: [AvailabilityFilter, string][] = [
       ["all", "All titles"],
       ["my-subscriptions", "My subscriptions"],
-      ["other-subscriptions", "Other subscription services"],
-      ["free", "Free options"],
-      ["transactional", "Rent or buy"],
-      ["no-known", "No known availability"],
-      ["not-checked", "Not checked"],
+      ["no-matching", "No matching subscriptions"],
+      ["unavailable", "Availability check failed"],
     ];
     return html`
       <div class="toolbar">
@@ -1684,34 +1723,50 @@ export class CineTrackPanel extends LitElement {
             : canRefresh ? "Refresh availability"
             : check?.state === "error" ? "Retry availability"
             : hasTmdb ? "Check availability" : "No TMDB ID";
+          const server = this.availabilityServerChecks[media.id];
+          const remote = server && typeof server !== "string" && server.configured ? server : undefined;
+          const localRequest = this.requests.find((item) =>
+            item.media.id === media.id &&
+            ["pending", "approved", "available", "unknown"].includes(item.request.status),
+          );
+          const requestStatus = remote?.request_status && remote.request_status !== "declined"
+            ? `Jellyseerr request: ${remote.request_status}`
+            : localRequest ? `Last recorded request: ${localRequest.request.status}` : undefined;
+          const serverStatus = remote?.library_status === "available" ? "Available on media server"
+            : remote?.library_status === "partially_available" ? "Partially available on media server"
+            : remote?.library_status === "processing" ? "Processing on media server"
+            : remote?.library_status === "pending" ? "Pending on media server"
+            : remote && (!remote.library_status || remote.library_status === "unknown") ? "Media server status unknown"
+            : server === "error" ? "Jellyseerr status unavailable" : undefined;
+          const matchingProviders = check?.state === "ready"
+            ? check.availability.providers.filter((provider) => provider.included_in_subscription)
+            : [];
           return html`<article class="availability-card">
             <cinetrack-row-poster .mediaType=${media.media_type} .posterPath=${this.collectionArtwork[media.id]}></cinetrack-row-poster>
             <div>
               <button class="availability-title" @click=${() => this.openMedia(localMediaCard(media))}>${media.title}</button>
               <p>${media.media_type === "movie" ? "Movie" : "TV show"} · ${this.availabilitySummary(media, check)}</p>
-              ${check?.state === "ready" && check.availability.providers.length
-                ? html`<div class="provider-list">${check.availability.providers.map((provider) => html`
-                    <p><strong>${provider.name}</strong> · ${provider.categories.map((category) => ({
-                      subscription: "Subscription",
-                      free: "Free",
-                      free_with_ads: "Free with ads",
-                      rent: "Rent",
-                      buy: "Buy",
-                    })[category]).join(", ")}${provider.included_in_subscription ? " · Included in your subscription" : ""}</p>
+              ${requestStatus || serverStatus ? html`<div class="availability-badges">
+                ${requestStatus ? html`<span class="availability-badge" title=${requestStatus}><ha-icon icon="mdi:download-outline"></ha-icon>${requestStatus}</span>` : nothing}
+                ${serverStatus ? html`<span class="availability-badge" title="${serverStatus} (via Jellyseerr)"><ha-icon icon=${server === "error" || remote?.library_status === "unknown" || (remote && !remote.library_status) ? "mdi:alert-circle-outline" : "mdi:play-network-outline"}></ha-icon>${serverStatus}</span>` : nothing}
+              </div>` : nothing}
+              ${matchingProviders.length && check?.state === "ready"
+                ? html`<div class="provider-list">${matchingProviders.map((provider) => html`
+                    <p>${artworkUrl(provider.logo_path, "w92") ? html`<img src=${artworkUrl(provider.logo_path, "w92")} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${(event: Event) => { (event.currentTarget as HTMLImageElement).hidden = true; }}>` : nothing}<strong>${provider.name}</strong> · Included in your subscription</p>
                   `)}</div>
                   ${check.availability.link ? html`<a href=${check.availability.link} target="_blank" rel="noopener noreferrer">View options on TMDB ↗</a>` : nothing}`
                 : nothing}
               ${check?.state === "error" ? html`<p role="alert">Provider data could not be refreshed; no availability conclusion is available.</p>` : nothing}
             </div>
             <button class="action" type="button" aria-label="${actionLabel} for ${media.title}" title=${actionLabel} ?disabled=${!hasTmdb || check?.state === "loading"}
-              @click=${() => this.checkAvailability(media, forceRefresh)}>
+              @click=${() => this.refreshAvailabilityRow(media, forceRefresh)}>
               <ha-icon icon=${check?.state === "loading" ? "mdi:loading" : forceRefresh ? "mdi:refresh" : "mdi:television-play"}></ha-icon>
             </button>
           </article>`;
         })}
       </div>` : html`<div class="empty">${this.availabilityMedia.length
         ? "No titles match this availability filter."
-        : "No local media yet. Add titles in Discover to check their availability."}</div>`}
+        : "No titles in your library, watchlist, or active requests."}</div>`}
       <p class="attribution">
         <a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a>
         · ${tmdbNotice} Streaming availability data provided by
