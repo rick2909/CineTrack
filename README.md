@@ -1,30 +1,77 @@
 # CineTrack
 
-CineTrack is an early Home Assistant custom integration for tracking films and
-TV. M0 provides configuration and an admin-only sidebar panel. M1 implements
-local tracking for one default profile. M2 exposes it through admin-only HA
-WebSocket commands and actions, plus aggregate sensors. M3 adds TMDB metadata.
-M6 adds regional streaming availability and subscription matching. M7 adds an
-optional Jellyseerr connection for server search and movie/TV requests. The
-sidebar includes an overview, TMDB discovery, library, watchlist, media
-details, viewing history, Where to Watch and Requests. M8 provides assisted
-Letterboxd links and diary import. M9 adds optional dashboard cards. See
-[the architecture](docs/architecture.md).
+![CineTrack icon](custom_components/cinetrack/brand/icon.png)
 
-## Installation and compatibility
+CineTrack is a community-built Home Assistant integration for keeping track of
+movies and TV shows. Your library and viewing history stay in Home Assistant;
+TMDB supplies discovery and metadata, and Jellyseerr is optional.
 
-Back up Home Assistant before installing or upgrading. In HACS, add
-`https://github.com/rick2909/CineTrack` as a custom **Integration** repository,
-download CineTrack, and restart Home Assistant. Alternatively, copy the
-`custom_components/cinetrack` directory, including its `frontend` directory,
-into your HA configuration's `custom_components` directory and restart.
-Then add CineTrack under **Settings > Devices & services** with a TMDB v3 API
-key. Configure optional Jellyseerr and streaming subscriptions there.
+The admin-only sidebar includes a library, watchlist, ratings, viewing history,
+TV progress, discovery, streaming availability and requests. Optional dashboard
+cards and aggregate sensors bring selected information to your dashboards and
+automations. See [the architecture](docs/architecture.md) for technical details.
 
-HACS currently declares Home Assistant **2026.11.4** as the minimum. Automated
-tests and a limited live smoke test have used **2025.7.4**, not 2026.11.4;
-the declared minimum and a supported version range must be verified before
-release. Do not interpret the older test baseline as a support promise.
+## Screenshots
+
+Screenshots are not yet available. The repository owner needs to capture:
+
+1. The overview in a desktop Home Assistant layout.
+2. Movie or TV details showing library and watchlist actions.
+3. Where to Watch showing subscription availability and attribution.
+4. The Letterboxd diary import review screen with non-personal sample data.
+5. A mobile-width view and a dashboard with CineTrack cards.
+
+## Compatibility and release status
+
+The Marketplace metadata declares Home Assistant **2026.11.4** as the minimum.
+This minimum has **not yet been verified**: the existing automated test
+dependencies and limited live smoke test use Home Assistant 2025.7.4 instead.
+See the [release-readiness checklist](docs/release-readiness.md) before
+publishing or relying on this version requirement.
+
+## Installation
+
+Back up Home Assistant before installing or upgrading. CineTrack is not yet
+listed in the default Marketplace catalog and no GitHub release has been
+published.
+
+### Marketplace or HACS custom repository
+
+On Home Assistant 2026.11 and later, open **Settings > Marketplace**. Add
+`https://github.com/rick2909/CineTrack` as a custom repository of type
+**Integration**, then download CineTrack. The Marketplace can start the config
+flow immediately on a first install; follow any restart prompt, particularly
+after updates.
+
+On older Home Assistant versions with HACS, add the same URL as a custom
+**Integration** repository, download it, and restart Home Assistant. This does
+not imply support for versions below the declared minimum. Once CineTrack is
+accepted into the default catalog, it can also be found by searching for it.
+
+### Manual installation
+
+Copy `custom_components/cinetrack` from a release or checkout into your Home
+Assistant configuration's `custom_components` directory, retaining its
+`frontend` and `brand` subdirectories. Restart Home Assistant. The production
+frontend is included; users do not need Node.js or a separate frontend server.
+
+### Initial configuration and TMDB key
+
+Create a TMDB account and request an API key from its account settings; see
+the [TMDB API documentation](https://developer.themoviedb.org/docs/getting-started).
+Use the **v3 API key** (not an API read access token). Under **Settings >
+Devices & services**, add **CineTrack** and enter the key. Optionally enter
+both a Jellyseerr URL and API key. After setup, use **Configure** to change
+credentials, the watch region and streaming subscriptions.
+
+### Available functionality and limitations
+
+Available: local collections, watchlists, viewing sessions, ratings and TV
+progress; TMDB discovery; advisory streaming availability; optional Jellyseerr
+requests; assisted Letterboxd links and reviewed CSV diary import; dashboard
+cards and sensors. CineTrack does not provide direct streaming playback or
+automatic Letterboxd synchronization. A continue-watching card and automatic
+Letterboxd diary writing are not available.
 
 ## Local data
 
@@ -365,17 +412,18 @@ to remove the provider connection without deleting request history.
 - **Unknown request outcome:** reconcile it in the Requests view before
   retrying; an approved request does not guarantee media availability.
 
-## Release checklist
+## Support, credits and license
 
-- [ ] Test the declared HA minimum and a current supported HA version, including
-      setup, options, unload/reload, sensors, cards and provider failures.
-- [ ] Run CI, hassfest and HACS validation against the release commit.
-- [ ] Add the required integration brand icon; verify repository description
-      and topics, and review TMDB/JustWatch attribution and image licensing.
-- [ ] Smoke-test real light, dark and custom theme changes, keyboard and screen
-      reader navigation, dialogs, mobile layouts, and browser console.
-- [ ] Test supported Jellyseerr/Seerr versions and reverse-proxy arrangements.
-- [ ] Verify backup/restore and migration with representative user data; assess
-      large libraries because local queries currently return complete lists.
-- [ ] Confirm version numbers and bundled assets, write release notes, and
-      obtain approval before creating a tag or publishing.
+Report reproducible problems at
+[GitHub Issues](https://github.com/rick2909/CineTrack/issues). Include your
+Home Assistant and CineTrack versions and steps to reproduce; remove keys,
+tokens and personal information from logs and screenshots before sharing them.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+Streaming availability data is powered by [JustWatch](https://www.justwatch.com/).
+Jellyseerr and Letterboxd are independent services.
+
+No license file is currently present. The repository owner must choose and add
+a license before publishing a first release; no open-source license is implied.
+The [changelog](CHANGELOG.md) and [release checklist](docs/release-readiness.md)
+track the outstanding work.
