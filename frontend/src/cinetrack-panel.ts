@@ -109,6 +109,8 @@ export class CineTrackPanel extends LitElement {
     overview: { state: true },
     library: { state: true },
     watchlist: { state: true },
+    collectionArtwork: { state: true },
+    collectionRefreshBusy: { state: true },
     history: { state: true },
     recentLibrary: { state: true },
     recentWatchlist: { state: true },
@@ -162,6 +164,8 @@ export class CineTrackPanel extends LitElement {
   declare private overview?: Overview;
   declare private library: Media[];
   declare private watchlist: Media[];
+  declare private collectionArtwork: Record<string, string | null>;
+  declare private collectionRefreshBusy: boolean;
   declare private history: ViewingHistoryItem[];
   declare private recentLibrary: RecentCollectionItem[];
   declare private recentWatchlist: RecentCollectionItem[];
@@ -207,6 +211,7 @@ export class CineTrackPanel extends LitElement {
   declare private animatedQuickAction?: { key: string; action: "watchlist" | "request" };
 
   private requestId = 0;
+  private collectionArtworkRequestId = 0;
   private searchRequestId = 0;
   private searchTimer?: ReturnType<typeof setTimeout>;
   private animationTimer?: ReturnType<typeof setTimeout>;
@@ -227,6 +232,8 @@ export class CineTrackPanel extends LitElement {
     this.state = "loading";
     this.library = [];
     this.watchlist = [];
+    this.collectionArtwork = {};
+    this.collectionRefreshBusy = false;
     this.history = [];
     this.recentLibrary = [];
     this.recentWatchlist = [];
@@ -318,6 +325,10 @@ export class CineTrackPanel extends LitElement {
       .search-field button { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 7px; background: transparent; color: var(--secondary-text-color); }
       .search-field button:hover { color: var(--primary-color); }
       .discover-refresh { display: grid; place-items: center; min-width: 40px; min-height: 42px; padding: 8px; }
+      .collection-toolbar { align-items: end; }
+      .collection-search { margin: 0; }
+      .collection-refresh { display: grid; place-items: center; min-width: 42px; min-height: 42px; padding: 8px; }
+      .collection-refresh:disabled { opacity: .6; cursor: wait; }
       .search-type { display: flex; gap: 8px; }
       .search-type button { padding: 8px 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; }
       .search-type button[aria-pressed="true"] { color: var(--primary-color); border-color: var(--primary-color); }
@@ -445,7 +456,16 @@ export class CineTrackPanel extends LitElement {
       this.recentWatchlist = recentWatchlist;
       this.requests = requests;
       this.state = "ready";
-      if (this.section === "overview") void this.loadSuggestions(hass, entryId, history);
+      if (this.section === "overview") {
+        void this.loadCollectionArtwork(hass, entryId, this.overviewMedia());
+        void this.loadSuggestions(hass, entryId, history);
+      } else if (this.section === "library" || this.section === "watchlist") {
+        void this.loadCollectionArtwork(
+          hass,
+          entryId,
+          this.section === "library" ? library : watchlist,
+        );
+      }
       if (this.section === "availability") {
         void this.loadAvailabilityItems(hass, entryId, profileId);
       }
@@ -486,10 +506,24 @@ export class CineTrackPanel extends LitElement {
     this.notice = "";
     this.previewKey = undefined;
     this.section = section;
+    if (this.state === "ready" && (section === "library" || section === "watchlist")) {
+      const hass = this.hass;
+      const entryId = this.panel?.config?.config_entry_id;
+      if (hass && entryId) {
+        void this.loadCollectionArtwork(
+          hass,
+          entryId,
+          section === "library" ? this.library : this.watchlist,
+        );
+      }
+    }
     if (this.state === "ready" && section === "overview") {
       const hass = this.hass;
       const entryId = this.panel?.config?.config_entry_id;
-      if (hass && entryId) void this.loadSuggestions(hass, entryId, this.history);
+      if (hass && entryId) {
+        void this.loadCollectionArtwork(hass, entryId, this.overviewMedia());
+        void this.loadSuggestions(hass, entryId, this.history);
+      }
     }
     if (this.state === "ready" && section === "availability") {
       const hass = this.hass;
@@ -501,8 +535,75 @@ export class CineTrackPanel extends LitElement {
   }
 
   private async refresh(): Promise<void> {
+    if (this.section === "overview" && !this.selected) {
+      this.collectionArtworkRequestId++;
+      this.collectionArtwork = {};
+    }
     await this.loadWorkspace();
     if (this.selected) await this.openMedia(this.selected);
+  }
+
+  private overviewMedia(): Media[] {
+    const items = [
+      ...this.history.slice(0, 5).map((entry) => entry.media),
+      ...this.recentWatchlist.slice(0, 5).map((entry) => entry.media),
+      ...this.recentLibrary.slice(0, 5).map((entry) => entry.media),
+    ];
+    return [...new Map(items.map((media) => [media.id, media])).values()];
+  }
+
+  private async refreshCollection(): Promise<void> {
+    if (this.collectionRefreshBusy) return;
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    if (!hass || !entryId) return;
+    this.collectionRefreshBusy = true;
+    this.collectionArtworkRequestId++;
+    this.collectionArtwork = {};
+    try {
+      await this.loadWorkspace(true);
+    } finally {
+      this.collectionRefreshBusy = false;
+    }
+  }
+
+  private async loadCollectionArtwork(
+    hass: Hass,
+    entryId: string,
+    items: Media[],
+  ): Promise<void> {
+    const requestId = ++this.collectionArtworkRequestId;
+    const missingArtwork = items.filter((media) =>
+      !Object.prototype.hasOwnProperty.call(this.collectionArtwork, media.id) &&
+      media.external_ids.some((id) => id.namespace === "tmdb"),
+    );
+    for (let index = 0; index < missingArtwork.length; index += 6) {
+      const batch = await Promise.all(
+        missingArtwork.slice(index, index + 6).map(async (media) => {
+          const tmdbId = media.external_ids.find((id) => id.namespace === "tmdb")?.value;
+          if (!tmdbId) return [media.id, null] as const;
+          try {
+            const details = await getMetadata(hass, entryId, media.media_type, tmdbId);
+            return [media.id, details.summary.poster_path] as const;
+          } catch {
+            return [media.id, null] as const;
+          }
+        }),
+      );
+      if (requestId !== this.collectionArtworkRequestId || !this.isConnected) return;
+      this.collectionArtwork = {
+        ...this.collectionArtwork,
+        ...Object.fromEntries(batch),
+      };
+    }
+  }
+
+  private collectionMediaCard(media: Media): MediaCard {
+    const posterPath = this.collectionArtwork[media.id];
+    return {
+      ...localMediaCard(media),
+      ...(posterPath ? { poster_path: posterPath } : {}),
+    };
   }
 
   private openSidebar(): void {
@@ -1286,25 +1387,38 @@ export class CineTrackPanel extends LitElement {
     return html`
       <div class="summary">${stats.map((stat) => html`<div class="stat"><ha-icon icon=${stat.icon}></ha-icon><strong>${stat.value}</strong><span>${stat.label}</span></div>`)}</div>
       <div class="subhead"><h2>Recently watched</h2><button @click=${() => this.navigate("history")}>All history</button></div>
-      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .media=${localMediaCard(entry.media)} status=${entry.viewing.diary_date ?? new Date(entry.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your viewing history will show up here after your first viewing.</div>`}
+      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${entry.viewing.diary_date ?? new Date(entry.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your viewing history will show up here after your first viewing.</div>`}
       <div class="subhead"><h2>Watchlist highlights</h2><button @click=${() => this.navigate("watchlist")}>View watchlist</button></div>
-      ${this.recentWatchlist.length ? html`<div class="rail">${this.recentWatchlist.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${localMediaCard(entry.media)} status="Watchlist" @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your watchlist is empty. Search for a title in Discover to add one.</div>`}
+      ${this.recentWatchlist.length ? html`<div class="rail">${this.recentWatchlist.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your watchlist is empty. Search for a title in Discover to add one.</div>`}
       <div class="subhead"><h2>Recently added</h2><button @click=${() => this.navigate("library")}>Open library</button></div>
-      ${this.recentLibrary.length ? html`<div class="rail">${this.recentLibrary.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${localMediaCard(entry.media)} status="Added" @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your library is empty. Add a title from Discover to get started.</div>`}
-      ${this.suggestions.length ? html`<div class="subhead"><h2>Suggested for you</h2></div><div class="rail">${this.suggestions.slice(0, 6).map((summary) => html`<cinetrack-media-tile .media=${this.cardFromSummary(summary)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div><p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${tmdbNotice}</p>` : nothing}
+      ${this.recentLibrary.length ? html`<div class="rail">${this.recentLibrary.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your library is empty. Add a title from Discover to get started.</div>`}
+      ${this.suggestions.length ? html`<div class="subhead"><h2>Suggested for you</h2></div><div class="rail">${this.suggestions.slice(0, 6).map((summary) => html`<cinetrack-media-tile .media=${this.cardFromSummary(summary)} .posterOnly=${true} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : nothing}
+      ${this.suggestions.length || this.overviewMedia().some((media) => media.external_ids.some((id) => id.namespace === "tmdb")) ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${tmdbNotice} Poster images load from TMDB's image host and may disclose your IP address to it.</p>` : nothing}
     `;
   }
 
   private renderCollection() {
     const items = this.filteredMedia();
     return html`
-      <div class="toolbar">
-        <label>Search this collection<input type="search" .value=${this.filterQuery} @input=${(event: InputEvent) => { this.filterQuery = (event.target as HTMLInputElement).value; }}></label>
+      <div class="toolbar collection-toolbar">
+        <form class="discover-search collection-search" @submit=${(event: SubmitEvent) => event.preventDefault()}>
+          <label for="collection-search">Search this collection</label>
+          <div class="search-field">
+            <input id="collection-search" type="search" .value=${this.filterQuery}
+              @input=${(event: InputEvent) => { this.filterQuery = (event.target as HTMLInputElement).value; }}
+              placeholder="Search by title">
+            ${this.filterQuery ? html`<button type="button" aria-label="Clear search" title="Clear search"
+              @click=${() => { this.filterQuery = ""; this.shadowRoot?.querySelector<HTMLInputElement>("#collection-search")?.focus(); }}><ha-icon icon="mdi:close"></ha-icon></button>` : nothing}
+            <button type="submit" aria-label="Search collection" title="Search collection"><ha-icon icon="mdi:magnify"></ha-icon></button>
+          </div>
+        </form>
+        <button type="button" class="action collection-refresh" aria-label="Refresh collection" title="Refresh collection"
+          ?disabled=${this.collectionRefreshBusy} @click=${this.refreshCollection}><ha-icon icon="mdi:refresh"></ha-icon></button>
         <label>Type<select .value=${this.filterType} @change=${(event: Event) => { this.filterType = (event.target as HTMLSelectElement).value as "all" | MediaType; }}><option value="all">All titles</option><option value="movie">Movies</option><option value="tv">TV shows</option></select></label>
         ${this.section === "library" ? html`<label>Viewing status<select .value=${this.filterStatus} @change=${(event: Event) => { this.filterStatus = (event.target as HTMLSelectElement).value as "all" | "watched" | "unwatched"; }}><option value="all">All</option><option value="watched">Watched</option><option value="unwatched">Unwatched</option></select></label>` : nothing}
         <label>Sort<select .value=${this.sortOrder} @change=${(event: Event) => { this.sortOrder = (event.target as HTMLSelectElement).value as SortOrder; }}><option value="recent">Recently added</option><option value="title">Title</option><option value="type">Media type</option></select></label>
       </div>
-      ${items.length ? html`<div class="media-grid">${items.map((media) => html`<cinetrack-media-tile .media=${localMediaCard(media)} status=${this.statusFor(media)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${this.collectionItems().length ? "No titles match these filters." : this.section === "library" ? "Your library is empty. Find a movie or show in Discover." : "Your watchlist is empty. Find a movie or show in Discover."}</div>`}
+      ${items.length ? html`<div class="media-grid">${items.map((media) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(media)} .posterOnly=${true} status=${this.statusFor(media)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${this.collectionItems().length ? "No titles match these filters." : this.section === "library" ? "Your library is empty. Find a movie or show in Discover." : "Your watchlist is empty. Find a movie or show in Discover."}</div>`}
     `;
   }
 
@@ -1627,7 +1741,7 @@ export class CineTrackPanel extends LitElement {
           <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${item.label}</span></button>`)}</div>
         </nav>
         <main>
-          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><div><div class="eyebrow">CineTrack / ${selected.label}</div><h1>${selected.label}</h1><p class="subtitle">${this.selected ? "Metadata and personal tracking, kept distinct." : this.section === "overview" ? "A little space for everything you watch." : "Your movies and shows, in one place."}</p></div>${this.state === "ready" && !this.selected && this.section !== "discover" ? html`<button class="refresh" @click=${this.refresh}>Refresh</button>` : nothing}</div>` : nothing}
+          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><div><div class="eyebrow">CineTrack / ${selected.label}</div><h1>${selected.label}</h1><p class="subtitle">${this.selected ? "Metadata and personal tracking, kept distinct." : this.section === "overview" ? "A little space for everything you watch." : "Your movies and shows, in one place."}</p></div>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" ? html`<button class="refresh" @click=${this.refresh}>Refresh</button>` : nothing}</div>` : nothing}
           ${this.notice && !this.selected ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
           ${this.renderContent()}
         </main>

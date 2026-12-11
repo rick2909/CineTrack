@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { artworkUrl, type MediaCard } from "./client";
 
 export class CineTrackMediaTile extends LitElement {
@@ -6,6 +6,8 @@ export class CineTrackMediaTile extends LitElement {
     media: { attribute: false },
     status: { type: String },
     compact: { type: Boolean },
+    posterOnly: { type: Boolean },
+    posterFailed: { state: true },
     quickActions: { type: Boolean },
     preview: { type: Boolean },
     busy: { type: Boolean },
@@ -17,6 +19,8 @@ export class CineTrackMediaTile extends LitElement {
   declare media?: MediaCard;
   declare status?: string;
   declare compact: boolean;
+  declare posterOnly: boolean;
+  declare private posterFailed: boolean;
   declare quickActions: boolean;
   declare preview: boolean;
   declare busy: boolean;
@@ -29,6 +33,8 @@ export class CineTrackMediaTile extends LitElement {
   constructor() {
     super();
     this.compact = false;
+    this.posterOnly = false;
+    this.posterFailed = false;
     this.quickActions = false;
     this.preview = false;
     this.busy = false;
@@ -42,6 +48,11 @@ export class CineTrackMediaTile extends LitElement {
     .poster { position: relative; aspect-ratio: 2 / 3; display: grid; place-items: center; overflow: hidden; border-radius: var(--ha-card-border-radius, 12px); background: var(--secondary-background-color, var(--card-background-color)); color: var(--secondary-text-color); border: 1px solid var(--divider-color); }
     img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     ha-icon { --mdc-icon-size: 36px; }
+    .poster.poster-only { display: block; }
+    .media-type { position: absolute; z-index: 1; top: 8px; right: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--primary-text-color); background: var(--card-background-color); }
+    .media-type ha-icon { --mdc-icon-size: 18px; }
+    .fallback-title { position: absolute; z-index: 1; top: 55%; left: 8px; right: 8px; margin: 0; color: var(--primary-text-color); font-size: .9rem; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+    .poster-fallback .fallback-icon { align-items: start; padding-top: 22%; }
     .status { position: absolute; left: 8px; bottom: 8px; padding: 5px 8px; border-radius: 20px; color: var(--primary-text-color); background: var(--card-background-color); font-size: .72rem; }
     h3 { margin: 10px 0 3px; font-size: .95rem; line-height: 1.3; overflow-wrap: anywhere; }
     p { margin: 0; color: var(--secondary-text-color); font-size: .8rem; }
@@ -105,14 +116,20 @@ export class CineTrackMediaTile extends LitElement {
     }
   }
 
+  protected updated(changed: PropertyValues<this>): void {
+    if (changed.has("media")) this.posterFailed = false;
+  }
+
   protected render() {
     if (!this.media) return nothing;
     const poster = artworkUrl(this.media.poster_path);
+    const hasPoster = Boolean(poster && !this.posterFailed);
+    const typeIcon = this.media.media_type === "movie" ? "mdi:movie-open-outline" : "mdi:television";
     const year = this.media.release_date?.slice(0, 4);
     if (this.quickActions) return html`<div class="search-card ${this.preview ? "active" : ""}" @pointerenter=${this.inspect} @focusin=${this.inspect}>
       <div class="poster">
-        <div class="fallback-icon"><ha-icon icon="mdi:movie-open-outline"></ha-icon></div>
-        ${poster ? html`<img src=${poster} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${(event: Event) => ((event.currentTarget as HTMLImageElement).hidden = true)}>` : nothing}
+        <div class="fallback-icon"><ha-icon icon=${typeIcon}></ha-icon></div>
+        ${hasPoster ? html`<img src=${poster} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${() => { this.posterFailed = true; }}>` : nothing}
         <button class="open-card" type="button" aria-label="View details for ${this.media.title}"
           @pointerdown=${(event: PointerEvent) => { this.touchPointer = event.pointerType === "touch" || event.pointerType === "pen"; }}
           @click=${this.select}></button>
@@ -131,14 +148,18 @@ export class CineTrackMediaTile extends LitElement {
       </div>
     </div>`;
     return html`<button type="button" aria-label="View details for ${this.media.title}" @click=${this.select}>
-      <div class="poster">
-        <ha-icon icon="mdi:movie-open-outline"></ha-icon>
-        ${poster ? html`<img src=${poster} alt="Poster for ${this.media.title}" loading="lazy" referrerpolicy="no-referrer" @error=${(event: Event) => ((event.currentTarget as HTMLImageElement).hidden = true)}>` : nothing}
+      <div class="poster ${this.posterOnly ? "poster-only" : ""} ${this.posterOnly && !hasPoster ? "poster-fallback" : ""}">
+        <div class="fallback-icon"><ha-icon icon=${typeIcon}></ha-icon></div>
+        ${hasPoster ? html`<img src=${poster} alt="Poster for ${this.media.title}" loading="lazy" referrerpolicy="no-referrer" @error=${() => { this.posterFailed = true; }}>` : nothing}
+        ${this.posterOnly && hasPoster ? html`<span class="media-type" aria-label=${this.media.media_type === "movie" ? "Movie" : "TV show"} title=${this.media.media_type === "movie" ? "Movie" : "TV show"}><ha-icon icon=${typeIcon}></ha-icon></span>` : nothing}
+        ${this.posterOnly && !hasPoster ? html`<h3 class="fallback-title">${this.media.title}</h3>` : nothing}
         ${this.status ? html`<span class="status">${this.status}</span>` : nothing}
       </div>
-      <h3>${this.media.title}</h3>
-      <p>${this.media.media_type === "movie" ? "Movie" : "TV show"}${year ? ` · ${year}` : ""}</p>
-      ${!this.compact && this.media.overview ? html`<p class="overview">${this.media.overview}</p>` : nothing}
+      ${!this.posterOnly ? html`
+        <h3>${this.media.title}</h3>
+        <p>${this.media.media_type === "movie" ? "Movie" : "TV show"}${year ? ` · ${year}` : ""}</p>
+        ${!this.compact && this.media.overview ? html`<p class="overview">${this.media.overview}</p>` : nothing}
+      ` : nothing}
     </button>`;
   }
 }

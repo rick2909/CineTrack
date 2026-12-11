@@ -170,7 +170,9 @@ entity permissions and recorder exclusions if these aggregates are sensitive.
 
 The admin-only sidebar uses HA's authenticated WebSocket connection. Overview
 shows recent viewings, watchlist and library additions, statistics, and
-recommendations when cached provider data supports them. Discover searches
+recommendations when cached provider data supports them. Its recent-title cards
+show the viewing or addition date and TMDB posters when available; titles remain
+visible when artwork or metadata is unavailable. Discover searches
 TMDB through the backend. The library and watchlist can be filtered, searched,
 and sorted; details separate provider metadata from personal records. Users
 can manage memberships and ratings, record multiple viewings, update TV

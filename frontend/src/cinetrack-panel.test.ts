@@ -228,7 +228,141 @@ describe("CineTrack panel", () => {
     const tile = panel.shadowRoot?.querySelector<CineTrackMediaTile>("cinetrack-media-tile");
     await tile?.updateComplete;
     expect(tile?.shadowRoot?.textContent).toContain("A film");
+    expect(tile?.posterOnly).toBe(true);
     expect(panel.shadowRoot?.querySelector('[aria-current="page"]')?.textContent).toContain("My Library");
+    expect(panel.shadowRoot?.querySelector("form.collection-search .search-field")).not.toBeNull();
+    expect(panel.shadowRoot?.querySelector<HTMLButtonElement>(".collection-refresh")?.getAttribute("aria-label"))
+      .toBe("Refresh collection");
+    const search = panel.shadowRoot?.querySelector<HTMLInputElement>("#collection-search");
+    search!.value = "missing";
+    search!.dispatchEvent(new Event("input", { bubbles: true }));
+    await panel.updateComplete;
+    expect(panel.shadowRoot?.querySelector("cinetrack-media-tile")).toBeNull();
+    search!.value = "";
+    search!.dispatchEvent(new Event("input", { bubbles: true }));
+    await panel.updateComplete;
+    expect(panel.shadowRoot?.querySelector("cinetrack-media-tile")).not.toBeNull();
+  });
+
+  it("shows overview posters and dates while retaining fallback and refresh behavior", async () => {
+    const film: Media = {
+      ...localMedia,
+      external_ids: [{ namespace: "tmdb", value: "42" }],
+    };
+    const series: Media = {
+      id: "series-id",
+      media_type: "tv",
+      title: "A series",
+      external_ids: [{ namespace: "tmdb", value: "84" }],
+    };
+    const watchlistDate = "2025-03-04T12:00:00+00:00";
+    const libraryDate = "2025-04-05T12:00:00+00:00";
+    let tmdbAvailable = false;
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/history/detailed") {
+        return { items: [{
+          media: film,
+          rating: null,
+          viewing: { diary_date: "2025-02-01", watched_at: "2025-02-02T12:00:00+00:00" },
+        }] };
+      }
+      if (message.type === "cinetrack/v1/collection/recent") {
+        return { items: message.kind === "watchlist"
+          ? [{ media: film, added_at: watchlistDate }]
+          : [{ media: series, added_at: libraryDate }] };
+      }
+      if (message.type === "cinetrack/v1/metadata/details") {
+        if (message.external_id === "84" && !tmdbAvailable) throw new Error("TMDB unavailable");
+        return { metadata: {
+          ...metadataDetails,
+          summary: { ...metadataSummary, poster_path: message.external_id === "84" ? "/series.jpg" : "/film.jpg" },
+        } };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const tiles = Array.from(panel.shadowRoot!.querySelectorAll<CineTrackMediaTile>(".rail cinetrack-media-tile"));
+    expect(tiles).toHaveLength(3);
+    await Promise.all(tiles.map((tile) => tile.updateComplete));
+    expect(tiles.map((tile) => tile.status)).toEqual([
+      "2025-02-01",
+      new Date(watchlistDate).toLocaleDateString(),
+      new Date(libraryDate).toLocaleDateString(),
+    ]);
+    expect(tiles.every((tile) => tile.posterOnly)).toBe(true);
+    expect(tiles[0].media?.poster_path).toBe("/film.jpg");
+    expect(tiles[1].media?.poster_path).toBe("/film.jpg");
+    expect(tiles[2].shadowRoot?.querySelector(".fallback-title")?.textContent).toBe("A series");
+    expect(tiles[2].shadowRoot?.querySelector(".fallback-icon ha-icon")?.getAttribute("icon")).toBe("mdi:television");
+    expect(panel.shadowRoot?.querySelector(".attribution")?.textContent).toContain("TMDB");
+
+    tmdbAvailable = true;
+    panel.shadowRoot?.querySelector<HTMLButtonElement>(".refresh")?.click();
+    await settled(panel);
+    const refreshed = panel.shadowRoot!.querySelectorAll<CineTrackMediaTile>(".rail cinetrack-media-tile")[2];
+    await refreshed.updateComplete;
+    expect(refreshed.media?.poster_path).toBe("/series.jpg");
+    expect(refreshed.shadowRoot?.querySelector(".media-type")?.getAttribute("aria-label")).toBe("TV show");
+    refreshed.shadowRoot?.querySelector("img")?.dispatchEvent(new Event("error"));
+    await refreshed.updateComplete;
+    expect(refreshed.shadowRoot?.querySelector(".fallback-title")?.textContent).toBe("A series");
+    expect(refreshed.shadowRoot?.querySelector(".status")?.textContent).toBe(new Date(libraryDate).toLocaleDateString());
+  });
+
+  it("loads TMDB posters for collection tiles and falls back to the title and media-type icon", async () => {
+    const series: Media = {
+      id: "series-id",
+      media_type: "tv",
+      title: "A series",
+      external_ids: [{ namespace: "tmdb", value: "84" }],
+    };
+    const metadataCall = vi.fn(async () => {
+      throw new Error("TMDB unavailable");
+    });
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/library") return { items: [series] };
+      if (message.type === "cinetrack/v1/metadata/details") return metadataCall();
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    click(panel, "My Library");
+    await settled(panel);
+    const tile = panel.shadowRoot?.querySelector<CineTrackMediaTile>("cinetrack-media-tile");
+    await tile?.updateComplete;
+    expect(metadataCall).toHaveBeenCalledOnce();
+    expect(tile?.shadowRoot?.querySelector(".fallback-title")?.textContent).toBe("A series");
+    expect(tile?.shadowRoot?.querySelector(".poster ha-icon")?.getAttribute("icon")).toBe("mdi:television");
+    expect(tile?.shadowRoot?.querySelector("button > h3")).toBeNull();
+    panel.shadowRoot?.querySelector<HTMLButtonElement>(".collection-refresh")?.click();
+    await settled(panel);
+    expect(metadataCall).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a TMDB poster and a compact media-type badge for a collection title", async () => {
+    const film: Media = {
+      ...localMedia,
+      external_ids: [{ namespace: "tmdb", value: "42" }],
+    };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/library") return { items: [film] };
+      if (message.type === "cinetrack/v1/metadata/details") {
+        return {
+          metadata: {
+            ...metadataDetails,
+            summary: { ...metadataSummary, poster_path: "/poster.jpg" },
+          },
+        };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    click(panel, "My Library");
+    await settled(panel);
+    const tile = panel.shadowRoot?.querySelector<CineTrackMediaTile>("cinetrack-media-tile");
+    await tile?.updateComplete;
+    expect(tile?.media?.poster_path).toBe("/poster.jpg");
+    expect(tile?.shadowRoot?.querySelector(".media-type")?.getAttribute("aria-label")).toBe("Movie");
+    expect(tile?.shadowRoot?.querySelector(".fallback-title")).toBeNull();
   });
 
   it("searches TMDB through HA and adds a selected result using its local UUID", async () => {
