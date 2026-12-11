@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import { cardSurfaceStyles } from "./theme";
 import type { Hass, Media } from "./client";
 
 interface Candidate {
@@ -49,7 +50,7 @@ export class CineTrackLetterboxdImport extends LitElement {
 
   static styles = css`
     :host { display: block; color: var(--primary-text-color); }
-    section { border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 10px); background: var(--card-background-color); padding: 18px; margin-bottom: 20px; }
+    section { ${cardSurfaceStyles} border-radius: var(--ha-card-border-radius, 10px); background: var(--card-background-color); padding: 18px; margin-bottom: 20px; }
     h2 { margin: 0 0 10px; font-size: 1.1rem; }
     p { color: var(--secondary-text-color); line-height: 1.5; }
     label { display: grid; gap: 5px; }

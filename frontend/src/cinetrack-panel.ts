@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
-import { themeStyles } from "./theme";
+import { cardSurfaceStyles, themeStyles } from "./theme";
 import {
   availabilityIsStale,
   artworkUrl,
@@ -298,12 +298,12 @@ export class CineTrackPanel extends LitElement {
       h2 { margin: 0; font-size: 1.12rem; }
       .muted { color: var(--secondary-text-color); line-height: 1.5; margin: 0; }
       .summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-      .stat { border: 1px solid var(--divider-color); background: var(--card-background-color); border-radius: var(--ha-card-border-radius, 12px); padding: 20px; min-width: 0; }
+      .stat { ${cardSurfaceStyles} background: var(--card-background-color); border-radius: var(--ha-card-border-radius, 12px); padding: 20px; min-width: 0; }
       .stat ha-icon { color: var(--primary-color); }
       .stat strong { display: block; font-size: 1.75rem; margin: 14px 0 3px; }
       .stat span { color: var(--secondary-text-color); font-size: .88rem; }
       .section-title { margin: 34px 0 14px; }
-      .welcome, .state, .empty { border: 1px solid var(--divider-color); background: var(--card-background-color); border-radius: var(--ha-card-border-radius, 12px); }
+      .welcome, .state, .empty { ${cardSurfaceStyles} background: var(--card-background-color); border-radius: var(--ha-card-border-radius, 12px); }
       .welcome { display: flex; align-items: center; gap: 20px; padding: 24px; }
       .welcome-icon, .state-icon { color: var(--primary-color); background: var(--secondary-background-color, var(--primary-background-color)); border-radius: 16px; padding: 16px; display: flex; }
       .welcome h2, .state h2 { margin: 0 0 8px; }
@@ -344,13 +344,13 @@ export class CineTrackPanel extends LitElement {
       .attribution { color: var(--secondary-text-color); font-size: .78rem; margin-top: 28px; }
       .attribution img { display: inline-block; vertical-align: middle; width: 120px; height: auto; margin-right: 7px; }
       .credits-page { display: grid; gap: 16px; max-width: 760px; }
-      .credit-card { display: grid; justify-items: start; gap: 12px; padding: 20px; border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); background: var(--card-background-color); }
+      .credit-card { display: grid; justify-items: start; gap: 12px; padding: 20px; ${cardSurfaceStyles} border-radius: var(--ha-card-border-radius, 12px); background: var(--card-background-color); }
       .credit-card h2, .credit-card p { margin: 0; }
       .credit-card p { color: var(--secondary-text-color); line-height: 1.5; }
       .credit-logo { display: block; width: 180px; max-width: 100%; }
       .credit-logo img { display: block; width: 100%; height: auto; }
       .availability-list, .history-list { display: grid; gap: 12px; }
-      .availability-card { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 10px); background: var(--card-background-color); }
+      .availability-card { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px; ${cardSurfaceStyles} border-radius: var(--ha-card-border-radius, 10px); background: var(--card-background-color); }
       .availability-title { border: 0; padding: 0; background: transparent; color: var(--primary-color); font: inherit; font-weight: 600; text-align: left; }
       .availability-card p { margin: 5px 0 0; color: var(--secondary-text-color); font-size: .86rem; }
       .availability-card .action { flex: none; }

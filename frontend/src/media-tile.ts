@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { artworkUrl, type MediaCard } from "./client";
+import { cardSurfaceStyles } from "./theme";
 
 export class CineTrackMediaTile extends LitElement {
   static properties = {
@@ -45,7 +46,7 @@ export class CineTrackMediaTile extends LitElement {
   static styles = css`
     :host { display: block; min-width: 0; color: var(--primary-text-color); }
     button { width: 100%; padding: 0; border: 0; text-align: left; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-    .poster { position: relative; aspect-ratio: 2 / 3; display: grid; place-items: center; overflow: hidden; border-radius: var(--ha-card-border-radius, 12px); background: var(--secondary-background-color, var(--card-background-color)); color: var(--secondary-text-color); border: 1px solid var(--divider-color); }
+    .poster { position: relative; aspect-ratio: 2 / 3; display: grid; place-items: center; overflow: hidden; border-radius: var(--ha-card-border-radius, 12px); background: var(--secondary-background-color, var(--card-background-color)); color: var(--secondary-text-color); ${cardSurfaceStyles} }
     img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     ha-icon { --mdc-icon-size: 36px; }
     .poster.poster-only { display: block; }

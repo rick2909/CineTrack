@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import { cardBorderStyles, cardSurfaceStyles } from "./theme";
 import {
   availabilityIsStale,
   artworkUrl,
@@ -61,10 +62,10 @@ export class CineTrackMediaDetail extends LitElement {
     * { box-sizing: border-box; }
     button, input, select { font: inherit; color: inherit; }
     button { cursor: pointer; }
-    .hero { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: clamp(20px, 3vw, 36px); padding: clamp(20px, 3vw, 36px); border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); background: var(--card-background-color); }
+    .hero { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: clamp(20px, 3vw, 36px); padding: clamp(20px, 3vw, 36px); ${cardSurfaceStyles} border-radius: var(--ha-card-border-radius, 12px); background: var(--card-background-color); }
     .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .14; pointer-events: none; }
     .poster, .hero-copy { position: relative; min-width: 0; }
-    .poster { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; border: 1px solid var(--divider-color); background: var(--secondary-background-color, var(--card-background-color)); }
+    .poster { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; ${cardBorderStyles} background: var(--secondary-background-color, var(--card-background-color)); }
     .poster-empty { display: grid; place-items: center; color: var(--secondary-text-color); }
     .hero-copy { align-self: center; }
     .hero h1 { margin: 8px 0; font-size: clamp(1.7rem, 3vw, 2.5rem); line-height: 1.15; overflow-wrap: anywhere; }
@@ -78,7 +79,7 @@ export class CineTrackMediaDetail extends LitElement {
     .recommendations { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 14px; margin-top: 12px; }
     .chip { border-radius: 99px; padding: 5px 10px; background: var(--secondary-background-color, var(--card-background-color)); font-size: .8rem; }
     .sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 24px 0; }
-    section { border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); background: var(--card-background-color); padding: 18px; min-width: 0; }
+    section { ${cardSurfaceStyles} border-radius: var(--ha-card-border-radius, 12px); background: var(--card-background-color); padding: 18px; min-width: 0; }
     .credits, .recommended { margin-top: 16px; }
     .credit-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
     .credit-list li { min-width: 0; overflow-wrap: anywhere; }

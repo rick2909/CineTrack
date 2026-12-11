@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { dateTimeLocal, formatHassDateTime, letterboxdLink, localMediaCard, type Hass, type ViewingHistoryItem } from "./client";
+import { cardSurfaceStyles } from "./theme";
 import "./row-poster";
 
 export class CineTrackViewingRow extends LitElement {
@@ -27,7 +28,7 @@ export class CineTrackViewingRow extends LitElement {
 
   static styles = css`
     :host { display: block; }
-    article { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; align-items: center; border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 10px); background: var(--card-background-color); padding: 14px; }
+    article { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; align-items: center; ${cardSurfaceStyles} border-radius: var(--ha-card-border-radius, 10px); background: var(--card-background-color); padding: 14px; }
     button, input { font: inherit; color: inherit; }
     button { cursor: pointer; }
     .title { background: transparent; border: 0; color: var(--primary-color); padding: 0; text-align: left; font-weight: 600; }

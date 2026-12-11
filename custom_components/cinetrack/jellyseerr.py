@@ -5,9 +5,10 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from hashlib import sha256
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 import aiohttp
+from yarl import URL
 
 from .models import MediaType
 
@@ -295,12 +296,13 @@ class JellyseerrClient:
         submission: bool = False,
         no_content: bool = False,
     ) -> dict[str, Any]:
-        url = f"{self._server_url}/api/v1/{path.lstrip('/')}"
+        url: str | URL = f"{self._server_url}/api/v1/{path.lstrip('/')}"
+        if params:
+            url = URL(f"{URL(url)}?{urlencode(params, quote_via=quote)}", encoded=True)
         try:
             async with self._session.request(
                 method,
                 url,
-                params=params,
                 json=body,
                 headers={"X-Api-Key": self._api_key},
                 timeout=_TIMEOUT,

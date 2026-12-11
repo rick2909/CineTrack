@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import { cardSurfaceStyles } from "./theme";
 import { dateTimeLocal, letterboxdLink, type MediaCard } from "./client";
 
 export class CineTrackQuickLog extends LitElement {
@@ -23,7 +24,7 @@ export class CineTrackQuickLog extends LitElement {
   }
 
   static styles = css`
-    dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; box-sizing: border-box; border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); padding: 22px; background: var(--card-background-color); color: var(--primary-text-color); font: inherit; }
+    dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; box-sizing: border-box; ${cardSurfaceStyles} border-radius: var(--ha-card-border-radius, 12px); padding: 22px; background: var(--card-background-color); color: var(--primary-text-color); font: inherit; }
     dialog::backdrop { background: color-mix(in srgb, var(--primary-text-color) 45%, transparent); }
     h2 { margin: 0 0 12px; font-size: 1.2rem; }
     p { line-height: 1.5; color: var(--secondary-text-color); }

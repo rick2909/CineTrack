@@ -67,6 +67,24 @@ async def test_auth_validation_and_search_mapping():
 
 
 @pytest.mark.parametrize(
+    ("query", "encoded"),
+    [
+        ("The Matrix", "The%20Matrix"),
+        ("A+B & C", "A%2BB%20%26%20C"),
+        ("Amélie", "Am%C3%A9lie"),
+    ],
+)
+async def test_search_encodes_query_for_strict_reverse_proxies(query, encoded):
+    client, session = client_response({"results": []})
+
+    await client.async_search(query)
+
+    url = session.request.call_args.args[1]
+    assert str(url) == f"https://media.example/jellyseerr/api/v1/search?query={encoded}"
+    assert url.query["query"] == query
+
+
+@pytest.mark.parametrize(
     ("media_type", "endpoint", "library_status", "request_status"),
     [
         (MediaType.MOVIE, "movie/42", 5, 2),

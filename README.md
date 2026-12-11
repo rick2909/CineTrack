@@ -25,7 +25,8 @@ Screenshots are not yet available. The repository owner needs to capture:
 
 The Marketplace metadata declares Home Assistant **2026.11.4** as the minimum.
 This minimum has **not yet been verified**: the existing automated test
-dependencies and limited live smoke test use Home Assistant 2025.7.4 instead.
+dependencies use Home Assistant 2026.11.0, and a limited live smoke test used
+Home Assistant 2026.12.2.
 See the [release-readiness checklist](docs/release-readiness.md) before
 publishing or relying on this version requirement.
 
@@ -259,7 +260,8 @@ TMDB poster, backdrop, and provider-logo images are requested directly from
 TMDB's image host, without credentials or a CineTrack proxy. This sends the
 user's IP address to that host. The TMDB logo and required attribution notice
 appear where provider metadata is displayed. The panel inherits HA theme
-variables and adapts to its available width.
+variables, including card borders, corner radii and shadows, and adapts to its
+available width.
 
 ## Optional dashboard cards
 
@@ -310,16 +312,17 @@ is incomplete or finished.
 
 ## Local development
 
-Use Node.js 26.x with npm 12.2.3 or later, and Python 3.13. The provisional
-Home Assistant baseline is 2025.7.4; test on a Linux Home Assistant development
-environment because HA's test dependencies are platform-specific.
+Use Node.js 26.x with npm 12.2.3 or later and Python 3.14.2 or later
+(CI uses 3.14.11). The test harness uses Home Assistant 2026.11.0. Run the
+Python tests on Linux or WSL because the official HA test plugin is
+platform-specific.
 
 ```shell
 python -m venv .venv
 ```
 
-Activate the virtual environment (`.venv/Scripts/activate` on Windows or
-`source .venv/bin/activate` on Linux), then:
+Activate the virtual environment (`source .venv/bin/activate` on Linux or
+WSL), then:
 
 ```shell
 python -m pip install -r requirements-dev.txt
@@ -352,11 +355,14 @@ $source = Join-Path (Get-Location) 'custom_components\cinetrack'
   -p 127.0.0.1:8123:8123 `
   --mount 'type=volume,source=cinetrack-ha-config,destination=/config' `
   --mount "type=bind,source=$source,destination=/config/custom_components/cinetrack,readonly" `
-  ghcr.io/home-assistant/home-assistant:2025.7.4
+  ghcr.io/home-assistant/home-assistant:2026.12.2
 ```
 
-Adjust `$podman` if it is installed elsewhere. The image is pinned to the
-project's provisional HA baseline; other HA versions still need testing.
+Adjust `$podman` if it is installed elsewhere. The image is pinned to a
+version used for live smoke testing; the declared minimum still needs testing.
+Back up existing Home Assistant data before upgrading an existing container:
+Home Assistant can migrate its configuration and database, making a downgrade
+without restoring a backup unsafe.
 Open [Home Assistant](http://127.0.0.1:8123), complete onboarding, and add
 CineTrack under **Settings > Devices & services** using a TMDB v3 API key.
 The web interface is bound to this computer's loopback address.

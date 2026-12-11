@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CineTrackPanel } from "./cinetrack-panel";
 import { availabilityIsStale, dateTimeLocal, formatHassDateTime } from "./client";
 import type { AvailabilityDetails, Hass, Media, MetadataDetails, ViewingHistoryItem } from "./client";
-import type { CineTrackMediaDetail } from "./media-detail";
-import type { CineTrackMediaTile } from "./media-tile";
-import type { CineTrackQuickLog } from "./quick-log";
-import type { CineTrackRowPoster } from "./row-poster";
-import type { CineTrackViewingRow } from "./viewing-row";
+import { CineTrackLetterboxdImport } from "./letterboxd-import";
+import { CineTrackMediaDetail } from "./media-detail";
+import { CineTrackMediaTile } from "./media-tile";
+import { CineTrackQuickLog } from "./quick-log";
+import { CineTrackRowPoster } from "./row-poster";
+import { CineTrackViewingRow } from "./viewing-row";
 import { themeStyles } from "./theme";
 
 if (!HTMLDialogElement.prototype.showModal) {
@@ -1620,6 +1621,27 @@ describe("CineTrack panel", () => {
     expect(styles).toContain("margin-inline: auto");
     expect(styles).toContain("@container (max-width: 800px)");
     expect(styles).toContain("@container (max-width: 400px)");
+  });
+
+  it("uses HA card border and shadow tokens on card surfaces", () => {
+    const surfaces: [string, string][] = [
+      [CineTrackPanel.styles[1].cssText, ".stat"],
+      [CineTrackPanel.styles[1].cssText, ".welcome, .state, .empty"],
+      [CineTrackPanel.styles[1].cssText, ".credit-card"],
+      [CineTrackPanel.styles[1].cssText, ".availability-card"],
+      [CineTrackMediaDetail.styles.cssText, ".hero"],
+      [CineTrackMediaDetail.styles.cssText, "section"],
+      [CineTrackMediaTile.styles.cssText, ".poster"],
+      [CineTrackViewingRow.styles.cssText, "article"],
+      [CineTrackQuickLog.styles.cssText, "dialog"],
+      [CineTrackLetterboxdImport.styles.cssText, "section"],
+    ];
+    for (const [styles, selector] of surfaces) {
+      const rule = styles.split("}").find((part) => part.trimStart().startsWith(`${selector} {`));
+      expect(rule, selector).toContain("var(--ha-card-border-width, 1px)");
+      expect(rule, selector).toContain("var(--ha-card-border-color, var(--divider-color))");
+      expect(rule, selector).toContain("var(--ha-card-box-shadow, none)");
+    }
   });
 
   it("shows a compact page title and icon-labelled navigation without decorative copy", async () => {

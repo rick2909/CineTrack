@@ -1,9 +1,8 @@
 # Release readiness
 
 **Status: not ready for public release or catalog submission.** This is an
-audit of the current working tree, not evidence that the default branch, a
-published release, or GitHub Actions has passed validation. No Home Assistant
-container was updated or restarted during this work.
+audit of the current working tree, not evidence that the default branch or a
+published release has passed validation.
 
 ## Complete in the working tree
 
@@ -39,6 +38,17 @@ container was updated or restarted during this work.
       using Node 26.15.0 and npm 12.2.3.
 - [x] The panel includes an About & credits page with TMDB's required notice
       and official approved logo. Availability views attribute JustWatch.
+- [x] A limited live smoke test on an existing, upgraded Home Assistant
+      2026.12.2 container verified preserved library counts, four sensors,
+      integration reload, the options form, credits, TMDB search and details,
+      streaming availability and Jellyseerr search through the configured
+      reverse proxy. The overview was also checked at mobile width. This was
+      not a clean-install, full theme, application restore or provider-outage
+      test.
+- [x] The pre-upgrade configuration-volume archive was imported into a
+      separate temporary volume, and its config entries and CineTrack library
+      matched the archive byte-for-byte. Starting Home Assistant from a
+      restored backup has not been tested.
 - [x] A targeted security review found no vulnerabilities in the requested
       areas. Diagnostics return no configuration data, credentials are kept
       in Home Assistant config entries, CSV imports are validated and bounded,
@@ -55,15 +65,15 @@ container was updated or restarted during this work.
       The public package index did not provide the exact **2026.11.4**
       packages when checked. CI now requests Python 3.14.11; the local suite
       ran on Python 3.14.4 under Linux/WSL because the official pytest plugin
-      imports POSIX `fcntl` and cannot start natively on Windows.
+      imports POSIX `fcntl` and cannot start natively on Windows. The
+      2026.11.4 container image was unavailable when checked; the existing
+      test container was upgraded to 2026.12.2, not a clean installation.
 - [ ] Obtain passing, unsuppressed CI and HACS runs on the actual release
-      commit. On `beta-1` commit `21a061e`, the frontend and hassfest jobs
-      passed, but Python failed before tests because Python 3.14.2 was
-      unavailable on the runner. The workflow now requests 3.14.11; rerun CI.
-      HACS failed because the repository lacks a description and valid topics,
-      and GitHub did not recognize a license on the default branch. The MIT
-      license is present on `beta-1`; merging it to `main` may resolve license
-      detection. Add the repository metadata and rerun HACS.
+      commit. CI passed on `beta-1` commit `9f9247b`, before the current
+      working-tree changes. HACS failed because the repository lacks a
+      description and valid topics, and GitHub did not recognize a license on
+      the default branch. The MIT license is present on `beta-1`; merging it
+      to `main` may resolve license detection. Add the metadata and rerun HACS.
 - [ ] Confirm Marketplace and manual installs from a clean release artifact,
       including sidebar and dashboard resources; check browser console,
       accessibility, light/dark/custom themes and mobile layout.
@@ -81,8 +91,8 @@ container was updated or restarted during this work.
       `0.0.1`; there is currently no published GitHub release.
 - [ ] Ensure all required files, particularly the `brand/` assets and
       production bundles, are included in the final release commit. Root and
-      integration brand files and both bundles are tracked on `beta-1`. The
-      pending CI and checklist updates must also be included in the final merge.
+      integration brand files and both bundles are tracked on `beta-1`. Include
+      the current working-tree changes in the final merge.
 
 ## Requires manual action by repository owner
 

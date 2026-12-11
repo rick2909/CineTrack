@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { artworkUrl, type MediaType } from "./client";
+import { cardBorderStyles } from "./theme";
 
 export class CineTrackRowPoster extends LitElement {
   static properties = {
@@ -20,7 +21,7 @@ export class CineTrackRowPoster extends LitElement {
 
   static styles = css`
     :host { display: block; width: 60px; height: 90px; flex: none; }
-    .poster { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border: 1px solid var(--divider-color); border-radius: 6px; background: var(--secondary-background-color, var(--card-background-color)); color: var(--secondary-text-color); box-sizing: border-box; }
+    .poster { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; ${cardBorderStyles} border-radius: 6px; background: var(--secondary-background-color, var(--card-background-color)); color: var(--secondary-text-color); box-sizing: border-box; }
     img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     ha-icon { --mdc-icon-size: 28px; }
   `;
