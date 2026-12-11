@@ -27,6 +27,12 @@ published release has passed validation.
 - [x] The README describes custom-repository and manual installation,
       features, limitations, storage, backup, provider attribution and support.
       It lists requested screenshots instead of inventing them.
+- [x] Contributor-facing development and contribution guides cover the actual
+      Python and frontend commands, repository structure, source translation
+      files and pull request workflow.
+- [x] Structured bug, feature and translation issue forms and separate feature,
+      bug-fix and translation pull request templates are present under
+      `.github/`.
 - [x] Hassfest and HACS validation workflows exist; HACS validation now runs on
       pushes and pull requests as well as manual dispatch. Python lint/tests
       and frontend tests/type checking/build are configured in CI.
@@ -99,7 +105,7 @@ published release has passed validation.
 - [x] Add the MIT License for CineTrack's source code. Review provider and
       artwork terms separately; the project license does not grant rights to
       third-party materials.
-- [ ] Add a GitHub repository description and topics. Issues are enabled and
+- [x] Add a GitHub repository description and topics. Issues are enabled and
       the repository is public.
 - [ ] Review the substantial difference between the current `beta-1` branch
       and default branch `main`; merge the reviewed release work to the chosen

@@ -1,0 +1,101 @@
+name: Bug report
+description: Report an issue with CineTrack
+title: "[Bug]: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search existing issues before submitting.
+
+        Do not include API keys, tokens, passwords, personal media lists or
+        other private information in this form.
+  - type: input
+    id: title
+    attributes:
+      label: Short bug title
+      description: A concise summary of the problem.
+      placeholder: "For example: Watchlist card does not update after reconnect"
+    validations:
+      required: true
+  - type: input
+    id: cinetrack_version
+    attributes:
+      label: CineTrack version
+      placeholder: "For example: 0.0.1"
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      placeholder: "For example: 2026.12.2"
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Installation method
+      options:
+        - Marketplace custom repository
+        - HACS
+        - Manual installation
+        - Development checkout
+        - Other / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened and when did you notice it?
+      placeholder: "Describe the problem clearly."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Select ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Remove credentials and personal information before pasting.
+      render: text
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or recordings
+      description: Paste links or drag files here. Remove personal information.
+  - type: dropdown
+    id: reproducible
+    attributes:
+      label: Is the problem reproducible?
+      options:
+        - Always
+        - Often
+        - Sometimes
+        - Only once
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Any relevant provider, network, browser or dashboard details.
+

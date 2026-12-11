@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://github.com/rick2909/CineTrack/blob/RC1/README.md
+    about: Read installation, setup and feature documentation.
+  - name: Contributing guide
+    url: https://github.com/rick2909/CineTrack/blob/RC1/docs/contributing.md
+    about: Read contribution and translation guidance.
