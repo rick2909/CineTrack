@@ -53,13 +53,17 @@ container was updated or restarted during this work.
       pins Home Assistant and `pytest-homeassistant` to **2026.11.0**; its
       passing suite does not prove compatibility with the declared minimum.
       The public package index did not provide the exact **2026.11.4**
-      packages when checked. CI uses Python 3.14.2; the local suite ran on
-      Python 3.14.4 under Linux/WSL because the official pytest plugin imports
-      POSIX `fcntl` and cannot start natively on Windows.
-- [ ] Obtain passing, unsuppressed HACS Action and hassfest runs on the actual
-      release commit. The latest available remote CI run passed at commit
-      `fa4013f`, before these working-tree changes; no HACS run was found for
-      `beta-1`.
+      packages when checked. CI now requests Python 3.14.11; the local suite
+      ran on Python 3.14.4 under Linux/WSL because the official pytest plugin
+      imports POSIX `fcntl` and cannot start natively on Windows.
+- [ ] Obtain passing, unsuppressed CI and HACS runs on the actual release
+      commit. On `beta-1` commit `21a061e`, the frontend and hassfest jobs
+      passed, but Python failed before tests because Python 3.14.2 was
+      unavailable on the runner. The workflow now requests 3.14.11; rerun CI.
+      HACS failed because the repository lacks a description and valid topics,
+      and GitHub did not recognize a license on the default branch. The MIT
+      license is present on `beta-1`; merging it to `main` may resolve license
+      detection. Add the repository metadata and rerun HACS.
 - [ ] Confirm Marketplace and manual installs from a clean release artifact,
       including sidebar and dashboard resources; check browser console,
       accessibility, light/dark/custom themes and mobile layout.
@@ -77,8 +81,8 @@ container was updated or restarted during this work.
       `0.0.1`; there is currently no published GitHub release.
 - [ ] Ensure all required files, particularly the `brand/` assets and
       production bundles, are included in the final release commit. Root and
-      integration brand files are tracked in this repository; the current
-      working-tree changes are not committed.
+      integration brand files and both bundles are tracked on `beta-1`. The
+      pending CI and checklist updates must also be included in the final merge.
 
 ## Requires manual action by repository owner
 
