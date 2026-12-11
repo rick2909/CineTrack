@@ -1,0 +1,157 @@
+add_media:
+  name: Add media
+  description: Register a local movie or TV show.
+  fields:
+    config_entry_id: &entry
+      name: Config entry ID
+      required: true
+      selector:
+        text:
+    profile_id: &profile
+      name: Profile ID
+      required: true
+      selector:
+        text:
+    expected_revision: &revision
+      name: Expected revision
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 2147483647
+          mode: box
+    title:
+      name: Title
+      required: true
+      selector:
+        text:
+    media_type:
+      name: Media type
+      required: true
+      selector:
+        select:
+          options:
+            - movie
+            - tv
+    external_ids:
+      name: External identifiers
+      description: Optional list of namespace and value objects.
+      selector:
+        object:
+add_to_library:
+  name: Add to library
+  fields:
+    config_entry_id: *entry
+    profile_id: *profile
+    expected_revision: *revision
+    media_id: &media
+      name: Media ID
+      required: true
+      selector:
+        text:
+add_to_watchlist:
+  name: Add to watchlist
+  fields:
+    config_entry_id: *entry
+    profile_id: *profile
+    expected_revision: *revision
+    media_id: *media
+remove_collection_entry:
+  name: Remove collection entry
+  fields:
+    config_entry_id: *entry
+    profile_id: *profile
+    expected_revision: *revision
+    media_id: *media
+    kind:
+      name: Collection
+      required: true
+      selector:
+        select:
+          options:
+            - library
+            - watchlist
+mark_watched:
+  name: Mark movie watched
+  fields:
+    config_entry_id: *entry
+    profile_id: *profile
+    expected_revision: *revision
+    media_id: *media
+    watched_at: &watched
+      name: Watched at
+      description: Timezone-aware ISO 8601 timestamp.
+      required: true
+      selector:
+        text:
+record_viewing:
+  name: Record viewing
+  fields:
+    config_entry_id: *entry
+    profile_id: *profile
+    expected_revision: *revision
+    media_id: *media
+    watched_at: *watched
+    notes:
+      name: Notes
+      selector:
+        text:
+    season:
+      name: Season
+      selector:
+        number:
+          min: 0
+          max: 10000
+          mode: box
+    episode:
+      name: Episode
+      selector:
+        number:
+          min: 1
+          max: 10000
+          mode: box
+set_rating:
+  name: Set rating
+  fields:
+    config_entry_id: *entry
+    profile_id: *profile
+    expected_revision: *revision
+    media_id: *media
+    value: &rating
+      name: Rating (half-star units)
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: box
+update_rating:
+  name: Update rating
+  fields:
+    config_entry_id: *entry
+    profile_id: *profile
+    expected_revision: *revision
+    media_id: *media
+    value: *rating
+refresh_metadata:
+  name: Refresh metadata
+  description: Refresh a provider title without changing personal records.
+  fields:
+    config_entry_id: *entry
+    media_type:
+      name: Media type
+      required: true
+      selector:
+        select:
+          options:
+            - movie
+            - tv
+    external_id:
+      name: TMDB ID
+      required: true
+      selector:
+        text:
+    language:
+      name: Language
+      selector:
+        text:

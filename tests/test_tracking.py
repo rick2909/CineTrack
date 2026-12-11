@@ -112,8 +112,8 @@ async def test_viewings_and_watched_classification(tracking) -> None:
     assert updated.value.notes == "Rewatch"
     await service.async_remove_viewing(profile, first.value.id, expected_revision=6)
     assert len(await service.async_get_viewing_history(profile)) == 2
-    assert await service.async_get_watched(profile) == (movie, series)
-    assert await service.async_get_unwatched(profile) == ()
+    assert await service.async_get_watched(profile) == (movie,)
+    assert await service.async_get_unwatched(profile) == (series,)
     await service.async_remove_viewing(
         profile, tv_viewing.value.id, expected_revision=7
     )

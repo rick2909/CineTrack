@@ -1,6 +1,6 @@
 """Local application operations for CineTrack tracking."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import Enum
 from uuid import uuid4
@@ -11,6 +11,7 @@ from .models import (
     ExternalIdentifier,
     Library,
     Media,
+    MediaRequest,
     MediaType,
     Rating,
     TVProgress,
@@ -20,6 +21,31 @@ from .models import (
     validate_uuid,
 )
 from .storage import LibraryRepository, MutationResult
+
+
+@dataclass(frozen=True, slots=True)
+class RecentCollectionItem:
+    """A collection membership and its local media projection."""
+
+    media: Media
+    added_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ViewingHistoryItem:
+    """A viewing joined to its local title and current personal rating."""
+
+    viewing: Viewing
+    media: Media
+    rating: Rating | None
+
+
+@dataclass(frozen=True, slots=True)
+class RequestHistoryItem:
+    """A local request joined to the media it references."""
+
+    request: MediaRequest
+    media: Media
 
 
 class _Unset(Enum):
@@ -57,11 +83,197 @@ def _viewing(library: Library, profile_id: str, viewing_id: str) -> Viewing:
     raise LookupError("Viewing not found")
 
 
+def _membership(
+    library: Library, profile_id: str, kind: CollectionKind
+) -> tuple[Media, ...]:
+    ids = {
+        e.media_id
+        for e in library.collections
+        if e.profile_id == profile_id and e.kind is kind
+    }
+    return tuple(media for media in library.media if media.id in ids)
+
+
+def _history(library: Library, profile_id: str) -> tuple[Viewing, ...]:
+    return tuple(
+        sorted(
+            (v for v in library.viewings if v.profile_id == profile_id),
+            key=lambda v: (v.watched_at, v.id),
+            reverse=True,
+        )
+    )
+
+
+def _watched(library: Library, profile_id: str, watched: bool) -> tuple[Media, ...]:
+    media_by_id = {media.id: media for media in library.media}
+    ids = {
+        viewing.media_id
+        for viewing in library.viewings
+        if viewing.profile_id == profile_id
+        and (
+            media_by_id[viewing.media_id].media_type is MediaType.MOVIE
+            or viewing.season is None
+            and viewing.episode is None
+        )
+    }
+    return tuple(media for media in library.media if (media.id in ids) == watched)
+
+
 class TrackingService:
     """Apply validated local tracking operations to the existing repository."""
 
     def __init__(self, repository: LibraryRepository) -> None:
         self._repository = repository
+
+    async def async_snapshot(self, profile_id: str | None = None) -> Library:
+        """Return one consistent snapshot, validating an optional profile."""
+        library = await self._repository.async_load()
+        if profile_id is not None:
+            _profile(library, profile_id)
+        return library
+
+    async def async_query(
+        self, command: str, profile_id: str | None = None, argument: str = ""
+    ) -> tuple[int, object]:
+        """Read a projection and its revision from the same immutable snapshot."""
+        library = await self.async_snapshot(profile_id)
+        profile = library.default_profile.id if profile_id is None else profile_id
+        if command == "overview":
+            value: object = {
+                "profile": library.default_profile,
+                "counts": {
+                    "library": len(
+                        _membership(library, profile, CollectionKind.LIBRARY)
+                    ),
+                    "watchlist": len(
+                        _membership(library, profile, CollectionKind.WATCHLIST)
+                    ),
+                    "watched": len(_watched(library, profile, True)),
+                    "viewings": len(_history(library, profile)),
+                },
+            }
+        elif command == "search":
+            value = tuple(
+                m for m in library.media if argument.casefold() in m.title.casefold()
+            )
+        elif command in {"library", "watchlist"}:
+            value = _membership(library, profile, CollectionKind(command))
+        elif command == "history":
+            value = _history(library, profile)
+        elif command == "history/detailed":
+            media_by_id = {media.id: media for media in library.media}
+            ratings_by_media = {
+                rating.media_id: rating
+                for rating in library.ratings
+                if rating.profile_id == profile
+            }
+            value = tuple(
+                ViewingHistoryItem(
+                    viewing,
+                    media_by_id[viewing.media_id],
+                    ratings_by_media.get(viewing.media_id),
+                )
+                for viewing in _history(library, profile)
+            )
+        elif command == "media/list":
+            value = library.media
+        elif command == "requests":
+            media_by_id = {media.id: media for media in library.media}
+            requests = sorted(
+                (
+                    request
+                    for request in library.requests
+                    if request.profile_id == profile
+                ),
+                key=lambda request: (request.created_at, request.id),
+                reverse=True,
+            )
+            value = tuple(
+                RequestHistoryItem(request, media_by_id[request.media_id])
+                for request in requests
+            )
+        elif command == "collection/recent":
+            kind = CollectionKind(argument)
+            media_by_id = {media.id: media for media in library.media}
+            entries = sorted(
+                (
+                    entry
+                    for entry in library.collections
+                    if entry.profile_id == profile and entry.kind is kind
+                ),
+                key=lambda entry: (entry.added_at, entry.id),
+                reverse=True,
+            )
+            value = tuple(
+                RecentCollectionItem(media_by_id[entry.media_id], entry.added_at)
+                for entry in entries
+            )
+        elif command == "details":
+            media = _media(library, argument)
+            value = {
+                "media": media,
+                "rating": next(
+                    (
+                        r
+                        for r in library.ratings
+                        if r.profile_id == profile and r.media_id == media.id
+                    ),
+                    None,
+                ),
+                "progress": next(
+                    (
+                        p
+                        for p in library.tv_progress
+                        if p.profile_id == profile and p.media_id == media.id
+                    ),
+                    None,
+                ),
+                "in_library": any(
+                    entry.profile_id == profile
+                    and entry.media_id == media.id
+                    and entry.kind is CollectionKind.LIBRARY
+                    for entry in library.collections
+                ),
+                "in_watchlist": any(
+                    entry.profile_id == profile
+                    and entry.media_id == media.id
+                    and entry.kind is CollectionKind.WATCHLIST
+                    for entry in library.collections
+                ),
+                "viewings": tuple(
+                    viewing
+                    for viewing in _history(library, profile)
+                    if viewing.media_id == media.id
+                ),
+            }
+        else:
+            raise ValueError("Invalid query")
+        return library.revision, value
+
+    async def async_find_media_by_external_id(
+        self, profile_id: str, media_type: MediaType, namespace: str, value: str
+    ) -> tuple[int, Media | None]:
+        """Find a locally registered title by one provider-neutral reference."""
+        library = await self.async_snapshot(profile_id)
+        if not isinstance(media_type, MediaType):
+            raise ValueError("Invalid media type")
+        if not isinstance(namespace, str) or not namespace.strip():
+            raise ValueError("Invalid external identifier namespace")
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Invalid external identifier value")
+        media = next(
+            (
+                media
+                for media in library.media
+                if media.media_type is media_type
+                and any(
+                    identifier.namespace == namespace and identifier.value == value
+                    for identifier in media.external_ids
+                )
+            ),
+            None,
+        )
+        return library.revision, media
 
     async def async_create_media(
         self,
@@ -402,12 +614,7 @@ class TrackingService:
     ) -> tuple[Media, ...]:
         library = await self._repository.async_load()
         _profile(library, profile_id)
-        ids = {
-            e.media_id
-            for e in library.collections
-            if e.profile_id == profile_id and e.kind is kind
-        }
-        return tuple(media for media in library.media if media.id in ids)
+        return _membership(library, profile_id, kind)
 
     async def async_get_library(self, profile_id: str) -> tuple[Media, ...]:
         return await self._list_membership(profile_id, CollectionKind.LIBRARY)
@@ -418,19 +625,12 @@ class TrackingService:
     async def async_get_viewing_history(self, profile_id: str) -> tuple[Viewing, ...]:
         library = await self._repository.async_load()
         _profile(library, profile_id)
-        return tuple(
-            sorted(
-                (v for v in library.viewings if v.profile_id == profile_id),
-                key=lambda v: (v.watched_at, v.id),
-                reverse=True,
-            )
-        )
+        return _history(library, profile_id)
 
     async def _watched(self, profile_id: str, watched: bool) -> tuple[Media, ...]:
         library = await self._repository.async_load()
         _profile(library, profile_id)
-        ids = {v.media_id for v in library.viewings if v.profile_id == profile_id}
-        return tuple(media for media in library.media if (media.id in ids) == watched)
+        return _watched(library, profile_id, watched)
 
     async def async_get_watched(self, profile_id: str) -> tuple[Media, ...]:
         return await self._watched(profile_id, True)

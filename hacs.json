@@ -1,8 +1,4 @@
 {
   "name": "CineTrack",
-  "homeassistant": "2026.11.4",
-  "render_readme": true,
-  "country": [
-    "NL"
-  ]
+  "homeassistant": "2026.11.4"
 }

@@ -10,19 +10,27 @@ from uuid import UUID, uuid4
 
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.util import json as json_util
 
-from .const import STORAGE_KEY, STORAGE_MINOR_VERSION, STORAGE_VERSION
+from .const import (
+    SIGNAL_LIBRARY_UPDATED,
+    STORAGE_KEY,
+    STORAGE_MINOR_VERSION,
+    STORAGE_VERSION,
+)
 from .models import (
     CollectionEntry,
     CollectionKind,
     ExternalIdentifier,
     Library,
     Media,
+    MediaRequest,
     MediaType,
     Profile,
     Rating,
+    RequestStatus,
     TVProgress,
     Viewing,
     validate_library,
@@ -98,10 +106,18 @@ def _decode(data: Any) -> Library:
                 "viewings",
                 "ratings",
                 "tv_progress",
+                "requests",
             },
         )
         profile = _record(root["default_profile"], {"id", "name"})
-        for key in ("media", "collections", "viewings", "ratings", "tv_progress"):
+        for key in (
+            "media",
+            "collections",
+            "viewings",
+            "ratings",
+            "tv_progress",
+            "requests",
+        ):
             if not isinstance(root[key], list):
                 raise ValueError("Expected record list")
         media = []
@@ -141,7 +157,15 @@ def _decode(data: Any) -> Library:
                     "created_at",
                     "updated_at",
                 },
-                {"notes", "season", "episode"},
+                {
+                    "notes",
+                    "season",
+                    "episode",
+                    "diary_date",
+                    "diary_rating",
+                    "diary_url",
+                    "diary_year",
+                },
             )
             viewings.append(
                 Viewing(
@@ -154,6 +178,10 @@ def _decode(data: Any) -> Library:
                     item.get("notes"),
                     item.get("season"),
                     item.get("episode"),
+                    item.get("diary_date"),
+                    item.get("diary_rating"),
+                    item.get("diary_url"),
+                    item.get("diary_year"),
                 )
             )
         ratings = []
@@ -181,6 +209,37 @@ def _decode(data: Any) -> Library:
                     _timestamp(item["updated_at"]),
                 )
             )
+        requests = []
+        for item in root["requests"]:
+            item = _record(
+                item,
+                {
+                    "id",
+                    "profile_id",
+                    "media_id",
+                    "request_type",
+                    "provider",
+                    "provider_instance",
+                    "external_request_id",
+                    "status",
+                    "created_at",
+                    "updated_at",
+                },
+            )
+            requests.append(
+                MediaRequest(
+                    item["id"],
+                    item["profile_id"],
+                    item["media_id"],
+                    MediaType(item["request_type"]),
+                    item["provider"],
+                    item["provider_instance"],
+                    item["external_request_id"],
+                    RequestStatus(item["status"]),
+                    _timestamp(item["created_at"]),
+                    _timestamp(item["updated_at"]),
+                )
+            )
         library = Library(
             root["revision"],
             Profile(profile["id"], profile["name"]),
@@ -189,6 +248,7 @@ def _decode(data: Any) -> Library:
             tuple(viewings),
             tuple(ratings),
             tuple(progress),
+            tuple(requests),
         )
         validate_library(library)
         return library
@@ -215,12 +275,71 @@ _CURRENT_SCHEMA: SchemaVersion = (STORAGE_VERSION, STORAGE_MINOR_VERSION)
 
 def _migrate_1_1_to_2_1(data: Any) -> dict[str, Any]:
     """Convert the validated profile-only schema to tracking schema 2.1."""
-    return _encode(_decode_legacy(data))
+    encoded = _encode(_decode_legacy(data))
+    encoded.pop("requests")
+    return encoded
+
+
+def _migrate_2_1_to_2_2(data: Any) -> dict[str, Any]:
+    """Add the empty request collection while validating existing records."""
+    root = _record(
+        data,
+        {
+            "revision",
+            "default_profile",
+            "media",
+            "collections",
+            "viewings",
+            "ratings",
+            "tv_progress",
+        },
+    )
+    return _encode(_decode({**root, "requests": []}))
+
+
+def _migrate_2_2_to_2_3(data: Any) -> dict[str, Any]:
+    """Associate existing request observations with no specific server."""
+    root = _record(
+        data,
+        {
+            "revision",
+            "default_profile",
+            "media",
+            "collections",
+            "viewings",
+            "ratings",
+            "tv_progress",
+            "requests",
+        },
+    )
+    requests = []
+    for item in root["requests"]:
+        record = _record(
+            item,
+            {
+                "id",
+                "profile_id",
+                "media_id",
+                "request_type",
+                "provider",
+                "external_request_id",
+                "status",
+                "created_at",
+                "updated_at",
+            },
+        )
+        requests.append({**record, "provider_instance": None})
+    return _encode(_decode({**root, "requests": requests}))
 
 
 _MIGRATIONS: dict[
     SchemaVersion, tuple[SchemaVersion, Callable[[Any], dict[str, Any]]]
-] = {(1, 1): ((2, 1), _migrate_1_1_to_2_1)}
+] = {
+    (1, 1): ((2, 1), _migrate_1_1_to_2_1),
+    (2, 1): ((2, 2), _migrate_2_1_to_2_2),
+    (2, 2): ((2, 3), _migrate_2_2_to_2_3),
+    (2, 3): ((2, 4), lambda data: _encode(_decode(data))),
+}
 
 
 def _migrate(version: SchemaVersion, data: Any) -> Library:
@@ -304,6 +423,7 @@ class LibraryRepository:
         self._store = self._new_store()
         self._library: Library | None = None
         self._healthy = True
+        self._closed = False
 
     def _new_store(self) -> Store[dict[str, Any]]:
         return _LibraryStore(
@@ -337,16 +457,20 @@ class LibraryRepository:
         validate_library(library)
         # HA Store can log write failures without raising; verify a fresh read.
         self._healthy = False
-        await self._store.async_save(_encode(library))
-        if await self._read(self._new_store()) != library:
-            raise StorageError("CineTrack data could not be verified after saving")
-        self._library = library
-        self._healthy = True
+        try:
+            await self._store.async_save(_encode(library))
+            if await self._read(self._new_store()) != library:
+                raise StorageError("CineTrack data could not be verified after saving")
+            self._library = library
+            self._healthy = True
+        finally:
+            if not self._healthy:
+                async_dispatcher_send(self._hass, SIGNAL_LIBRARY_UPDATED, None)
 
     async def async_load(self) -> Library:
         """Load the library or create the initial default profile."""
         async with self._lock:
-            if not self._healthy:
+            if self._closed or not self._healthy:
                 raise StorageError("CineTrack storage requires a reload")
             if self._library is not None:
                 return self._library
@@ -374,7 +498,7 @@ class LibraryRepository:
     ) -> MutationResult[T]:
         """Validate and atomically commit a revision-checked domain change."""
         async with self._lock:
-            if not self._healthy or self._library is None:
+            if self._closed or not self._healthy or self._library is None:
                 raise StorageError("CineTrack storage is not available; reload it")
             current = self._library
             if (
@@ -390,7 +514,13 @@ class LibraryRepository:
                 return MutationResult(value, current.revision, False)
             updated = replace(updated, revision=current.revision + 1)
             await self._persist(updated)
+            async_dispatcher_send(self._hass, SIGNAL_LIBRARY_UPDATED, updated)
             return MutationResult(value, updated.revision, True)
+
+    async def async_close(self) -> None:
+        """Wait for in-flight operations and prevent use after entry unload."""
+        async with self._lock:
+            self._closed = True
 
     async def async_set_profile_name(
         self, name: str, *, expected_revision: int
