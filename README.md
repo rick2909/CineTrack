@@ -136,9 +136,9 @@ scrape streaming services. TMDB watch-provider data is powered by JustWatch,
 and the UI attributes and links to JustWatch. Availability remains advisory
 and may be incomplete.
 
-The panel displays the required TMDB logo and notice, “This product uses the
-TMDB API but is not endorsed or certified by TMDB,” alongside provider-backed
-views. There is no separate About/Credits page.
+The **About & credits** page displays the TMDB logo and required notice,
+“This product uses the TMDB API but is not endorsed or certified by TMDB.”
+Availability views identify JustWatch as the source of streaming data.
 
 ## Jellyseerr requests
 

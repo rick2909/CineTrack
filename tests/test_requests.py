@@ -32,8 +32,6 @@ from custom_components.cinetrack.request_service import RequestService
 from custom_components.cinetrack.storage import LibraryRepository, RevisionConflict
 from custom_components.cinetrack.tracking import TrackingService
 
-pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
-
 _NOW = datetime(2026, 12, 10, 10, 0, tzinfo=UTC)
 
 

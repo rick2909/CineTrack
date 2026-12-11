@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.loader import DATA_CUSTOM_COMPONENTS
 from homeassistant.util.file import WriteError, write_utf8_file_atomic
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     async_test_home_assistant,
 )
@@ -98,7 +98,7 @@ async def test_storage_persists_revision_and_default_profile(
     """A fresh repository reopens the same saved default profile."""
     repository = LibraryRepository(real_hass)
     with patch(
-        "homeassistant.helpers.json.write_utf8_file_atomic",
+        "homeassistant.helpers.storage.write_utf8_file_atomic",
         wraps=write_utf8_file_atomic,
     ) as atomic_writer:
         initial = await repository.async_load()
@@ -125,37 +125,31 @@ async def test_real_store_survives_entry_removal(
     real_hass.data.pop(DATA_CUSTOM_COMPONENTS)
     entry = MockConfigEntry(domain=DOMAIN, data={CONF_TMDB_API_KEY: "first-key"})
     entry.add_to_hass(real_hass)
-    with patch(
-        "homeassistant.components.http.start_http_server_and_save_config",
-        new_callable=AsyncMock,
-    ):
-        assert await real_hass.config_entries.async_setup(entry.entry_id)
-        profile = await entry.runtime_data.async_set_profile_name(
-            "Home", expected_revision=0
-        )
-        service = TrackingService(entry.runtime_data)
-        media = await service.async_create_media(
-            MediaType.MOVIE, "Film", expected_revision=1
-        )
-        await service.async_record_viewing(
-            profile.default_profile.id,
-            media.value.id,
-            datetime(2025, 1, 2, tzinfo=UTC),
-            expected_revision=2,
-        )
-        saved = await entry.runtime_data.async_load()
-        await real_hass.config_entries.async_remove(entry.entry_id)
+    assert await real_hass.config_entries.async_setup(entry.entry_id)
+    profile = await entry.runtime_data.async_set_profile_name(
+        "Home", expected_revision=0
+    )
+    service = TrackingService(entry.runtime_data)
+    media = await service.async_create_media(
+        MediaType.MOVIE, "Film", expected_revision=1
+    )
+    await service.async_record_viewing(
+        profile.default_profile.id,
+        media.value.id,
+        datetime(2025, 1, 2, tzinfo=UTC),
+        expected_revision=2,
+    )
+    saved = await entry.runtime_data.async_load()
+    await real_hass.config_entries.async_remove(entry.entry_id)
 
-        replacement = MockConfigEntry(
-            domain=DOMAIN, data={CONF_TMDB_API_KEY: "second-key"}
-        )
-        replacement.add_to_hass(real_hass)
-        assert await real_hass.config_entries.async_setup(replacement.entry_id)
-        assert await replacement.runtime_data.async_load() == saved
-        contents = (tmp_path / ".storage" / STORAGE_KEY).read_text(encoding="utf-8")
-        assert "first-key" not in contents
-        assert "second-key" not in contents
-        await real_hass.config_entries.async_unload(replacement.entry_id)
+    replacement = MockConfigEntry(domain=DOMAIN, data={CONF_TMDB_API_KEY: "second-key"})
+    replacement.add_to_hass(real_hass)
+    assert await real_hass.config_entries.async_setup(replacement.entry_id)
+    assert await replacement.runtime_data.async_load() == saved
+    contents = (tmp_path / ".storage" / STORAGE_KEY).read_text(encoding="utf-8")
+    assert "first-key" not in contents
+    assert "second-key" not in contents
+    await real_hass.config_entries.async_unload(replacement.entry_id)
 
 
 async def test_tracking_persists_across_repository_reload(
@@ -209,7 +203,7 @@ async def test_version_one_store_is_migrated_without_losing_profile(
         del legacy_store["minor_version"]
     path.write_text(json.dumps(legacy_store), encoding="utf-8")
     with patch(
-        "homeassistant.helpers.json.write_utf8_file_atomic",
+        "homeassistant.helpers.storage.write_utf8_file_atomic",
         wraps=write_utf8_file_atomic,
     ) as writer:
         library = await LibraryRepository(real_hass).async_load()
@@ -247,7 +241,7 @@ async def test_schema_2_1_migration_adds_requests_without_changing_user_data(
     path.write_text(json.dumps(schema_2_1_store), encoding="utf-8")
 
     with patch(
-        "homeassistant.helpers.json.write_utf8_file_atomic",
+        "homeassistant.helpers.storage.write_utf8_file_atomic",
         wraps=write_utf8_file_atomic,
     ) as writer:
         library = await LibraryRepository(real_hass).async_load()
@@ -398,7 +392,7 @@ async def test_migration_steps_run_in_order_before_a_single_save(
             {(0, 1): ((1, 1), first), (1, 1): ((2, 1), second)},
         ),
         patch(
-            "homeassistant.helpers.json.write_utf8_file_atomic",
+            "homeassistant.helpers.storage.write_utf8_file_atomic",
             wraps=write_utf8_file_atomic,
         ) as writer,
     ):
@@ -438,7 +432,10 @@ async def test_cache_cannot_mask_failed_write(
     cached["default_profile"]["name"] = "Changed"
     cached["revision"] = 1
     with (
-        patch("homeassistant.helpers.json.save_json", side_effect=WriteError("failed")),
+        patch(
+            "homeassistant.helpers.storage.write_utf8_file_atomic",
+            side_effect=WriteError("failed"),
+        ),
         patch(
             "homeassistant.helpers.storage.Store.async_load",
             new_callable=AsyncMock,
@@ -590,7 +587,8 @@ async def test_write_failure_is_not_reported_as_success(
     repository = LibraryRepository(real_hass)
     initial = await repository.async_load()
     with patch(
-        "homeassistant.helpers.json.save_json", side_effect=WriteError("disk failure")
+        "homeassistant.helpers.storage.write_utf8_file_atomic",
+        side_effect=WriteError("disk failure"),
     ):
         with pytest.raises(StorageError, match="verified"):
             await repository.async_set_profile_name("Changed", expected_revision=0)

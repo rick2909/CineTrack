@@ -41,7 +41,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: CineTrackConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: CineTrackConfigEntry) -> None:
     """Load local data and register the CineTrack sidebar panel."""
     repository = LibraryRepository(hass)
     await repository.async_load()
@@ -77,7 +77,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: CineTrackConfigEntry) ->
             remove_request_service(hass, entry.entry_id)
             await repository.async_close()
             frontend.async_remove_panel(hass, PANEL_URL)
-    return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: CineTrackConfigEntry) -> bool:

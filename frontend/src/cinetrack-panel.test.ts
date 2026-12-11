@@ -1633,6 +1633,23 @@ describe("CineTrack panel", () => {
     expect(navigationButton?.querySelector("span")?.textContent).toBe("Overview");
   });
 
+  it("provides a dedicated credits page with TMDB and JustWatch attribution", async () => {
+    const panel = await mount();
+    click(panel, "About & credits");
+    await settled(panel);
+
+    const root = panel.shadowRoot!;
+    const credits = root.querySelector<HTMLElement>(".credits-page")!;
+    expect(root.querySelector("h1")?.textContent).toBe("About & credits");
+    expect(credits.querySelector("img")?.alt).toBe("The Movie Database");
+    expect(credits.textContent).toContain(
+      "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    );
+    expect(credits.querySelector('a[href="https://www.justwatch.com/"]')?.textContent)
+      .toBe("JustWatch");
+    expect(root.querySelector(".refresh")).toBeNull();
+  });
+
   it("uses consistent refresh buttons and full-width icon media filters", async () => {
     const panel = await mount();
     const overviewRefresh = panel.shadowRoot?.querySelector<HTMLButtonElement>(".refresh");

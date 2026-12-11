@@ -6,7 +6,7 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.cinetrack.const import (
     CONF_JELLYSEERR_API_KEY,
@@ -35,8 +35,6 @@ from custom_components.cinetrack.models import MediaType
 from custom_components.cinetrack.provider_runtime import get_provider
 from custom_components.cinetrack.storage import LibraryRepository
 from custom_components.cinetrack.tracking import TrackingService
-
-pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
 
 async def test_user_flow_requires_nonempty_key(hass: HomeAssistant) -> None:

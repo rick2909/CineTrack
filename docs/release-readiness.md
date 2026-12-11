@@ -2,7 +2,8 @@
 
 **Status: not ready for public release or catalog submission.** This is an
 audit of the current working tree, not evidence that the default branch, a
-published release, or GitHub Actions has passed validation.
+published release, or GitHub Actions has passed validation. No Home Assistant
+container was updated or restarted during this work.
 
 ## Complete in the working tree
 
@@ -31,9 +32,13 @@ published release, or GitHub Actions has passed validation.
       pushes and pull requests as well as manual dispatch. Python lint/tests
       and frontend tests/type checking/build are configured in CI.
 - [x] Python lint and formatting passed locally. The Python suite passed
-      **156 tests** in an isolated Linux Home Assistant 2025.7.4 container.
-      Frontend tests passed **56 tests** and the production build and
-      TypeScript check passed under Node 26.15.0 and npm 12.2.3.
+      **156 tests** with **5 warnings** using
+      `pytest-homeassistant==2026.11.0` and Home Assistant 2026.11.0 on Python
+      3.14.4 in a temporary Linux/WSL environment. Frontend tests passed
+      **57 tests**; the TypeScript check and both production builds passed
+      using Node 26.15.0 and npm 12.2.3.
+- [x] The panel includes an About & credits page with TMDB's required notice
+      and official approved logo. Availability views attribute JustWatch.
 - [x] A targeted security review found no vulnerabilities in the requested
       areas. Diagnostics return no configuration data, credentials are kept
       in Home Assistant config entries, CSV imports are validated and bounded,
@@ -44,35 +49,36 @@ published release, or GitHub Actions has passed validation.
 
 - [ ] Verify Home Assistant **2026.11.4** on a clean installation and test a
       current supported version: setup, options, unload/reload, sensors,
-      sidebar, cards, themes and provider outages. The existing Python test
-      dependencies instead pin Home Assistant **2025.7.4** and Python 3.13.
-      Migrate the tests and CI to a verified test harness for the declared
-      minimum and appropriate Python version; do not treat the older baseline
-      as proof of compatibility. In this environment the public package index
-      did not provide `homeassistant==2026.11.4` or
-      `pytest-homeassistant==2026.11.4`; verify package availability in the
-      intended CI environment before pinning them.
-- [ ] Confirm the Python suite on the declared minimum.
-      The local Windows Python run failed during fixture setup because
-      `pytest-socket` blocks Windows' event-loop socket pair; the Linux
-      2025.7.4 run passed but does not validate the declared minimum.
+      sidebar, cards, themes and provider outages. The updated test harness
+      pins Home Assistant and `pytest-homeassistant` to **2026.11.0**; its
+      passing suite does not prove compatibility with the declared minimum.
+      The public package index did not provide the exact **2026.11.4**
+      packages when checked. CI uses Python 3.14.2; the local suite ran on
+      Python 3.14.4 under Linux/WSL because the official pytest plugin imports
+      POSIX `fcntl` and cannot start natively on Windows.
 - [ ] Obtain passing, unsuppressed HACS Action and hassfest runs on the actual
-      release commit. Their presence in the repository is not a passing run.
+      release commit. The latest available remote CI run passed at commit
+      `fa4013f`, before these working-tree changes; no HACS run was found for
+      `beta-1`.
 - [ ] Confirm Marketplace and manual installs from a clean release artifact,
       including sidebar and dashboard resources; check browser console,
       accessibility, light/dark/custom themes and mobile layout.
 - [ ] Verify real backup and restore, storage migrations and failure recovery
       with representative non-personal data. Test supported Jellyseerr/Seerr
       versions and reverse proxies; large libraries return complete local lists.
-- [ ] Review TMDB and JustWatch attribution, branding and image-use terms for
-      the intended distribution. Confirm the supplied icon artwork is owned or
-      appropriately licensed and does not use Home Assistant branding.
+- [ ] Confirm the intended use complies with TMDB's non-commercial API terms,
+      whether JustWatch partner-branding requirements apply to CineTrack's
+      TMDB-fed availability, and that supplied icon artwork is owned or
+      appropriately licensed and does not use Home Assistant branding. The
+      required TMDB notice and approved logo are present, but do not resolve
+      those usage and provenance questions.
 - [ ] Align the chosen version in the manifest, frontend package and lockfile,
       changelog and release tag. The existing manifest and package are both
       `0.0.1`; there is currently no published GitHub release.
-- [ ] Ensure all required files, particularly the new `brand/` assets and
-      production bundles, are committed on the release commit. The supplied
-      root-level `brand/` files are untracked originals and were not removed.
+- [ ] Ensure all required files, particularly the `brand/` assets and
+      production bundles, are included in the final release commit. Root and
+      integration brand files are tracked in this repository; the current
+      working-tree changes are not committed.
 
 ## Requires manual action by repository owner
 

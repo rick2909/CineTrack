@@ -2,16 +2,14 @@
 
 from collections.abc import Awaitable, Callable
 
-import pytest
 from aiohttp.test_utils import TestClient
 from homeassistant.components.frontend import DATA_PANELS
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.cinetrack.const import CONF_TMDB_API_KEY, DOMAIN, STORAGE_KEY
 
 
-@pytest.mark.usefixtures("enable_custom_integrations")
 async def test_setup_unload_and_reload(
     hass: HomeAssistant, hass_client: Callable[[], Awaitable[TestClient]]
 ) -> None:
@@ -40,7 +38,6 @@ async def test_setup_unload_and_reload(
     assert "cinetrack-watchlist-card" in await cards.text()
 
 
-@pytest.mark.usefixtures("enable_custom_integrations")
 async def test_dashboard_entry_discovery(hass: HomeAssistant, hass_ws_client) -> None:
     """The dashboard can discover a loaded entry using HA's websocket API."""
     entry = MockConfigEntry(domain=DOMAIN, data={CONF_TMDB_API_KEY: "private-key"})
@@ -58,7 +55,6 @@ async def test_dashboard_entry_discovery(hass: HomeAssistant, hass_ws_client) ->
     assert "private-key" not in str(result)
 
 
-@pytest.mark.usefixtures("enable_custom_integrations")
 async def test_data_survives_removal_and_reinstallation(
     hass: HomeAssistant, hass_storage: dict
 ) -> None:
@@ -83,7 +79,6 @@ async def test_data_survives_removal_and_reinstallation(
     assert "second-key" not in stored
 
 
-@pytest.mark.usefixtures("enable_custom_integrations")
 async def test_invalid_storage_fails_setup_without_reset(
     hass: HomeAssistant, hass_storage: dict
 ) -> None:

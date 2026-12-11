@@ -54,7 +54,8 @@ type Section =
   | "history"
   | "availability"
   | "requests"
-  | "settings";
+  | "settings"
+  | "credits";
 type PanelConfig = { config?: { config_entry_id?: string } };
 type LoadState = "loading" | "ready" | "error" | "offline";
 type DetailState = "loading" | "ready" | "error";
@@ -78,6 +79,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "availability", label: "Where to Watch", icon: "mdi:television-play" },
   { id: "requests", label: "Requests", icon: "mdi:inbox-arrow-down-outline" },
   { id: "settings", label: "Settings", icon: "mdi:cog-outline" },
+  { id: "credits", label: "About & credits", icon: "mdi:information-outline" },
 ];
 
 const placeholders: Partial<Record<Section, { title: string; text: string; icon: string }>> = {
@@ -341,6 +343,12 @@ export class CineTrackPanel extends LitElement {
       .subhead button { background: transparent; border: 0; color: var(--primary-color); }
       .attribution { color: var(--secondary-text-color); font-size: .78rem; margin-top: 28px; }
       .attribution img { display: inline-block; vertical-align: middle; width: 120px; height: auto; margin-right: 7px; }
+      .credits-page { display: grid; gap: 16px; max-width: 760px; }
+      .credit-card { display: grid; justify-items: start; gap: 12px; padding: 20px; border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); background: var(--card-background-color); }
+      .credit-card h2, .credit-card p { margin: 0; }
+      .credit-card p { color: var(--secondary-text-color); line-height: 1.5; }
+      .credit-logo { display: block; width: 180px; max-width: 100%; }
+      .credit-logo img { display: block; width: 100%; height: auto; }
       .availability-list, .history-list { display: grid; gap: 12px; }
       .availability-card { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 10px); background: var(--card-background-color); }
       .availability-title { border: 0; padding: 0; background: transparent; color: var(--primary-color); font: inherit; font-weight: 600; text-align: left; }
@@ -1809,6 +1817,25 @@ export class CineTrackPanel extends LitElement {
     `;
   }
 
+  private renderCredits() {
+    return html`
+      <section class="credits-page" aria-label="CineTrack credits">
+        <article class="credit-card">
+          <h2>Movie and TV data</h2>
+          <a class="credit-logo" href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">
+            <img src=${tmdbLogoUrl} alt="The Movie Database">
+          </a>
+          <p>${tmdbNotice}</p>
+        </article>
+        <article class="credit-card">
+          <h2>Streaming availability</h2>
+          <p>Availability data is provided by JustWatch via TMDB.</p>
+          <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>
+        </article>
+      </section>
+    `;
+  }
+
   private renderContent() {
     if (this.state === "loading") return this.renderState("mdi:loading", "Loading CineTrack", "Connecting to your library.");
     if (this.state === "offline") return this.renderState("mdi:cloud-off-outline", "Connection lost", "Waiting for Home Assistant to reconnect.");
@@ -1820,6 +1847,7 @@ export class CineTrackPanel extends LitElement {
     if (this.section === "history") return this.renderHistory();
     if (this.section === "availability") return this.renderAvailability();
     if (this.section === "requests") return this.renderRequests();
+    if (this.section === "credits") return this.renderCredits();
     const placeholder = placeholders[this.section];
     return placeholder
       ? this.renderState(placeholder.icon, placeholder.title, placeholder.text)
@@ -1841,7 +1869,7 @@ export class CineTrackPanel extends LitElement {
           <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${item.label}</span></button>`)}</div>
         </nav>
         <main>
-          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><h1>${selected.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" ? html`<button type="button" class="refresh refresh-control" aria-label="Refresh" title="Refresh" @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : nothing}</div>` : nothing}
+          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><h1>${selected.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" && this.section !== "credits" ? html`<button type="button" class="refresh refresh-control" aria-label="Refresh" title="Refresh" @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : nothing}</div>` : nothing}
           ${this.notice && !this.selected ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
           ${this.renderContent()}
         </main>

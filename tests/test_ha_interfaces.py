@@ -10,7 +10,7 @@ from homeassistant.auth.models import User
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     async_fire_time_changed,
 )
@@ -43,8 +43,6 @@ from custom_components.cinetrack.models import ExternalIdentifier, MediaType
 from custom_components.cinetrack.provider_runtime import get_provider
 from custom_components.cinetrack.storage import StorageError
 from custom_components.cinetrack.tracking import TrackingService
-
-pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
 
 @pytest.fixture
