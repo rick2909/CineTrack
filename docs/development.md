@@ -23,7 +23,7 @@ custom_components/cinetrack/  Home Assistant integration and production bundles
 frontend/src/                 Lit components and TypeScript source
 tests/                        Python integration and domain tests
 docs/                         Technical and contributor documentation
-.github/workflows/            CI and HACS validation
+.github/workflows/            CI, HACS validation and release workflows
 ```
 
 The integration currently uses Home Assistant Store-based local persistence,
@@ -123,17 +123,41 @@ uncommitted build differences.
 ## Publishing a release
 
 After the release-readiness checklist and CI/HACS checks pass on the intended
-commit, use **Actions → Release → Run workflow** and select the release branch.
+commit, use **Actions → Release → Run workflow** and select `main`.
 The workflow must first exist on the default branch for manual dispatch to be
-available. It publishes immediately, tagging the selected commit with the
+available. It requires successful push runs of both CI and HACS validation on
+the exact selected `main` commit; pull request checks alone do not satisfy this
+requirement. It publishes immediately, tagging the selected commit with the
 exact manifest version and using that version's changelog section as notes.
 Versions with a prerelease suffix, such as `1.0.0-rc-1`, are marked as
 prereleases. The workflow checks that the manifest, frontend package and
-lockfile versions match, and refuses an existing tag. It does not itself run
-or verify CI/HACS checks.
+lockfile versions match, and refuses an existing tag. It verifies existing
+CI/HACS runs but does not run the checks itself.
 
 If publication fails after tag creation, the tag remains; inspect the run and
 the tag before recovering the release. The workflow does not overwrite tags.
+
+## Repository protections
+
+After merging the initial release pull request, create `develop` from `main`.
+Keep `main` as the default branch; use pull requests from `develop` to `main`
+to prepare releases. In GitHub repository settings, protect both branches:
+
+- Require pull requests and the `frontend`, `python`, `validation`, and `hacs`
+  status checks. Configure zero required approvals while there is only one
+  maintainer, and consider independent review when another reviewer is available.
+- Block force pushes and branch deletion. Apply protections to administrators
+  where practical; document and limit any emergency bypass.
+- Enable Dependabot alerts, secret scanning and push protection where available,
+  and private vulnerability reporting. Enable two-factor authentication on
+  maintainer accounts.
+- Use read-only default GitHub Actions token permissions; the release job
+  explicitly requests the write permission it needs. Review third-party
+  actions and pin them to verified commit SHAs where practical.
+
+These are owner-managed GitHub settings, not protections enabled by this file.
+If protecting release tags, allow the release workflow to create new tags while
+preventing updates and deletion; test the rules before publishing.
 
 ## Debugging
 
