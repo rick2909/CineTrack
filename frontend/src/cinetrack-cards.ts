@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import { availabilityCheckSummary, localize, type TranslationKey } from "./localize";
 import {
   availabilityIsStale,
   getAvailability,
@@ -26,13 +27,14 @@ interface Row {
   key: string;
   title: string;
   subtitle: string;
+  subtitleKey?: TranslationKey;
 }
 interface Entry {
   entry_id: string;
   state: string;
 }
 
-const cards: Record<Kind, { tag: string; name: string; description: string }> = {
+const cards: Record<Kind, { tag: string; name: TranslationKey; description: string }> = {
   watchlist: { tag: "cinetrack-watchlist-card", name: "CineTrack Watchlist", description: "Recently added watchlist titles." },
   recent: { tag: "cinetrack-recently-watched-card", name: "CineTrack Recently Watched", description: "Recent viewing sessions, including rewatches." },
   available: { tag: "cinetrack-subscriptions-card", name: "CineTrack Subscriptions", description: "Titles available through configured subscriptions." },
@@ -61,8 +63,9 @@ function validateConfig(config: CardConfig): void {
 }
 
 class CineTrackCardEditor extends LitElement {
-  static properties = { config: { state: true } };
+  static properties = { config: { state: true }, hass: { attribute: false } };
   declare private config?: CardConfig;
+  declare hass?: Hass;
 
   setConfig(config: CardConfig): void {
     validateConfig(config);
@@ -91,18 +94,19 @@ class CineTrackCardEditor extends LitElement {
   protected render() {
     if (!this.config) return nothing;
     const random = this.config.type === `custom:${cards.random.tag}`;
+    const t = (text: TranslationKey) => localize(this.hass, text);
     return html`
-      <label>Title<input .value=${this.config.title ?? ""} maxlength="100"
+      <label>${t("Title")}<input .value=${this.config.title ?? ""} maxlength="100"
         @change=${(event: Event) => this.updateField("title", (event.target as HTMLInputElement).value)}></label>
-      ${!random ? html`<label>Maximum items<input type="number" min="1" max="20" .value=${String(this.config.limit ?? 5)}
+      ${!random ? html`<label>${t("Maximum items")}<input type="number" min="1" max="20" .value=${String(this.config.limit ?? 5)}
         @change=${(event: Event) => this.updateField("limit", (event.target as HTMLInputElement).value)}></label>` : nothing}
-      <label>Media type<select .value=${this.config.media_type ?? "all"}
+      <label>${t("Media type")}<select .value=${this.config.media_type ?? "all"}
         @change=${(event: Event) => this.updateField("media_type", (event.target as HTMLSelectElement).value)}>
-        <option value="all">Movies and TV shows</option><option value="movie">Movies</option><option value="tv">TV shows</option>
+        <option value="all">${t("Movies and TV shows")}</option><option value="movie">${t("Movies")}</option><option value="tv">${t("TV shows")}</option>
       </select></label>
-      ${random ? html`<label>Choose from<select .value=${this.config.source ?? "both"}
+      ${random ? html`<label>${t("Choose from")}<select .value=${this.config.source ?? "both"}
         @change=${(event: Event) => this.updateField("source", (event.target as HTMLSelectElement).value)}>
-        <option value="both">Library and watchlist</option><option value="library">Library</option><option value="watchlist">Watchlist</option>
+        <option value="both">${t("Library and watchlist")}</option><option value="library">${t("Library")}</option><option value="watchlist">${t("Watchlist")}</option>
       </select></label>` : nothing}
     `;
   }
@@ -117,6 +121,8 @@ class CineTrackCard extends LitElement {
   declare private message: string;
   private connection?: object;
   private connected?: boolean;
+  private messageKey?: TranslationKey;
+  private messageSummary?: { checked: number; total: number; failures: number };
   private generation = 0;
   private configChanged = false;
 
@@ -188,6 +194,8 @@ class CineTrackCard extends LitElement {
     if (!hass || !config || !this.isConnected) return;
     this.rows = [];
     this.message = "";
+    this.messageKey = undefined;
+    this.messageSummary = undefined;
     if (!hass.connected) { this.state = "offline"; return; }
     this.state = "loading";
     try {
@@ -200,30 +208,33 @@ class CineTrackCard extends LitElement {
       const profile = overview.profile.id;
       let rows: Row[] = [];
       let message = "";
+      let messageKey: TranslationKey | undefined;
+      let messageSummary: { checked: number; total: number; failures: number } | undefined;
       if (this.kind === "watchlist") {
         const items = await getRecentCollection(hass, entry, profile, "watchlist");
         rows = items.filter((item) => this.matchesFilter(item.media)).map((item) => ({
-          key: item.media.id, title: item.media.title, subtitle: item.media.media_type === "tv" ? "TV show" : "Movie",
+          key: item.media.id, title: item.media.title, subtitle: "", subtitleKey: item.media.media_type === "tv" ? "TV show" : "Movie",
         }));
       } else if (this.kind === "recent") {
         const history = await getDetailedHistory(hass, entry, profile);
         rows = history.filter((item) => this.matchesFilter(item.media)).map((item) => ({
           key: item.viewing.id,
           title: item.media.title,
-          subtitle: `${item.viewing.diary_date ?? new Date(item.viewing.watched_at).toLocaleDateString()}${item.viewing.season !== null ? ` · S${item.viewing.season} E${item.viewing.episode}` : ""}`,
+          subtitle: `${item.viewing.diary_date ?? new Date(item.viewing.watched_at).toLocaleDateString(hass.locale?.language ?? hass.language)}${item.viewing.season !== null ? ` · S${item.viewing.season} E${item.viewing.episode}` : ""}`,
         }));
       } else if (this.kind === "requests") {
         const requests = await getRequests(hass, entry, profile);
         rows = requests.filter((item) => this.matchesFilter(item.media) && ["pending", "approved", "unknown"].includes(item.request.status)).map((item) => ({
           key: item.request.id, title: item.media.title,
-          subtitle: ({ pending: "Pending approval", approved: "Approved · availability not confirmed", unknown: "Outcome not confirmed" } as Record<string, string>)[item.request.status],
+          subtitle: "",
+          subtitleKey: ({ pending: "Pending approval", approved: "Approved · availability not confirmed", unknown: "Outcome not confirmed" } as Record<string, TranslationKey>)[item.request.status],
         }));
-        message = "Last known local request status. Refresh in CineTrack to reconcile with Jellyseerr.";
+        messageKey = "Last known local request status. Refresh in CineTrack to reconcile with Jellyseerr.";
       } else {
         const media = await this.collections(hass, entry, profile, this.kind === "random" ? config.source ?? "both" : "both");
         if (this.kind === "random") {
           const item = media[Math.floor(Math.random() * media.length)];
-          rows = item ? [{ key: item.id, title: item.title, subtitle: item.media_type === "tv" ? "TV show" : "Movie" }] : [];
+          rows = item ? [{ key: item.id, title: item.title, subtitle: "", subtitleKey: item.media_type === "tv" ? "TV show" : "Movie" }] : [];
         } else {
           const eligible = media.filter((item) => item.external_ids.some((id) => id.namespace === "tmdb"));
           const checked = eligible.slice(0, 40);
@@ -244,17 +255,20 @@ class CineTrackCard extends LitElement {
             }));
             rows.push(...batch.filter((item): item is Row => item !== null));
           }
-          message = `Checked ${checked.length} of ${media.length} titles${failures ? `; ${failures} checks failed or expired` : ""}. Results may be incomplete. Streaming data provided by JustWatch via TMDB.`;
+          messageSummary = { checked: checked.length, total: media.length, failures };
         }
       }
       if (generation !== this.generation || !this.isConnected) return;
       this.rows = rows.slice(0, config.limit ?? 5);
+      this.messageKey = messageKey;
+      this.messageSummary = messageSummary;
       this.message = message;
       this.state = "ready";
     } catch {
       if (generation !== this.generation || !this.isConnected) return;
       this.state = "error";
-      this.message = "CineTrack could not be loaded. Check the integration and administrator access.";
+      this.messageKey = "CineTrack could not be loaded. Check the integration and administrator access.";
+      this.message = this.messageKey;
     }
   }
 
@@ -274,18 +288,22 @@ class CineTrackCard extends LitElement {
 
   protected render() {
     if (!this.config) return nothing;
-    const title = this.config.title || cards[this.kind].name;
+    const t = (text: TranslationKey) => localize(this.hass, text);
+    const title = this.config.title || t(cards[this.kind].name);
+    const message = this.messageKey ? t(this.messageKey) : this.messageSummary
+      ? availabilityCheckSummary(this.hass, this.messageSummary.checked, this.messageSummary.total, this.messageSummary.failures)
+      : this.message;
     return html`<ha-card>
       <h2>${title}</h2>
-      ${this.state === "loading" ? html`<p role="status">Loading CineTrack…</p>` : nothing}
-      ${this.state === "offline" ? html`<p role="status">Home Assistant is disconnected.</p>` : nothing}
-      ${this.state === "error" ? html`<p role="alert">${this.message}</p>` : nothing}
+      ${this.state === "loading" ? html`<p role="status">${t("Loading CineTrack…")}</p>` : nothing}
+      ${this.state === "offline" ? html`<p role="status">${t("Home Assistant is disconnected.")}</p>` : nothing}
+      ${this.state === "error" ? html`<p role="alert">${message}</p>` : nothing}
       ${this.state === "ready" ? html`
-        ${this.rows.length ? html`<ul>${this.rows.map((row) => html`<li><strong>${row.title}</strong><span class="subtitle">${row.subtitle}</span></li>`)}</ul>` : html`<p>${this.kind === "available" ? "No confirmed subscription matches to show." : "No matching titles to show."}</p>`}
-        ${this.message ? html`<p>${this.message}</p>` : nothing}
-        ${this.kind === "available" ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database"></a> · This product uses the TMDB API but is not endorsed or certified by TMDB. Powered by <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.</p>` : nothing}
+        ${this.rows.length ? html`<ul>${this.rows.map((row) => html`<li><strong>${row.title}</strong><span class="subtitle">${row.subtitleKey ? t(row.subtitleKey) : row.subtitle}</span></li>`)}</ul>` : html`<p>${t(this.kind === "available" ? "No confirmed subscription matches to show." : "No matching titles to show.")}</p>`}
+        ${message ? html`<p>${message}</p>` : nothing}
+        ${this.kind === "available" ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database"></a> · ${t("This product uses the TMDB API but is not endorsed or certified by TMDB.")} ${t("Powered by")} <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.</p>` : nothing}
       ` : nothing}
-      <div class="actions"><a href="/cinetrack">Open CineTrack</a><button type="button" @click=${this.load}>${this.kind === "random" ? "Choose again" : "Refresh"}</button></div>
+      <div class="actions"><a href="/cinetrack">${t("Open CineTrack")}</a><button type="button" @click=${this.load}>${t(this.kind === "random" ? "Choose again" : "Refresh")}</button></div>
     </ha-card>`;
   }
 }

@@ -1,6 +1,7 @@
 export interface Hass {
   connected: boolean;
   connection: object;
+  language?: string;
   locale?: {
     language: string;
     date_format: "language" | "system" | "DMY" | "MDY" | "YMD";
@@ -327,6 +328,7 @@ export async function searchMetadata(
     media_type: mediaType,
     query: queryText,
     page,
+    ...(hass.language ? { language: hass.language } : {}),
   });
   return result.metadata;
 }
@@ -351,6 +353,7 @@ export async function getMetadata(
     config_entry_id: entryId,
     media_type: mediaType,
     external_id: externalId,
+    ...(hass.language ? { language: hass.language } : {}),
   });
   return result.metadata;
 }

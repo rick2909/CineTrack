@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { cardSurfaceStyles } from "./theme";
 import type { Hass, Media } from "./client";
+import { localize, localizeFormat, type TranslationKey } from "./localize";
 
 interface Candidate {
   id: string;
@@ -72,7 +73,7 @@ export class CineTrackLetterboxdImport extends LitElement {
     input.value = "";
     if (!file || !this.hass || !this.entryId || !this.profileId) return;
     if (file.size > 1_000_000) {
-      this.message = "The file must be at most 1 MB.";
+      this.message = localize(this.hass, "The file must be at most 1 MB.");
       return;
     }
     this.busy = true;
@@ -87,7 +88,7 @@ export class CineTrackLetterboxdImport extends LitElement {
       this.csv = csv;
       this.preview = preview;
     } catch {
-      this.message = "Could not read the diary CSV. Check the format, dates, ratings and 500-row limit.";
+      this.message = localize(this.hass, "Could not read the diary CSV. Check the format, dates, ratings and 500-row limit.");
     } finally {
       this.busy = false;
     }
@@ -101,10 +102,10 @@ export class CineTrackLetterboxdImport extends LitElement {
       .filter((select) => select.value !== "skip")
       .map((select) => ({ index: Number(select.name), media_id: select.value }));
     if (!selections.length) {
-      this.message = "Choose at least one entry to import.";
+      this.message = localize(this.hass, "Choose at least one entry to import.");
       return;
     }
-    if (!window.confirm(`Import ${selections.length} selected diary entries into CineTrack?`)) return;
+    if (!window.confirm(localizeFormat(this.hass, "Import {count} selected diary entries into CineTrack?", { count: selections.length }))) return;
     this.busy = true;
     this.message = "";
     try {
@@ -118,40 +119,41 @@ export class CineTrackLetterboxdImport extends LitElement {
       });
       this.csv = "";
       this.preview = undefined;
-      this.message = `Imported ${result.count} viewing sessions. Personal ratings were not changed.`;
+      this.message = localizeFormat(this.hass, "Imported {count} viewing sessions. Personal ratings were not changed.", { count: result.count });
       this.dispatchEvent(new CustomEvent("diary-imported", {
         detail: { count: result.count },
         bubbles: true,
         composed: true,
       }));
     } catch {
-      this.message = "Import failed: the library may have changed or a selected viewing already exists. Select the file again to refresh the preview.";
+      this.message = localize(this.hass, "Import failed: the library may have changed or a selected viewing already exists. Select the file again to refresh the preview.");
     } finally {
       this.busy = false;
     }
   }
 
   protected render() {
+    const t = (text: TranslationKey) => localize(this.hass, text);
     return html`<section>
-      <h2>Import Letterboxd diary</h2>
-      <p>Choose your exported diary.csv. Review each match before importing; skipped rows are not changed. Imported ratings are kept with the viewing and never overwrite your personal rating.</p>
-      <label>Diary CSV<input type="file" accept=".csv,text/csv" ?disabled=${this.busy} @change=${this.selectFile}></label>
+      <h2>${t("Import Letterboxd diary")}</h2>
+      <p>${t("Choose your exported diary.csv. Review each match before importing; skipped rows are not changed. Imported ratings are kept with the viewing and never overwrite your personal rating.")}</p>
+      <label>${t("Diary CSV")}<input type="file" accept=".csv,text/csv" ?disabled=${this.busy} @change=${this.selectFile}></label>
       ${this.message ? html`<p role="status">${this.message}</p>` : nothing}
       ${this.preview ? html`<form @submit=${this.importRows}>
-        <p>Choose an existing movie or create a new one. Titles and years are hints, not verified matches. Entries on a date with an existing viewing are rejected to prevent duplicates.</p>
+        <p>${t("Choose an existing movie or create a new one. Titles and years are hints, not verified matches. Entries on a date with an existing viewing are rejected to prevent duplicates.")}</p>
         ${this.preview.rows.map((row) => {
           const candidates = new Map(row.candidates.map((candidate) => [candidate.id, candidate]));
           return html`<div class="row">
             <strong>${row.title}${row.year ? ` (${row.year})` : ""}</strong>
-            <p>${row.watched_date}${row.rating !== null ? ` · Diary rating ${row.rating / 2} / 5` : ""}</p>
-            <label>Import as<select name=${String(row.index)} ?disabled=${this.busy}>
-              <option value="skip">Skip</option>
-              <option value="new" ?disabled=${row.candidates.length > 0}>Create a new movie${row.candidates.length ? " · review the possible matches" : ""}</option>
-              ${this.preview!.media.map((media) => html`<option value=${media.id} ?disabled=${candidates.get(media.id)?.duplicate ?? false}>${media.title}${candidates.has(media.id) ? " · possible match" : ""}${candidates.get(media.id)?.duplicate ? " · already viewed on this date" : ""}</option>`)}
+            <p>${row.watched_date}${row.rating !== null ? ` · ${t("Diary rating")} ${row.rating / 2} / 5` : ""}</p>
+            <label>${t("Import as")}<select name=${String(row.index)} ?disabled=${this.busy}>
+              <option value="skip">${t("Skip")}</option>
+              <option value="new" ?disabled=${row.candidates.length > 0}>${t("Create a new movie")}${row.candidates.length ? ` · ${t("review the possible matches")}` : ""}</option>
+              ${this.preview!.media.map((media) => html`<option value=${media.id} ?disabled=${candidates.get(media.id)?.duplicate ?? false}>${media.title}${candidates.has(media.id) ? ` · ${t("possible match")}` : ""}${candidates.get(media.id)?.duplicate ? ` · ${t("already viewed on this date")}` : ""}</option>`)}
             </select></label>
           </div>`;
         })}
-        <button type="submit" ?disabled=${this.busy}>Confirm selected imports</button>
+        <button type="submit" ?disabled=${this.busy}>${t("Confirm selected imports")}</button>
       </form>` : nothing}
     </section>`;
   }

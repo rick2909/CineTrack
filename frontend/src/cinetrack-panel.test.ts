@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CineTrackPanel } from "./cinetrack-panel";
-import { availabilityIsStale, dateTimeLocal, formatHassDateTime } from "./client";
+import { availabilityIsStale, dateTimeLocal, formatHassDateTime, getMetadata, searchMetadata } from "./client";
 import type { AvailabilityDetails, Hass, Media, MetadataDetails, ViewingHistoryItem } from "./client";
 import { CineTrackLetterboxdImport } from "./letterboxd-import";
 import { CineTrackMediaDetail } from "./media-detail";
@@ -201,6 +201,103 @@ describe("CineTrack panel", () => {
     document.body.replaceChildren();
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  it("translates navigation and overview when the HA language changes", async () => {
+    const hass = makeHass();
+    const panel = await mount({ ...hass, language: "nl" });
+    expect(panel.shadowRoot?.querySelector(".nav-items")?.textContent).toContain("Mijn bibliotheek");
+    expect(panel.shadowRoot?.querySelector("h1")?.textContent).toBe("Overzicht");
+    expect(panel.shadowRoot?.textContent).toContain("Recent bekeken");
+    panel.hass = { ...hass, language: "en" };
+    await panel.updateComplete;
+    expect(panel.shadowRoot?.querySelector("h1")?.textContent).toBe("Overview");
+  });
+
+  it("translates collection, discovery, detail and history controls", async () => {
+    const hass = { ...makeHass(), language: "nl" };
+    const panel = await mount(hass);
+    click(panel, "Mijn bibliotheek");
+    await settled(panel);
+    expect(panel.shadowRoot?.textContent).toContain("Doorzoek deze verzameling");
+    const tile = panel.shadowRoot!.querySelector<CineTrackMediaTile>("cinetrack-media-tile")!;
+    await tile.updateComplete;
+    expect(tile.shadowRoot?.querySelector("button")?.getAttribute("aria-label")).toBe("Details bekijken voor A film");
+    click(panel, "Ontdekken");
+    await settled(panel);
+    expect(panel.shadowRoot?.textContent).toContain("Zoek films en series");
+    click(panel, "Geschiedenis");
+    await settled(panel);
+    const importer = panel.shadowRoot!.querySelector<CineTrackLetterboxdImport>("cinetrack-letterboxd-import")!;
+    await importer.updateComplete;
+    expect(importer.shadowRoot?.textContent).toContain("Letterboxd-dagboek importeren");
+
+    const detail = document.createElement("cinetrack-media-detail") as CineTrackMediaDetail;
+    detail.hass = hass;
+    detail.media = { media_type: "movie", title: "Test", overview: "", release_date: null, poster_path: null };
+    detail.local = { ...localDetails, revision: 1 };
+    document.body.append(detail);
+    await detail.updateComplete;
+    expect(detail.shadowRoot?.textContent).toContain("Aan kijklijst toevoegen");
+    expect(detail.shadowRoot?.textContent).toContain("Kijkbeurt vastleggen");
+    detail.hass = { ...hass, language: "en" };
+    await detail.updateComplete;
+    expect(detail.shadowRoot?.textContent).toContain("Add to watchlist");
+  });
+
+  it("requests metadata in the current HA language, retaining the server default without one", async () => {
+    const hass = makeHass();
+    await searchMetadata({ ...hass, language: "nl" }, "entry", "movie", "Film");
+    expect(hass.callWS).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/metadata/search", language: "nl",
+    }));
+    await getMetadata({ ...hass, language: "nl-NL" }, "entry", "movie", "42");
+    expect(hass.callWS).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/metadata/details", language: "nl-NL",
+    }));
+    await getMetadata(hass, "entry", "movie", "42");
+    expect(vi.mocked(hass.callWS).mock.lastCall?.[0]).not.toHaveProperty("language");
+  });
+
+  it("uses Dutch in the quick-log dialog and its validation message", async () => {
+    const dialog = document.createElement("cinetrack-quick-log") as CineTrackQuickLog;
+    dialog.hass = { ...makeHass(), language: "nl" };
+    dialog.media = { media_type: "tv", title: "Test", overview: "", release_date: null, poster_path: null };
+    document.body.append(dialog);
+    await dialog.updateComplete;
+    expect(dialog.shadowRoot?.textContent).toContain("Kijkbeurt opslaan");
+    const season = dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="season"]')!;
+    const episode = dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="episode"]')!;
+    season.value = "1";
+    const report = vi.spyOn(episode, "reportValidity").mockReturnValue(false);
+    const validity = vi.spyOn(episode, "setCustomValidity");
+    dialog.shadowRoot!.querySelector<HTMLFormElement>("form")!.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+    expect(report).toHaveBeenCalled();
+    expect(validity).toHaveBeenCalledWith("Vul zowel seizoen als aflevering in, of laat beide leeg.");
+  });
+
+  it("refreshes discovery results when the Home Assistant language changes", async () => {
+    const hass = { ...makeHass(), language: "nl" };
+    const panel = await mount(hass);
+    click(panel, "Ontdekken");
+    await settled(panel);
+    const input = panel.shadowRoot!.querySelector<HTMLInputElement>("#discover-search")!;
+    input.value = "Film";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    panel.shadowRoot!.querySelector<HTMLFormElement>("form.search-form")!.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+    await settled(panel);
+    expect(hass.callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/metadata/search", query: "Film", language: "nl",
+    }));
+    panel.hass = { ...hass, language: "en" };
+    await settled(panel);
+    expect(hass.callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/metadata/search", query: "Film", language: "en",
+    }));
   });
 
   it("marks invalid and expired availability timestamps as stale", () => {
@@ -664,7 +761,8 @@ describe("CineTrack panel", () => {
       }
       return responseFor(message);
     });
-    const panel = await mount(makeHass(callWS));
+    const hass = makeHass(callWS);
+    const panel = await mount(hass);
     const tile = await searchResult(panel);
     expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/jellyseerr/status")).toHaveLength(0);
     tile.shadowRoot!.querySelector(".search-card")!.dispatchEvent(new Event("pointerenter"));
@@ -673,6 +771,10 @@ describe("CineTrack panel", () => {
     const request = tile.shadowRoot!.querySelector<HTMLButtonElement>(".request")!;
     expect(request.classList.contains("marked")).toBe(true);
     expect(request.getAttribute("title")).toContain("pending");
+    panel.hass = { ...hass, language: "nl" };
+    await settled(panel);
+    await tile.updateComplete;
+    expect(tile.shadowRoot!.querySelector<HTMLButtonElement>(".request")!.getAttribute("title")).toContain("wacht op goedkeuring");
     request.click();
     await settled(panel);
     expect(panel.shadowRoot?.querySelector("cinetrack-media-detail")).not.toBeNull();
