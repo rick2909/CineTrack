@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { dateTimeLocal, formatHassDateTime, letterboxdLink, localMediaCard, type Hass, type ViewingHistoryItem } from "./client";
 import { cardSurfaceStyles } from "./theme";
+import { localize, type TranslationKey } from "./localize";
 import "./row-poster";
 
 export class CineTrackViewingRow extends LitElement {
@@ -63,21 +64,22 @@ export class CineTrackViewingRow extends LitElement {
   protected render() {
     if (!this.item) return nothing;
     const { viewing, media, rating } = this.item;
+    const t = (text: TranslationKey) => localize(this.hass, text);
     return html`<article>
       <cinetrack-row-poster .mediaType=${media.media_type} .posterPath=${this.posterPath}></cinetrack-row-poster>
       <div>
         <button class="title" @click=${() => this.emit("open-media", { media: localMediaCard(media) })}>${media.title}</button>
-        <div class="meta">${media.media_type === "movie" ? "Movie" : "TV show"} · ${this.lastLogged ? "Last logged" : "Logged"}: ${viewing.diary_date ? `Letterboxd diary date ${formatHassDateTime(this.hass, viewing.diary_date, true)}${viewing.updated_at !== viewing.created_at ? ` · Updated viewing: ${formatHassDateTime(this.hass, viewing.watched_at)}` : ""}` : formatHassDateTime(this.hass, viewing.watched_at)}${viewing.season !== null ? ` · Season ${viewing.season}, episode ${viewing.episode}` : ""}${rating ? ` · Personal rating ${rating.value / 2} / 5` : ""}${viewing.diary_rating != null ? ` · Diary rating ${viewing.diary_rating / 2} / 5` : ""}</div>
-        ${media.media_type === "movie" ? html`<a href=${letterboxdLink(media.title, viewing.diary_url)} target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:open-in-new"></ha-icon>Open Letterboxd to log manually</a>` : nothing}
+        <div class="meta">${t(media.media_type === "movie" ? "Movie" : "TV show")} · ${t(this.lastLogged ? "Last logged" : "Logged")}: ${viewing.diary_date ? `${t("Letterboxd diary date")} ${formatHassDateTime(this.hass, viewing.diary_date, true)}${viewing.updated_at !== viewing.created_at ? ` · ${t("Updated viewing")}: ${formatHassDateTime(this.hass, viewing.watched_at)}` : ""}` : formatHassDateTime(this.hass, viewing.watched_at)}${viewing.season !== null ? ` · ${t("Season")} ${viewing.season}, ${t("Episode").toLowerCase()} ${viewing.episode}` : ""}${rating ? ` · ${t("Personal rating")} ${rating.value / 2} / 5` : ""}${viewing.diary_rating != null ? ` · ${t("Diary rating")} ${viewing.diary_rating / 2} / 5` : ""}</div>
+        ${media.media_type === "movie" ? html`<a href=${letterboxdLink(media.title, viewing.diary_url)} target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:open-in-new"></ha-icon>${t("Open Letterboxd to log manually")}</a>` : nothing}
       </div>
       <div class="actions">
-        <button class="action" type="button" aria-label="Edit viewing of ${media.title}" title="Edit viewing" ?disabled=${this.busy} @click=${() => { this.editing = !this.editing; }}><ha-icon icon="mdi:pencil-outline"></ha-icon></button>
-        <button class="action" type="button" aria-label="Remove viewing of ${media.title}" title="Remove viewing" ?disabled=${this.busy} @click=${() => this.emit("remove-viewing", { viewingId: viewing.id })}><ha-icon icon="mdi:delete-outline"></ha-icon></button>
+        <button class="action" type="button" aria-label="${t("Edit viewing of")} ${media.title}" title=${t("Edit viewing")} ?disabled=${this.busy} @click=${() => { this.editing = !this.editing; }}><ha-icon icon="mdi:pencil-outline"></ha-icon></button>
+        <button class="action" type="button" aria-label="${t("Remove viewing of")} ${media.title}" title=${t("Remove viewing")} ?disabled=${this.busy} @click=${() => this.emit("remove-viewing", { viewingId: viewing.id })}><ha-icon icon="mdi:delete-outline"></ha-icon></button>
       </div>
       ${this.editing ? html`<form @submit=${this.save}>
-        <label>Watched at<input name="watched_at" type="datetime-local" required .value=${dateTimeLocal(viewing.watched_at)}></label>
-        <button class="action" type="submit" ?disabled=${this.busy}>Save</button>
-        <button class="action" type="button" @click=${() => { this.editing = false; }}>Cancel</button>
+        <label>${t("Watched at")}<input name="watched_at" type="datetime-local" required .value=${dateTimeLocal(viewing.watched_at)}></label>
+        <button class="action" type="submit" ?disabled=${this.busy}>${t("Save")}</button>
+        <button class="action" type="button" @click=${() => { this.editing = false; }}>${t("Cancel")}</button>
       </form>` : nothing}
     </article>`;
   }

@@ -40,8 +40,7 @@ body:
     id: suggested
     attributes:
       label: Suggested translated text
-    validations:
-      required: true
+      description: Optional for a new language request; include a suggestion if you are correcting specific text.
   - type: input
     id: location
     attributes:

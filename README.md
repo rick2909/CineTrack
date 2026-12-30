@@ -24,6 +24,16 @@ Your personal library and viewing history are stored locally in Home Assistant. 
 
 The CineTrack sidebar is the main interface. Dashboard cards are optional additions.
 
+### Language
+
+CineTrack follows the language selected in Home Assistant. The integration,
+sidebar and dashboard cards support English and Dutch; unsupported languages
+fall back to English. Home Assistant's custom-card picker uses static English
+names and descriptions; card configuration errors may also be in English.
+TMDB searches and details request the selected
+language, but provider translations may not always be available. Existing
+local titles and custom card titles are not changed.
+
 ## Screenshots
 
 ### CineTrack

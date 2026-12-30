@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import { localize, localizeFormat, type TranslationKey } from "./localize";
 import { cardSurfaceStyles, themeStyles } from "./theme";
 import {
   availabilityIsStale,
@@ -70,7 +71,7 @@ type AvailabilityCheck =
   | { state: "error" }
   | { state: "ready"; availability: AvailabilityDetails };
 
-const navigation: { id: Section; label: string; icon: string }[] = [
+const navigation: { id: Section; label: TranslationKey; icon: string }[] = [
   { id: "overview", label: "Overview", icon: "mdi:view-dashboard-outline" },
   { id: "discover", label: "Discover", icon: "mdi:compass-outline" },
   { id: "library", label: "My Library", icon: "mdi:movie-open-outline" },
@@ -82,7 +83,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "credits", label: "About & credits", icon: "mdi:information-outline" },
 ];
 
-const placeholders: Partial<Record<Section, { title: string; text: string; icon: string }>> = {
+const placeholders: Partial<Record<Section, { title: TranslationKey; text: TranslationKey; icon: string }>> = {
   availability: {
     title: "Find where to watch",
     text: "Streaming availability is not available yet.",
@@ -225,6 +226,7 @@ export class CineTrackPanel extends LitElement {
   private availabilityServerCheckIds = new Map<string, number>();
   private connection?: Hass["connection"];
   private connected?: boolean;
+  private metadataLanguage?: string;
   private entryId?: string;
   private profileId?: string;
 
@@ -397,6 +399,9 @@ export class CineTrackPanel extends LitElement {
     const connection = this.hass?.connection;
     const connected = this.hass?.connected;
     const entryId = this.panel?.config?.config_entry_id;
+    const metadataLanguage = this.hass?.language;
+    const languageChanged = this.metadataLanguage !== metadataLanguage;
+    this.metadataLanguage = metadataLanguage;
     if (
       connection !== this.connection ||
       connected !== this.connected ||
@@ -414,6 +419,14 @@ export class CineTrackPanel extends LitElement {
           void this.search();
         }
       });
+    } else if (languageChanged && this.hass && entryId && this.state === "ready") {
+      if (this.selected) {
+        void this.openMedia(this.selected);
+      } else if (this.section === "discover" && this.discoverQuery.trim()) {
+        void this.search();
+      } else if (this.section === "overview") {
+        void this.loadSuggestions(this.hass, entryId, this.history);
+      }
     }
   }
 
@@ -499,7 +512,7 @@ export class CineTrackPanel extends LitElement {
     } catch {
       if (requestId !== this.requestId || !this.isConnected) return;
       if (silent && this.hass?.connected) {
-        this.notice = `${this.notice ? `${this.notice} ` : ""}Could not refresh CineTrack data. Try refreshing again.`;
+        this.notice = `${this.notice ? `${this.notice} ` : ""}${localize(this.hass, "Could not refresh CineTrack data. Try refreshing again.")}`;
       } else {
         this.state = this.hass?.connected ? "error" : "offline";
       }
@@ -517,11 +530,11 @@ export class CineTrackPanel extends LitElement {
     }
     try {
       const details = await getMetadata(hass, entryId, latest.media_type, tmdb.value);
-      if (this.section === "overview" && this.isConnected) {
+      if (this.section === "overview" && this.isConnected && hass.language === this.hass?.language) {
         this.suggestions = details.recommendations;
       }
     } catch {
-      this.suggestions = [];
+      if (hass.language === this.hass?.language) this.suggestions = [];
     }
   }
 
@@ -689,7 +702,7 @@ export class CineTrackPanel extends LitElement {
       }> = external
         ? getAvailability(hass, entryId, media.media_type, external.value)
             .then((availability) => ({ availability }))
-            .catch(() => ({ error: "Availability could not be checked. Try refreshing." }))
+            .catch(() => ({ error: localize(this.hass, "Availability could not be checked. Try refreshing.") }))
         : Promise.resolve({});
       const jellyseerrPromise: Promise<{
         status?: JellyseerrStatus;
@@ -699,7 +712,7 @@ export class CineTrackPanel extends LitElement {
             hass, entryId, profileId, media.media_type, external.value,
           )
             .then((status) => ({ status }))
-            .catch(() => ({ error: "Jellyseerr is unavailable. Local CineTrack tracking is unaffected." }))
+            .catch(() => ({ error: localize(this.hass, "Jellyseerr is unavailable. Local CineTrack tracking is unaffected.") }))
         : Promise.resolve({});
       const [local, metadata, availabilityResult, jellyseerrResult] = await Promise.all([
         localPromise, metadataPromise, availabilityPromise, jellyseerrPromise,
@@ -725,7 +738,7 @@ export class CineTrackPanel extends LitElement {
       }
       this.detailState = "ready";
       if (external && !metadata) {
-        this.notice = "TMDB details are unavailable. Your local tracking data is still available.";
+        this.notice = localize(this.hass, "TMDB details are unavailable. Your local tracking data is still available.");
       }
     } catch {
       if (requestId !== this.detailRequestId || !this.isConnected) return;
@@ -791,7 +804,7 @@ export class CineTrackPanel extends LitElement {
       this.searchState = "ready";
     } catch {
       if (requestId !== this.searchRequestId || !this.isConnected) return;
-      this.searchError = "TMDB search failed. Check your connection and try again.";
+      this.searchError = localize(this.hass, "TMDB search failed. Check your connection and try again.");
       this.searchState = "error";
     }
   }
@@ -813,8 +826,8 @@ export class CineTrackPanel extends LitElement {
       this.jellyseerrSearchResults = result.items;
       this.jellyseerrSearchState = result.configured ? "ready" : "unconfigured";
     } catch {
-      this.jellyseerrSearchError =
-        "Jellyseerr could not be reached. Check the URL and API key in CineTrack configuration.";
+      this.jellyseerrSearchError = localize(this.hass,
+        "Jellyseerr could not be reached. Check the URL and API key in CineTrack configuration.");
       this.jellyseerrSearchState = "error";
     }
   }
@@ -826,14 +839,14 @@ export class CineTrackPanel extends LitElement {
     this.busy = true;
     try {
       const result = await refreshRequest(hass, entryId, this.profileId, requestId);
-      this.notice = result.removed
+      this.notice = localize(this.hass, result.removed
         ? "The deleted Jellyseerr request was removed from CineTrack."
-        : "Jellyseerr request status refreshed.";
+        : "Jellyseerr request status refreshed.");
       this.requestCheckGeneration++;
       this.requestChecks = {};
       await this.loadWorkspace(true);
     } catch {
-      this.notice = "Could not confirm the request status. Check Jellyseerr before retrying.";
+      this.notice = localize(this.hass, "Could not confirm the request status. Check Jellyseerr before retrying.");
     } finally {
       this.busy = false;
     }
@@ -844,16 +857,16 @@ export class CineTrackPanel extends LitElement {
     const entryId = this.panel?.config?.config_entry_id;
     const profileId = this.profileId;
     if (!hass || !entryId || !profileId || !this.overview || this.busy) return;
-    if (!window.confirm(`Cancel the request for ${item.media.title} in Jellyseerr and remove its CineTrack record? This may affect other users.`)) return;
+    if (!window.confirm(localizeFormat(this.hass, "Cancel the request for {title} in Jellyseerr and remove its CineTrack record? This may affect other users.", { title: item.media.title }))) return;
     this.busy = true;
     try {
       await removeRequest(hass, entryId, profileId, this.overview.revision, item.request.id);
-      this.notice = "The request was removed from Jellyseerr and CineTrack.";
+      this.notice = localize(this.hass, "The request was removed from Jellyseerr and CineTrack.");
       this.requestCheckGeneration++;
       this.requestChecks = {};
       await this.loadWorkspace(true);
     } catch {
-      this.notice = "Could not confirm request removal. Refresh its status or check Jellyseerr before trying again.";
+      this.notice = localize(this.hass, "Could not confirm request removal. Refresh its status or check Jellyseerr before trying again.");
     } finally {
       this.busy = false;
     }
@@ -883,6 +896,17 @@ export class CineTrackPanel extends LitElement {
       )));
   }
 
+  private requestStatusLabel(status: string): string {
+    const labels: Record<string, TranslationKey> = {
+      pending: "pending", approved: "approved", declined: "declined",
+      available: "available", failed: "failed", unknown: "unknown",
+      "partially available": "partially available", "being added": "being added",
+      "pending in media server": "pending in media server",
+    };
+    const key = labels[status];
+    return key ? localize(this.hass, key) : status;
+  }
+
   private requestInfo(media: MediaCard): { label: string; uncertain: boolean } | undefined {
     const check = this.requestChecks[this.mediaKey(media)];
     const local = this.requests.find((item) =>
@@ -910,9 +934,9 @@ export class CineTrackPanel extends LitElement {
       lastKnown = Boolean(status);
     }
     if (status && !["declined", "failed"].includes(status)) {
-      return { label: `${lastKnown ? "Last CineTrack request" : "Jellyseerr"}: ${status}`, uncertain: status === "unknown" };
+      return { label: `${lastKnown ? localize(this.hass, "Last CineTrack request") : "Jellyseerr"}: ${this.requestStatusLabel(status)}`, uncertain: status === "unknown" };
     }
-    if (check === "error") return { label: "Jellyseerr status unavailable", uncertain: true };
+    if (check === "error") return { label: localize(this.hass, "Jellyseerr status unavailable"), uncertain: true };
     return undefined;
   }
 
@@ -943,7 +967,7 @@ export class CineTrackPanel extends LitElement {
     } catch {
       if (generation !== this.requestCheckGeneration || !this.isConnected) return;
       this.requestChecks = { ...this.requestChecks, [key]: "error" };
-      this.notice = "Could not check or reconcile Jellyseerr status. Local tracking is unaffected.";
+      this.notice = localize(this.hass, "Could not check or reconcile Jellyseerr status. Local tracking is unaffected.");
     }
   }
 
@@ -968,7 +992,7 @@ export class CineTrackPanel extends LitElement {
     const entryId = this.panel?.config?.config_entry_id;
     const profileId = this.profileId;
     if (!hass || !entryId || !profileId || !hass.connected) {
-      this.notice = "Home Assistant is disconnected. Reconnect and try again.";
+      this.notice = localize(this.hass, "Home Assistant is disconnected. Reconnect and try again.");
       return;
     }
     this.busy = true;
@@ -983,7 +1007,7 @@ export class CineTrackPanel extends LitElement {
         if (!media.external_id) throw new Error("Missing TMDB reference");
         const status = await getJellyseerrStatus(hass, entryId, profileId, media.media_type, media.external_id);
         if (!status.configured) {
-          this.notice = "Jellyseerr is not configured. Configure it in CineTrack options to request titles.";
+          this.notice = localize(this.hass, "Jellyseerr is not configured. Configure it in CineTrack options to request titles.");
           return;
         }
       }
@@ -1002,15 +1026,15 @@ export class CineTrackPanel extends LitElement {
         await mutate(hass, existing ? "collection/remove" : "watchlist/add", entryId, profileId, target.revision, {
           media_id: target.mediaId, ...(existing ? { kind: "watchlist" } : {}),
         });
-        this.notice = existing ? `${media.title} was removed from your watchlist.` : `${media.title} is on your watchlist.`;
+        this.notice = localizeFormat(this.hass, existing ? "{title} was removed from your watchlist." : "{title} is on your watchlist.", { title: media.title });
         shouldCelebrate = true;
       } else {
         requestAttempted = true;
         const result = await createRequest(hass, entryId, profileId, target.revision, target.mediaId);
         const status = result.value?.status ?? "unknown";
         this.notice = status === "unknown"
-          ? "The request outcome is unknown. Check Requests and refresh its status before trying again."
-          : `Jellyseerr request status for ${media.title}: ${status}.`;
+          ? localize(this.hass, "The request outcome is unknown. Check Requests and refresh its status before trying again.")
+          : localizeFormat(this.hass, "Jellyseerr request status for {title}: {status}.", { title: media.title, status: this.requestStatusLabel(status) });
         shouldCelebrate = ["pending", "approved", "available"].includes(status);
       }
       this.requestCheckGeneration++;
@@ -1018,11 +1042,11 @@ export class CineTrackPanel extends LitElement {
       await this.loadWorkspace(true);
       if (shouldCelebrate) this.celebrateQuickAction(media, action);
     } catch {
-      this.notice = action === "request"
+      this.notice = localize(this.hass, action === "request"
         ? requestAttempted
           ? "Could not confirm the Jellyseerr request. Check Requests and refresh its status before retrying."
           : "Jellyseerr could not be reached or the title could not be prepared. No request was submitted."
-        : "Could not update your watchlist. Refresh and try again.";
+        : "Could not update your watchlist. Refresh and try again.");
     } finally {
       this.busy = false;
     }
@@ -1052,23 +1076,23 @@ export class CineTrackPanel extends LitElement {
       });
       saved = true;
       this.quickLogResult = "saved";
-      this.quickLogMessage = "Viewing saved in CineTrack.";
+      this.quickLogMessage = localize(this.hass, "Viewing saved in CineTrack.");
       if (detail.rating !== undefined) {
         await mutate(hass, local.rating ? "rating/update" : "rating/set", entryId, profileId, viewing.revision, {
           media_id: target.mediaId, value: detail.rating,
         });
-        this.quickLogMessage = "Viewing and personal rating saved in CineTrack.";
+        this.quickLogMessage = localize(this.hass, "Viewing and personal rating saved in CineTrack.");
       }
       await this.loadWorkspace();
     } catch {
       if (saved) {
-        this.quickLogMessage = "The viewing was saved, but the rating could not be confirmed. Check your personal rating before changing it again.";
+        this.quickLogMessage = localize(this.hass, "The viewing was saved, but the rating could not be confirmed. Check your personal rating before changing it again.");
         await this.loadWorkspace();
       } else if (attempted) {
         this.quickLogResult = "uncertain";
-        this.quickLogMessage = "The viewing could not be confirmed. Check History before trying again to avoid a duplicate.";
+        this.quickLogMessage = localize(this.hass, "The viewing could not be confirmed. Check History before trying again to avoid a duplicate.");
       } else {
-        this.quickLogMessage = "Could not prepare this title for logging. Check the connection and try again.";
+        this.quickLogMessage = localize(this.hass, "Could not prepare this title for logging. Check the connection and try again.");
       }
     } finally {
       this.busy = false;
@@ -1090,14 +1114,14 @@ export class CineTrackPanel extends LitElement {
       this.busy = true;
       try {
         const result = await refreshRequest(hass, entryId, this.profileId, requestId);
-        const message = result.removed
+        const message = localize(this.hass, result.removed
           ? "The deleted Jellyseerr request was removed from CineTrack."
-          : "Jellyseerr request status refreshed.";
+          : "Jellyseerr request status refreshed.");
         await this.loadWorkspace();
         if (this.selected) await this.openMedia(this.selected);
         this.notice = message;
       } catch {
-        this.notice = "Could not confirm the request status. Do not retry until Jellyseerr has been checked.";
+        this.notice = localize(this.hass, "Could not confirm the request status. Do not retry until Jellyseerr has been checked.");
       } finally {
         this.busy = false;
       }
@@ -1106,14 +1130,15 @@ export class CineTrackPanel extends LitElement {
     if (
       detail.action === "collection" &&
       detail.present === false &&
-      !window.confirm(
-        `Remove ${this.selected.title} from your ${detail.kind}? Viewing history and ratings will remain.`,
-      )
+      !window.confirm(localizeFormat(this.hass,
+        "Remove {title} from your {kind}? Viewing history and ratings will remain.",
+        { title: this.selected.title, kind: detail.kind === "library" || detail.kind === "watchlist" ? localize(this.hass, detail.kind) : String(detail.kind) },
+      ))
     ) return;
     if (detail.action === "remove-viewing" &&
-      !window.confirm("Remove this viewing session? This cannot be undone.")) return;
+      !window.confirm(localize(this.hass, "Remove this viewing session? This cannot be undone."))) return;
     if (detail.action === "rating" && detail.value === 0 &&
-      !window.confirm("Remove your personal rating?")) return;
+      !window.confirm(localize(this.hass, "Remove your personal rating?"))) return;
 
     const hass = this.hass;
     const entryId = this.panel?.config?.config_entry_id;
@@ -1143,8 +1168,8 @@ export class CineTrackPanel extends LitElement {
         );
         const status = result.value?.status ?? "unknown";
         this.notice = status === "unknown"
-          ? "The request outcome is unknown. Refresh its status before trying again."
-          : `Jellyseerr request status: ${status}.`;
+          ? localize(this.hass, "The request outcome is unknown. Refresh its status before trying again.")
+          : localizeFormat(this.hass, "Jellyseerr request status: {status}.", { status: this.requestStatusLabel(status) });
       } else if (detail.action === "rating") {
         const local = this.localDetails;
         if (!local) throw new Error("Missing local media");
@@ -1193,15 +1218,15 @@ export class CineTrackPanel extends LitElement {
           { viewing_id: detail.viewingId },
         );
       }
-      this.notice = detail.action === "record-viewing" && this.selected?.media_type === "movie"
+      this.notice = localize(this.hass, detail.action === "record-viewing" && this.selected?.media_type === "movie"
         ? "Viewing saved in CineTrack. To log it on Letterboxd, use the Letterboxd link and complete the entry there."
-        : "Your changes have been saved.";
+        : "Your changes have been saved.");
       await this.loadWorkspace();
       if (this.selected) await this.openMedia(this.selected);
     } catch {
-      this.notice = detail.action === "request"
+      this.notice = localize(this.hass, detail.action === "request"
         ? "Could not confirm the Jellyseerr request. Refresh request status before retrying."
-        : "Could not save your change. Your data may have changed; refresh and try again.";
+        : "Could not save your change. Your data may have changed; refresh and try again.");
     } finally {
       this.busy = false;
     }
@@ -1264,7 +1289,7 @@ export class CineTrackPanel extends LitElement {
       this.selectedAvailabilityState = "ready";
     } catch {
       if (requestId !== this.detailRequestId || !this.isConnected) return;
-      this.selectedAvailabilityError = "Availability could not be refreshed. Try again later.";
+      this.selectedAvailabilityError = localize(this.hass, "Availability could not be refreshed. Try again later.");
       this.selectedAvailabilityState = "error";
     }
   }
@@ -1376,7 +1401,7 @@ export class CineTrackPanel extends LitElement {
   private async onHistoryRemove(event: Event): Promise<void> {
     const detail = (event as CustomEvent<{ viewingId: string }>).detail;
     if (!detail?.viewingId || !this.overview || !this.profileId) return;
-    if (!window.confirm("Remove this viewing session? This cannot be undone.")) return;
+    if (!window.confirm(localize(this.hass, "Remove this viewing session? This cannot be undone."))) return;
     const hass = this.hass;
     const entryId = this.panel?.config?.config_entry_id;
     if (!hass || !entryId || this.historyBusy) return;
@@ -1387,10 +1412,10 @@ export class CineTrackPanel extends LitElement {
         hass, "viewing/remove", entryId, this.profileId, this.overview.revision,
         { viewing_id: detail.viewingId },
       );
-      this.notice = "Viewing session removed.";
+      this.notice = localize(this.hass, "Viewing session removed.");
       await this.loadWorkspace();
     } catch {
-      this.notice = "Could not remove the viewing. Refresh and try again.";
+      this.notice = localize(this.hass, "Could not remove the viewing. Refresh and try again.");
     } finally {
       this.historyBusy = false;
     }
@@ -1409,10 +1434,10 @@ export class CineTrackPanel extends LitElement {
         hass, "viewing/update", entryId, this.profileId, this.overview.revision,
         { viewing_id: detail.viewingId, watched_at: detail.watchedAt },
       );
-      this.notice = "Viewing session updated.";
+      this.notice = localize(this.hass, "Viewing session updated.");
       await this.loadWorkspace();
     } catch {
-      this.notice = "Could not update the viewing. Refresh and try again.";
+      this.notice = localize(this.hass, "Could not update the viewing. Refresh and try again.");
     } finally {
       this.historyBusy = false;
     }
@@ -1448,14 +1473,14 @@ export class CineTrackPanel extends LitElement {
   }
 
   private statusFor(media: Media): string {
-    if (this.section === "watchlist") return "Watchlist";
+    if (this.section === "watchlist") return localize(this.hass, "Watchlist");
     if (media.media_type === "tv") {
       return this.history.some(
         (entry) => entry.media.id === media.id &&
           entry.viewing.season === null && entry.viewing.episode === null,
-      ) ? "Watched" : this.history.some((entry) => entry.media.id === media.id) ? "Episode logged" : "Unstarted";
+      ) ? localize(this.hass, "Watched") : localize(this.hass, this.history.some((entry) => entry.media.id === media.id) ? "Episode logged" : "Unstarted");
     }
-    return this.history.some((entry) => entry.media.id === media.id) ? "Watched" : "Unwatched";
+    return localize(this.hass, this.history.some((entry) => entry.media.id === media.id) ? "Watched" : "Unwatched");
   }
 
   private cardFromSummary(summary: MetadataPage["items"][number]): MediaCard {
@@ -1466,85 +1491,88 @@ export class CineTrackPanel extends LitElement {
     return html`<div class="state" role="status">
       <div class="state-icon"><ha-icon icon=${icon}></ha-icon></div>
       <div><h2>${title}</h2><p class="muted">${text}</p></div>
-      ${retry ? html`<button class="retry" @click=${this.refresh}>Try again</button>` : nothing}
+      ${retry ? html`<button class="retry" @click=${this.refresh}>${localize(this.hass, "Try again")}</button>` : nothing}
     </div>`;
   }
 
   private renderOverview() {
     if (!this.overview) return nothing;
+    const t = (text: TranslationKey) => localize(this.hass, text);
     const counts = this.overview.counts;
     const stats = [
-      { label: "In your library", value: counts.library, icon: "mdi:movie-open-outline" },
-      { label: "On your watchlist", value: counts.watchlist, icon: "mdi:bookmark-outline" },
-      { label: "Titles watched", value: counts.watched, icon: "mdi:check-circle-outline" },
-      { label: "Viewing sessions", value: counts.viewings, icon: "mdi:history" },
+      { label: t("In your library"), value: counts.library, icon: "mdi:movie-open-outline" },
+      { label: t("On your watchlist"), value: counts.watchlist, icon: "mdi:bookmark-outline" },
+      { label: t("Titles watched"), value: counts.watched, icon: "mdi:check-circle-outline" },
+      { label: t("Viewing sessions"), value: counts.viewings, icon: "mdi:history" },
     ];
     const watched = this.history.slice(0, 5);
     return html`
       <div class="summary">${stats.map((stat) => html`<div class="stat"><ha-icon icon=${stat.icon}></ha-icon><strong>${stat.value}</strong><span>${stat.label}</span></div>`)}</div>
-      <div class="subhead"><h2>Recently watched</h2><button @click=${() => this.navigate("history")}>All history</button></div>
-      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${entry.viewing.diary_date ?? new Date(entry.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your viewing history will show up here after your first viewing.</div>`}
-      <div class="subhead"><h2>Watchlist highlights</h2><button @click=${() => this.navigate("watchlist")}>View watchlist</button></div>
-      ${this.recentWatchlist.length ? html`<div class="rail">${this.recentWatchlist.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your watchlist is empty. Search for a title in Discover to add one.</div>`}
-      <div class="subhead"><h2>Recently added</h2><button @click=${() => this.navigate("library")}>Open library</button></div>
-      ${this.recentLibrary.length ? html`<div class="rail">${this.recentLibrary.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your library is empty. Add a title from Discover to get started.</div>`}
-      ${this.suggestions.length ? html`<div class="subhead"><h2>Suggested for you</h2></div><div class="rail">${this.suggestions.slice(0, 6).map((summary) => html`<cinetrack-media-tile .media=${this.cardFromSummary(summary)} .posterOnly=${true} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : nothing}
-      ${this.suggestions.length || this.overviewMedia().some((media) => media.external_ids.some((id) => id.namespace === "tmdb")) ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${tmdbNotice} Poster images load from TMDB's image host and may disclose your IP address to it.</p>` : nothing}
+      <div class="subhead"><h2>${t("Recently watched")}</h2><button @click=${() => this.navigate("history")}>${t("All history")}</button></div>
+      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${entry.viewing.diary_date ?? new Date(entry.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your viewing history will show up here after your first viewing.")}</div>`}
+      <div class="subhead"><h2>${t("Watchlist highlights")}</h2><button @click=${() => this.navigate("watchlist")}>${t("View watchlist")}</button></div>
+      ${this.recentWatchlist.length ? html`<div class="rail">${this.recentWatchlist.slice(0, 5).map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your watchlist is empty. Search for a title in Discover to add one.")}</div>`}
+      <div class="subhead"><h2>${t("Recently added")}</h2><button @click=${() => this.navigate("library")}>${t("Open library")}</button></div>
+      ${this.recentLibrary.length ? html`<div class="rail">${this.recentLibrary.slice(0, 5).map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your library is empty. Add a title from Discover to get started.")}</div>`}
+      ${this.suggestions.length ? html`<div class="subhead"><h2>${t("Suggested for you")}</h2></div><div class="rail">${this.suggestions.slice(0, 6).map((summary) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.cardFromSummary(summary)} .posterOnly=${true} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : nothing}
+      ${this.suggestions.length || this.overviewMedia().some((media) => media.external_ids.some((id) => id.namespace === "tmdb")) ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${t(tmdbNotice)} ${t("Poster images load from TMDB's image host and may disclose your IP address to it.")}</p>` : nothing}
     `;
   }
 
   private renderCollection() {
     const items = this.filteredMedia();
+    const t = (text: TranslationKey) => localize(this.hass, text);
     return html`
       <div class="toolbar collection-toolbar">
         <form class="discover-search collection-search" @submit=${(event: SubmitEvent) => event.preventDefault()}>
-          <label for="collection-search">Search this collection</label>
+          <label for="collection-search">${t("Search this collection")}</label>
           <div class="search-field">
             <input id="collection-search" type="search" .value=${this.filterQuery}
               @input=${(event: InputEvent) => { this.filterQuery = (event.target as HTMLInputElement).value; }}
-              placeholder="Search by title">
-            ${this.filterQuery ? html`<button type="button" aria-label="Clear search" title="Clear search"
+              placeholder=${t("Search by title")}>
+            ${this.filterQuery ? html`<button type="button" aria-label=${t("Clear search")} title=${t("Clear search")}
               @click=${() => { this.filterQuery = ""; this.shadowRoot?.querySelector<HTMLInputElement>("#collection-search")?.focus(); }}><ha-icon icon="mdi:close"></ha-icon></button>` : nothing}
-            <button type="submit" aria-label="Search collection" title="Search collection"><ha-icon icon="mdi:magnify"></ha-icon></button>
+            <button type="submit" aria-label=${t("Search collection")} title=${t("Search collection")}><ha-icon icon="mdi:magnify"></ha-icon></button>
           </div>
         </form>
-        <button type="button" class="action collection-refresh refresh-control" aria-label="Refresh collection" title="Refresh collection"
+        <button type="button" class="action collection-refresh refresh-control" aria-label=${t("Refresh collection")} title=${t("Refresh collection")}
           ?disabled=${this.collectionRefreshBusy} @click=${this.refreshCollection}><ha-icon icon="mdi:refresh"></ha-icon></button>
-        <label>Type<select .value=${this.filterType} @change=${(event: Event) => { this.filterType = (event.target as HTMLSelectElement).value as "all" | MediaType; }}><option value="all">All titles</option><option value="movie">Movies</option><option value="tv">TV shows</option></select></label>
-        ${this.section === "library" ? html`<label>Viewing status<select .value=${this.filterStatus} @change=${(event: Event) => { this.filterStatus = (event.target as HTMLSelectElement).value as "all" | "watched" | "unwatched"; }}><option value="all">All</option><option value="watched">Watched</option><option value="unwatched">Unwatched</option></select></label>` : nothing}
-        <label>Sort<select .value=${this.sortOrder} @change=${(event: Event) => { this.sortOrder = (event.target as HTMLSelectElement).value as SortOrder; }}><option value="recent">Recently added</option><option value="title">Title</option><option value="type">Media type</option></select></label>
+        <label>${t("Type")}<select .value=${this.filterType} @change=${(event: Event) => { this.filterType = (event.target as HTMLSelectElement).value as "all" | MediaType; }}><option value="all">${t("All titles")}</option><option value="movie">${t("Movies")}</option><option value="tv">${t("TV shows")}</option></select></label>
+        ${this.section === "library" ? html`<label>${t("Viewing status")}<select .value=${this.filterStatus} @change=${(event: Event) => { this.filterStatus = (event.target as HTMLSelectElement).value as "all" | "watched" | "unwatched"; }}><option value="all">${t("All")}</option><option value="watched">${t("Watched")}</option><option value="unwatched">${t("Unwatched")}</option></select></label>` : nothing}
+        <label>${t("Sort")}<select .value=${this.sortOrder} @change=${(event: Event) => { this.sortOrder = (event.target as HTMLSelectElement).value as SortOrder; }}><option value="recent">${t("Recently added")}</option><option value="title">${t("Title")}</option><option value="type">${t("Media type")}</option></select></label>
       </div>
-      ${items.length ? html`<div class="media-grid">${items.map((media) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(media)} .posterOnly=${true} status=${this.statusFor(media)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${this.collectionItems().length ? "No titles match these filters." : this.section === "library" ? "Your library is empty. Find a movie or show in Discover." : "Your watchlist is empty. Find a movie or show in Discover."}</div>`}
+      ${items.length ? html`<div class="media-grid">${items.map((media) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(media)} .posterOnly=${true} status=${this.statusFor(media)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t(this.collectionItems().length ? "No titles match these filters." : this.section === "library" ? "Your library is empty. Find a movie or show in Discover." : "Your watchlist is empty. Find a movie or show in Discover.")}</div>`}
     `;
   }
 
   private renderDiscover() {
+    const t = (text: TranslationKey) => localize(this.hass, text);
     return html`
       <form class="search-form discover-form" @submit=${(event: SubmitEvent) => this.search(event)}>
         <div class="discover-search">
-          <label for="discover-search">Search movies and shows</label>
+          <label for="discover-search">${t("Search movies and shows")}</label>
           <div class="search-field">
             <input id="discover-search" type="search" maxlength="500" .value=${this.discoverQuery}
               @input=${(event: InputEvent) => this.updateSearchQuery((event.target as HTMLInputElement).value, event.isComposing)}
               @compositionend=${(event: CompositionEvent) => this.updateSearchQuery((event.target as HTMLInputElement).value)}
-              placeholder="Search by title">
-            ${this.discoverQuery ? html`<button type="button" aria-label="Clear search" title="Clear search"
+              placeholder=${t("Search by title")}>
+            ${this.discoverQuery ? html`<button type="button" aria-label=${t("Clear search")} title=${t("Clear search")}
               @click=${() => { this.updateSearchQuery(""); this.shadowRoot?.querySelector<HTMLInputElement>("#discover-search")?.focus(); }}><ha-icon icon="mdi:close"></ha-icon></button>` : nothing}
-            <button type="submit" aria-label="Search" title="Search"><ha-icon icon="mdi:magnify"></ha-icon></button>
+            <button type="submit" aria-label=${t("Search")} title=${t("Search")}><ha-icon icon="mdi:magnify"></ha-icon></button>
           </div>
         </div>
-        <button type="button" class="action discover-refresh refresh-control" aria-label="Refresh search and library" title="Refresh search and library" @click=${this.refreshDiscover}><ha-icon icon="mdi:refresh"></ha-icon></button>
-        <div class="search-type" role="group" aria-label="Media type">
-          <button type="button" aria-pressed=${this.discoverType === "movie"} @click=${() => this.changeDiscoverType("movie")}><ha-icon icon="mdi:movie-open-outline" aria-hidden="true"></ha-icon>Movies</button>
-          <button type="button" aria-pressed=${this.discoverType === "tv"} @click=${() => this.changeDiscoverType("tv")}><ha-icon icon="mdi:television" aria-hidden="true"></ha-icon>TV shows</button>
+        <button type="button" class="action discover-refresh refresh-control" aria-label=${t("Refresh search and library")} title=${t("Refresh search and library")} @click=${this.refreshDiscover}><ha-icon icon="mdi:refresh"></ha-icon></button>
+        <div class="search-type" role="group" aria-label=${t("Media type")}>
+          <button type="button" aria-pressed=${this.discoverType === "movie"} @click=${() => this.changeDiscoverType("movie")}><ha-icon icon="mdi:movie-open-outline" aria-hidden="true"></ha-icon>${t("Movies")}</button>
+          <button type="button" aria-pressed=${this.discoverType === "tv"} @click=${() => this.changeDiscoverType("tv")}><ha-icon icon="mdi:television" aria-hidden="true"></ha-icon>${t("TV shows")}</button>
         </div>
       </form>
-      ${this.searchState === "loading" ? this.renderState("mdi:loading", "Searching TMDB", "Looking for matching titles.") : nothing}
-      ${this.searchState === "error" ? html`<div class="empty error" role="alert">${this.searchError}<button class="retry" @click=${() => this.search()}>Try again</button></div>` : nothing}
+      ${this.searchState === "loading" ? this.renderState("mdi:loading", t("Searching TMDB"), t("Looking for matching titles.")) : nothing}
+      ${this.searchState === "error" ? html`<div class="empty error" role="alert">${this.searchError}<button class="retry" @click=${() => this.search()}>${t("Try again")}</button></div>` : nothing}
       ${this.searchState === "ready" && this.searchResults?.items.length
         ? html`<div class="media-grid discover-grid">${this.searchResults.items.map((item) => {
             const media = this.cardFromSummary(item);
-            return html`<cinetrack-media-tile .media=${media} .quickActions=${true}
+            return html`<cinetrack-media-tile .hass=${this.hass} .media=${media} .quickActions=${true}
               .preview=${this.previewKey === this.mediaKey(media)} .busy=${this.busy}
               .inWatchlist=${this.watchlist.some((local) => this.matchesMedia(local, media))}
               .upcoming=${this.isUpcoming(media)} .requestInfo=${this.requestInfo(media)}
@@ -1554,10 +1582,10 @@ export class CineTrackPanel extends LitElement {
               @quick-action=${this.handleQuickAction}
               @select-media=${this.onSelectMedia}></cinetrack-media-tile>`;
           })}</div>
-          <div class="pagination"><button class="action" ?disabled=${this.searchPage <= 1} @click=${() => this.search(undefined, this.searchPage - 1)}>Previous</button><span>Page ${this.searchResults.page} of ${this.searchResults.total_pages}</span><button class="action" ?disabled=${this.searchPage >= this.searchResults.total_pages} @click=${() => this.search(undefined, this.searchPage + 1)}>Next</button></div>` : nothing}
-      ${this.searchState === "ready" && !this.searchResults?.items.length ? html`<div class="empty">No results found. Try another title.</div>` : nothing}
-      ${this.searchState === "idle" ? html`<div class="empty">Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.</div>` : nothing}
-      <p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${tmdbNotice} Poster images load from TMDB's image host and may disclose your IP address to it.</p>
+          <div class="pagination"><button class="action" ?disabled=${this.searchPage <= 1} @click=${() => this.search(undefined, this.searchPage - 1)}>${t("Previous")}</button><span>${t("Page")} ${this.searchResults.page} ${t("of")} ${this.searchResults.total_pages}</span><button class="action" ?disabled=${this.searchPage >= this.searchResults.total_pages} @click=${() => this.search(undefined, this.searchPage + 1)}>${t("Next")}</button></div>` : nothing}
+      ${this.searchState === "ready" && !this.searchResults?.items.length ? html`<div class="empty">${t("No results found. Try another title.")}</div>` : nothing}
+      ${this.searchState === "idle" ? html`<div class="empty">${t("Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.")}</div>` : nothing}
+      <p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${t(tmdbNotice)} ${t("Poster images load from TMDB's image host and may disclose your IP address to it.")}</p>
     `;
   }
 
@@ -1567,7 +1595,7 @@ export class CineTrackPanel extends LitElement {
       <cinetrack-letterboxd-import .hass=${this.hass}
         .entryId=${this.entryId} .profileId=${this.profileId}
         @diary-imported=${(event: CustomEvent<{ count: number }>) => {
-          this.notice = `Imported ${event.detail.count} viewing sessions. Personal ratings were not changed.`;
+          this.notice = localizeFormat(this.hass, "Imported {count} viewing sessions. Personal ratings were not changed.", { count: event.detail.count });
           void this.loadWorkspace();
         }}></cinetrack-letterboxd-import>
       ${this.history.length
@@ -1578,41 +1606,42 @@ export class CineTrackPanel extends LitElement {
             .posterPath=${this.collectionArtwork[item.media.id]} .lastLogged=${lastLogged}
             .busy=${this.historyBusy} @open-media=${this.onSelectMedia} @remove-viewing=${this.onHistoryRemove} @edit-viewing=${this.onHistoryEdit}></cinetrack-viewing-row>`;
         })}</div>`
-        : html`<div class="empty">No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.</div>`}
+        : html`<div class="empty">${localize(this.hass, "No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.")}</div>`}
       ${this.renderPosterAttribution(this.history.map((item) => item.media))}
     `;
   }
 
   private renderPosterAttribution(items: Media[]) {
     return items.some((media) => media.external_ids.some((id) => id.namespace === "tmdb"))
-      ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${tmdbNotice} Poster images load from TMDB's image host and may disclose your IP address to it.</p>`
+      ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${localize(this.hass, tmdbNotice)} ${localize(this.hass, "Poster images load from TMDB's image host and may disclose your IP address to it.")}</p>`
       : nothing;
   }
 
   private renderRequests() {
-    const stateLabel = (status: RequestHistoryItem["request"]["status"]): string => ({
+    const t = (text: TranslationKey) => localize(this.hass, text);
+    const stateLabel = (status: RequestHistoryItem["request"]["status"]): string => t(({
       pending: "Pending approval",
       approved: "Approved · not yet available",
       declined: "Declined",
       available: "Available",
       failed: "Failed",
       unknown: "Outcome not confirmed",
-    })[status];
+    } as const)[status]);
     return html`
       <section class="request-search">
-        <h2>Search Jellyseerr</h2>
-        <p class="muted">Search Jellyseerr's catalog and see whether a title is already in your media server library.</p>
+        <h2>${t("Search Jellyseerr")}</h2>
+        <p class="muted">${t("Search Jellyseerr's catalog and see whether a title is already in your media server library.")}</p>
         <form class="search-form" @submit=${(event: SubmitEvent) => this.searchJellyseerrCatalog(event)}>
-          <label>Search movies and TV shows
+          <label>${t("Search movies and TV shows")}
             <input type="search" required maxlength="200" .value=${this.jellyseerrQuery}
               @input=${(event: InputEvent) => { this.jellyseerrQuery = (event.target as HTMLInputElement).value; }}>
           </label>
           <button type="submit" class="action" ?disabled=${this.jellyseerrSearchState === "loading"}>
-            ${this.jellyseerrSearchState === "loading" ? "Searching…" : "Search Jellyseerr"}
+            ${t(this.jellyseerrSearchState === "loading" ? "Searching…" : "Search Jellyseerr")}
           </button>
         </form>
         ${this.jellyseerrSearchState === "unconfigured"
-          ? html`<p class="empty">Jellyseerr is optional and is not configured. Set it up in Settings › Devices & services › CineTrack › Configure.</p>`
+          ? html`<p class="empty">${t("Jellyseerr is optional and is not configured. Set it up in Settings › Devices & services › CineTrack › Configure.")}</p>`
           : nothing}
         ${this.jellyseerrSearchState === "error"
           ? html`<p class="empty error" role="alert">${this.jellyseerrSearchError}</p>`
@@ -1620,15 +1649,16 @@ export class CineTrackPanel extends LitElement {
         ${this.jellyseerrSearchState === "ready" && this.jellyseerrSearchResults.length
           ? html`<div class="media-grid">${this.jellyseerrSearchResults.map((item) => {
             const status = item.library_status === "available"
-              ? "Available in library"
+              ? t("Available in library")
               : item.library_status === "partially_available"
-                ? "Partially available"
+                ? t("Partially available")
                 : item.library_status === "processing"
-                  ? "Being added"
+                  ? t("Being added")
                   : item.request_status
-                    ? `Request ${item.request_status}`
-                    : "Not in library";
+                    ? `${t("Request")} ${this.requestStatusLabel(item.request_status)}`
+                    : t("Not in library");
             return html`<cinetrack-media-tile
+              .hass=${this.hass}
               .media=${{
                 media_type: item.media_type,
                 title: item.title,
@@ -1642,10 +1672,10 @@ export class CineTrackPanel extends LitElement {
             ></cinetrack-media-tile>`;
           })}</div>`
           : this.jellyseerrSearchState === "ready"
-            ? html`<p class="empty">No Jellyseerr results found.</p>`
+            ? html`<p class="empty">${t("No Jellyseerr results found.")}</p>`
             : nothing}
       </section>
-      <div class="subhead"><h2>Your requests</h2></div>
+      <div class="subhead"><h2>${t("Your requests")}</h2></div>
       ${this.requests.length
         ? html`<div class="availability-list">${this.requests.map((item) => html`
           <article class="availability-card">
@@ -1654,35 +1684,35 @@ export class CineTrackPanel extends LitElement {
               <button class="availability-title" @click=${() => this.openMedia(localMediaCard(item.media))}>
                 ${item.media.title}
               </button>
-              <p>${item.request.request_type === "movie" ? "Movie" : "TV show"} · ${stateLabel(item.request.status)}</p>
-              <p>Created ${formatHassDateTime(this.hass, item.request.created_at)}</p>
+              <p>${t(item.request.request_type === "movie" ? "Movie" : "TV show")} · ${stateLabel(item.request.status)}</p>
+              <p>${t("Created")} ${formatHassDateTime(this.hass, item.request.created_at)}</p>
             </div>
             <div class="request-actions">
-              <button class="action refresh-control" aria-label="Refresh request for ${item.media.title}" title="Refresh request" ?disabled=${this.busy}
+              <button class="action refresh-control" aria-label="${t("Refresh request for")} ${item.media.title}" title=${t("Refresh request")} ?disabled=${this.busy}
                 @click=${() => this.refreshRequestStatus(item.request.id)}><ha-icon icon="mdi:refresh"></ha-icon></button>
-              <button class="action" aria-label="Delete request for ${item.media.title}" title="Delete request" ?disabled=${this.busy}
+              <button class="action" aria-label="${t("Delete request for")} ${item.media.title}" title=${t("Delete request")} ?disabled=${this.busy}
                 @click=${() => this.deleteRequest(item)}><ha-icon icon="mdi:delete-outline"></ha-icon></button>
             </div>
           </article>
         `)}</div>`
-        : html`<p class="empty">No CineTrack requests yet. Search Jellyseerr or request a title from its detail page.</p>`}
+        : html`<p class="empty">${t("No CineTrack requests yet. Search Jellyseerr or request a title from its detail page.")}</p>`}
       ${this.renderPosterAttribution(this.requests.map((item) => item.media))}
     `;
   }
 
   private availabilitySummary(media: Media, check?: AvailabilityCheck): string {
-    if (!media.external_ids.some((id) => id.namespace === "tmdb")) return "No TMDB reference";
-    if (!check) return "Availability not yet checked";
-    if (check.state === "loading") return "Checking availability…";
-    if (check.state === "error") return "Could not check availability";
+    if (!media.external_ids.some((id) => id.namespace === "tmdb")) return localize(this.hass, "No TMDB reference");
+    if (!check) return localize(this.hass, "Availability not yet checked");
+    if (check.state === "loading") return localize(this.hass, "Checking availability…");
+    if (check.state === "error") return localize(this.hass, "Could not check availability");
     if (availabilityIsStale(check.availability)) {
-      return `Last checked ${formatHassDateTime(this.hass, check.availability.fetched_at)}; refresh to confirm`;
+      return localizeFormat(this.hass, "Last checked {date}; refresh to confirm", { date: formatHassDateTime(this.hass, check.availability.fetched_at) });
     }
     const providers = check.availability.providers;
     if (providers.some((provider) => provider.included_in_subscription)) {
-      return `Available through your subscription in ${check.availability.region}`;
+      return localizeFormat(this.hass, "Available through your subscription in {region}", { region: check.availability.region });
     }
-    return `No matching subscriptions in ${check.availability.region}`;
+    return localizeFormat(this.hass, "No matching subscriptions in {region}", { region: check.availability.region });
   }
 
   private availabilityMatchesFilter(media: Media): boolean {
@@ -1703,14 +1733,15 @@ export class CineTrackPanel extends LitElement {
   }
 
   private renderAvailability() {
+    const t = (text: TranslationKey) => localize(this.hass, text);
     if (this.availabilityState === "loading") {
-      return this.renderState("mdi:loading", "Loading titles", "Getting your local CineTrack titles.");
+      return this.renderState("mdi:loading", t("Loading titles"), t("Getting your local CineTrack titles."));
     }
     if (this.availabilityState === "error") {
-      return this.renderState("mdi:alert-circle-outline", "Could not load titles", "Your local titles could not be loaded. Try again.", true);
+      return this.renderState("mdi:alert-circle-outline", t("Could not load titles"), t("Your local titles could not be loaded. Try again."), true);
     }
     const items = this.availabilityMedia.filter((media) => this.availabilityMatchesFilter(media));
-    const filters: [AvailabilityFilter, string][] = [
+    const filters: [AvailabilityFilter, TranslationKey][] = [
       ["all", "All titles"],
       ["my-subscriptions", "My subscriptions"],
       ["no-matching", "No matching subscriptions"],
@@ -1718,12 +1749,12 @@ export class CineTrackPanel extends LitElement {
     ];
     return html`
       <div class="toolbar">
-        <label>Search titles<input type="search" .value=${this.availabilityQuery}
+        <label>${t("Search titles")}<input type="search" .value=${this.availabilityQuery}
           @input=${(event: InputEvent) => { this.availabilityQuery = (event.target as HTMLInputElement).value; }}></label>
-        <label>Availability<select @change=${(event: Event) => {
+        <label>${t("Availability")}<select @change=${(event: Event) => {
           this.availabilityFilter = (event.target as HTMLSelectElement).value as AvailabilityFilter;
         }}>
-          ${filters.map(([value, label]) => html`<option value=${value} ?selected=${value === this.availabilityFilter}>${label}</option>`)}
+          ${filters.map(([value, label]) => html`<option value=${value} ?selected=${value === this.availabilityFilter}>${t(label)}</option>`)}
         </select></label>
       </div>
       ${items.length ? html`<div class="availability-list">
@@ -1732,10 +1763,10 @@ export class CineTrackPanel extends LitElement {
           const hasTmdb = media.external_ids.some((id) => id.namespace === "tmdb");
           const canRefresh = check?.state === "ready";
           const forceRefresh = check?.state === "ready" || check?.state === "error";
-          const actionLabel = check?.state === "loading" ? "Checking availability"
+          const actionLabel = t(check?.state === "loading" ? "Checking availability"
             : canRefresh ? "Refresh availability"
             : check?.state === "error" ? "Retry availability"
-            : hasTmdb ? "Check availability" : "No TMDB ID";
+            : hasTmdb ? "Check availability" : "No TMDB ID");
           const server = this.availabilityServerChecks[media.id];
           const remote = server && typeof server !== "string" && server.configured ? server : undefined;
           const localRequest = this.requests.find((item) =>
@@ -1743,14 +1774,15 @@ export class CineTrackPanel extends LitElement {
             ["pending", "approved", "available", "unknown"].includes(item.request.status),
           );
           const requestStatus = remote?.request_status && remote.request_status !== "declined"
-            ? `Jellyseerr request: ${remote.request_status}`
-            : localRequest ? `Last recorded request: ${localRequest.request.status}` : undefined;
-          const serverStatus = remote?.library_status === "available" ? "Available on media server"
+            ? `${t("Jellyseerr request")}: ${this.requestStatusLabel(remote.request_status)}`
+            : localRequest ? `${t("Last recorded request")}: ${this.requestStatusLabel(localRequest.request.status)}` : undefined;
+          const serverStatusKey = remote?.library_status === "available" ? "Available on media server"
             : remote?.library_status === "partially_available" ? "Partially available on media server"
             : remote?.library_status === "processing" ? "Processing on media server"
             : remote?.library_status === "pending" ? "Pending on media server"
             : remote && (!remote.library_status || remote.library_status === "unknown") ? "Media server status unknown"
             : server === "error" ? "Jellyseerr status unavailable" : undefined;
+          const serverStatus = serverStatusKey ? t(serverStatusKey) : undefined;
           const matchingProviders = check?.state === "ready"
             ? check.availability.providers.filter((provider) => provider.included_in_subscription)
             : [];
@@ -1758,49 +1790,49 @@ export class CineTrackPanel extends LitElement {
             <cinetrack-row-poster .mediaType=${media.media_type} .posterPath=${this.collectionArtwork[media.id]}></cinetrack-row-poster>
             <div>
               <button class="availability-title" @click=${() => this.openMedia(localMediaCard(media))}>${media.title}</button>
-              <p>${media.media_type === "movie" ? "Movie" : "TV show"} · ${this.availabilitySummary(media, check)}</p>
+              <p>${t(media.media_type === "movie" ? "Movie" : "TV show")} · ${this.availabilitySummary(media, check)}</p>
               ${requestStatus || serverStatus ? html`<div class="availability-badges">
                 ${requestStatus ? html`<span class="availability-badge" title=${requestStatus}><ha-icon icon="mdi:download-outline"></ha-icon>${requestStatus}</span>` : nothing}
-                ${serverStatus ? html`<span class="availability-badge" title="${serverStatus} (via Jellyseerr)"><ha-icon icon=${server === "error" || remote?.library_status === "unknown" || (remote && !remote.library_status) ? "mdi:alert-circle-outline" : "mdi:play-network-outline"}></ha-icon>${serverStatus}</span>` : nothing}
+                ${serverStatus ? html`<span class="availability-badge" title="${serverStatus} (${t("via Jellyseerr")})"><ha-icon icon=${server === "error" || remote?.library_status === "unknown" || (remote && !remote.library_status) ? "mdi:alert-circle-outline" : "mdi:play-network-outline"}></ha-icon>${serverStatus}</span>` : nothing}
               </div>` : nothing}
               ${matchingProviders.length && check?.state === "ready"
                 ? html`<div class="provider-list">${matchingProviders.map((provider) => html`
-                    <p>${artworkUrl(provider.logo_path, "w92") ? html`<img src=${artworkUrl(provider.logo_path, "w92")} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${(event: Event) => { (event.currentTarget as HTMLImageElement).hidden = true; }}>` : nothing}<strong>${provider.name}</strong> · Included in your subscription</p>
+                    <p>${artworkUrl(provider.logo_path, "w92") ? html`<img src=${artworkUrl(provider.logo_path, "w92")} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${(event: Event) => { (event.currentTarget as HTMLImageElement).hidden = true; }}>` : nothing}<strong>${provider.name}</strong> · ${t("Included in your subscription")}</p>
                   `)}</div>
-                  ${check.availability.link ? html`<a href=${check.availability.link} target="_blank" rel="noopener noreferrer">View options on TMDB ↗</a>` : nothing}`
+                  ${check.availability.link ? html`<a href=${check.availability.link} target="_blank" rel="noopener noreferrer">${t("View options on TMDB ↗")}</a>` : nothing}`
                 : nothing}
-              ${check?.state === "error" ? html`<p role="alert">Provider data could not be refreshed; no availability conclusion is available.</p>` : nothing}
+              ${check?.state === "error" ? html`<p role="alert">${t("Provider data could not be refreshed; no availability conclusion is available.")}</p>` : nothing}
             </div>
-            <button class="action refresh-control" type="button" aria-label="${actionLabel} for ${media.title}" title=${actionLabel} ?disabled=${!hasTmdb || check?.state === "loading"}
+            <button class="action refresh-control" type="button" aria-label="${actionLabel} ${t("for")} ${media.title}" title=${actionLabel} ?disabled=${!hasTmdb || check?.state === "loading"}
               @click=${() => this.refreshAvailabilityRow(media, forceRefresh)}>
               <ha-icon icon=${check?.state === "loading" ? "mdi:loading" : forceRefresh ? "mdi:refresh" : "mdi:television-play"}></ha-icon>
             </button>
           </article>`;
         })}
       </div>` : html`<div class="empty">${this.availabilityMedia.length
-        ? "No titles match this availability filter."
-        : "No titles in your library, watchlist, or active requests."}</div>`}
+        ? t("No titles match this availability filter.")
+        : t("No titles in your library, watchlist, or active requests.")}</div>`}
       <p class="attribution">
         <a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a>
-        · ${tmdbNotice} Streaming availability data provided by
+        · ${t(tmdbNotice)} ${t("Streaming availability data provided by")}
         <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.
-        Availability varies by region and may be incomplete. Posters and provider logos
-        load from TMDB's image host and may disclose your IP address.
+        ${t("Availability varies by region and may be incomplete. Posters and provider logos load from TMDB's image host and may disclose your IP address.")}
       </p>
     `;
   }
 
   private renderDetails() {
     if (this.detailState === "loading") {
-      return this.renderState("mdi:loading", "Loading title", "Getting metadata and personal tracking details.");
+      return this.renderState("mdi:loading", localize(this.hass, "Loading title"), localize(this.hass, "Getting metadata and personal tracking details."));
     }
     if (this.detailState === "error" || !this.selected) {
-      return this.renderState("mdi:alert-circle-outline", "Title unavailable", "Could not load this title. Try again.", true);
+      return this.renderState("mdi:alert-circle-outline", localize(this.hass, "Title unavailable"), localize(this.hass, "Could not load this title. Try again."), true);
     }
     return html`
       ${this.notice ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
-      <button class="action detail-back" @click=${() => { this.selected = undefined; this.localDetails = undefined; this.metadataDetails = undefined; }}>← Back to ${navigation.find((item) => item.id === this.section)?.label}</button>
+      <button class="action detail-back" @click=${() => { this.selected = undefined; this.localDetails = undefined; this.metadataDetails = undefined; }}>← ${localize(this.hass, "Back to")} ${localize(this.hass, navigation.find((item) => item.id === this.section)!.label)}</button>
       <cinetrack-media-detail
+        .hass=${this.hass}
         .media=${this.selected}
         .local=${this.localDetails}
         .metadata=${this.metadataDetails}
@@ -1818,18 +1850,19 @@ export class CineTrackPanel extends LitElement {
   }
 
   private renderCredits() {
+    const t = (text: TranslationKey) => localize(this.hass, text);
     return html`
-      <section class="credits-page" aria-label="CineTrack credits">
+      <section class="credits-page" aria-label=${t("CineTrack credits")}>
         <article class="credit-card">
-          <h2>Movie and TV data</h2>
+          <h2>${t("Movie and TV data")}</h2>
           <a class="credit-logo" href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">
             <img src=${tmdbLogoUrl} alt="The Movie Database">
           </a>
-          <p>${tmdbNotice}</p>
+          <p>${t(tmdbNotice)}</p>
         </article>
         <article class="credit-card">
-          <h2>Streaming availability</h2>
-          <p>Availability data is provided by JustWatch via TMDB.</p>
+          <h2>${t("Streaming availability")}</h2>
+          <p>${t("Availability data is provided by JustWatch via TMDB.")}</p>
           <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>
         </article>
       </section>
@@ -1837,9 +1870,9 @@ export class CineTrackPanel extends LitElement {
   }
 
   private renderContent() {
-    if (this.state === "loading") return this.renderState("mdi:loading", "Loading CineTrack", "Connecting to your library.");
-    if (this.state === "offline") return this.renderState("mdi:cloud-off-outline", "Connection lost", "Waiting for Home Assistant to reconnect.");
-    if (this.state === "error") return this.renderState("mdi:alert-circle-outline", "Could not load CineTrack", "Check that the integration is available, then try again.", true);
+    if (this.state === "loading") return this.renderState("mdi:loading", localize(this.hass, "Loading CineTrack"), localize(this.hass, "Connecting to your library."));
+    if (this.state === "offline") return this.renderState("mdi:cloud-off-outline", localize(this.hass, "Connection lost"), localize(this.hass, "Waiting for Home Assistant to reconnect."));
+    if (this.state === "error") return this.renderState("mdi:alert-circle-outline", localize(this.hass, "Could not load CineTrack"), localize(this.hass, "Check that the integration is available, then try again."), true);
     if (this.selected) return this.renderDetails();
     if (this.section === "overview") return this.renderOverview();
     if (this.section === "discover") return this.renderDiscover();
@@ -1850,32 +1883,32 @@ export class CineTrackPanel extends LitElement {
     if (this.section === "credits") return this.renderCredits();
     const placeholder = placeholders[this.section];
     return placeholder
-      ? this.renderState(placeholder.icon, placeholder.title, placeholder.text)
+      ? this.renderState(placeholder.icon, localize(this.hass, placeholder.title), localize(this.hass, placeholder.text))
       : nothing;
   }
 
   protected render() {
     const selected = this.selected
       ? { label: this.selected.title }
-      : navigation.find((item) => item.id === this.section)!;
+      : { label: localize(this.hass, navigation.find((item) => item.id === this.section)!.label) };
     return html`
       <header>
-        ${this.narrow ? html`<button class="menu" type="button" aria-label="Open Home Assistant navigation menu" @click=${this.openSidebar}><ha-icon icon="mdi:menu"></ha-icon></button>` : nothing}
+        ${this.narrow ? html`<button class="menu" type="button" aria-label=${localize(this.hass, "Open Home Assistant navigation menu")} @click=${this.openSidebar}><ha-icon icon="mdi:menu"></ha-icon></button>` : nothing}
         <div class="brand"><ha-icon icon="mdi:movie-open-play-outline"></ha-icon> CineTrack</div>
       </header>
       <div class="layout">
-        <nav aria-label="CineTrack navigation">
-          <div class="nav-label">Your cinema</div>
-          <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${item.label}</span></button>`)}</div>
+        <nav aria-label=${localize(this.hass, "CineTrack navigation")}>
+          <div class="nav-label">${localize(this.hass, "Your cinema")}</div>
+          <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${localize(this.hass, item.label)}</span></button>`)}</div>
         </nav>
         <main>
-          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><h1>${selected.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" && this.section !== "credits" ? html`<button type="button" class="refresh refresh-control" aria-label="Refresh" title="Refresh" @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : nothing}</div>` : nothing}
+          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><h1>${selected.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" && this.section !== "credits" ? html`<button type="button" class="refresh refresh-control" aria-label=${localize(this.hass, "Refresh")} title=${localize(this.hass, "Refresh")} @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : nothing}</div>` : nothing}
           ${this.notice && !this.selected ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
           ${this.renderContent()}
         </main>
       </div>
       ${this.quickLogMedia ? html`<cinetrack-quick-log
-        .media=${this.quickLogMedia} .busy=${this.busy}
+        .hass=${this.hass} .media=${this.quickLogMedia} .busy=${this.busy}
         .result=${this.quickLogResult} .message=${this.quickLogMessage}
         @quick-log-save=${this.saveQuickLog}
         @quick-close=${() => { this.quickLogMedia = undefined; }}

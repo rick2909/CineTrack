@@ -751,7 +751,7 @@ async def test_events_sensors_services_and_reload(
     await hass.async_block_till_done()
     assert hass.states.get("sensor.cinetrack_library_count").state == "0"
     assert events[-1].event_type == "cinetrack_collection_removed"
-    with pytest.raises(ServiceValidationError):
+    with pytest.raises(ServiceValidationError) as conflict:
         await hass.services.async_call(
             DOMAIN,
             "add_to_library",
@@ -759,6 +759,8 @@ async def test_events_sensors_services_and_reload(
             context=admin,
             blocking=True,
         )
+    assert conflict.value.translation_domain == DOMAIN
+    assert conflict.value.translation_key == "revision_changed"
     assert await hass.config_entries.async_unload(entry.entry_id)
     not_loaded = await send(ws, "overview", config_entry_id=entry.entry_id)
     assert not_loaded["error"]["code"] == "not_found"
