@@ -203,6 +203,17 @@ describe("CineTrack panel", () => {
     vi.useRealTimers();
   });
 
+  it("translates navigation and overview when the HA language changes", async () => {
+    const hass = makeHass();
+    const panel = await mount({ ...hass, language: "nl" });
+    expect(panel.shadowRoot?.querySelector(".nav-items")?.textContent).toContain("Mijn bibliotheek");
+    expect(panel.shadowRoot?.querySelector("h1")?.textContent).toBe("Overzicht");
+    expect(panel.shadowRoot?.textContent).toContain("Recent bekeken");
+    panel.hass = { ...hass, language: "en" };
+    await panel.updateComplete;
+    expect(panel.shadowRoot?.querySelector("h1")?.textContent).toBe("Overview");
+  });
+
   it("marks invalid and expired availability timestamps as stale", () => {
     const now = Date.parse("2026-12-10T00:00:00Z");
     expect(availabilityIsStale({

@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import { localize, type TranslationKey } from "./localize";
 import { cardSurfaceStyles, themeStyles } from "./theme";
 import {
   availabilityIsStale,
@@ -70,7 +71,7 @@ type AvailabilityCheck =
   | { state: "error" }
   | { state: "ready"; availability: AvailabilityDetails };
 
-const navigation: { id: Section; label: string; icon: string }[] = [
+const navigation: { id: Section; label: TranslationKey; icon: string }[] = [
   { id: "overview", label: "Overview", icon: "mdi:view-dashboard-outline" },
   { id: "discover", label: "Discover", icon: "mdi:compass-outline" },
   { id: "library", label: "My Library", icon: "mdi:movie-open-outline" },
@@ -1466,29 +1467,30 @@ export class CineTrackPanel extends LitElement {
     return html`<div class="state" role="status">
       <div class="state-icon"><ha-icon icon=${icon}></ha-icon></div>
       <div><h2>${title}</h2><p class="muted">${text}</p></div>
-      ${retry ? html`<button class="retry" @click=${this.refresh}>Try again</button>` : nothing}
+      ${retry ? html`<button class="retry" @click=${this.refresh}>${localize(this.hass, "Try again")}</button>` : nothing}
     </div>`;
   }
 
   private renderOverview() {
     if (!this.overview) return nothing;
+    const t = (text: TranslationKey) => localize(this.hass, text);
     const counts = this.overview.counts;
     const stats = [
-      { label: "In your library", value: counts.library, icon: "mdi:movie-open-outline" },
-      { label: "On your watchlist", value: counts.watchlist, icon: "mdi:bookmark-outline" },
-      { label: "Titles watched", value: counts.watched, icon: "mdi:check-circle-outline" },
-      { label: "Viewing sessions", value: counts.viewings, icon: "mdi:history" },
+      { label: t("In your library"), value: counts.library, icon: "mdi:movie-open-outline" },
+      { label: t("On your watchlist"), value: counts.watchlist, icon: "mdi:bookmark-outline" },
+      { label: t("Titles watched"), value: counts.watched, icon: "mdi:check-circle-outline" },
+      { label: t("Viewing sessions"), value: counts.viewings, icon: "mdi:history" },
     ];
     const watched = this.history.slice(0, 5);
     return html`
       <div class="summary">${stats.map((stat) => html`<div class="stat"><ha-icon icon=${stat.icon}></ha-icon><strong>${stat.value}</strong><span>${stat.label}</span></div>`)}</div>
-      <div class="subhead"><h2>Recently watched</h2><button @click=${() => this.navigate("history")}>All history</button></div>
-      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${entry.viewing.diary_date ?? new Date(entry.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your viewing history will show up here after your first viewing.</div>`}
-      <div class="subhead"><h2>Watchlist highlights</h2><button @click=${() => this.navigate("watchlist")}>View watchlist</button></div>
-      ${this.recentWatchlist.length ? html`<div class="rail">${this.recentWatchlist.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your watchlist is empty. Search for a title in Discover to add one.</div>`}
-      <div class="subhead"><h2>Recently added</h2><button @click=${() => this.navigate("library")}>Open library</button></div>
-      ${this.recentLibrary.length ? html`<div class="rail">${this.recentLibrary.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">Your library is empty. Add a title from Discover to get started.</div>`}
-      ${this.suggestions.length ? html`<div class="subhead"><h2>Suggested for you</h2></div><div class="rail">${this.suggestions.slice(0, 6).map((summary) => html`<cinetrack-media-tile .media=${this.cardFromSummary(summary)} .posterOnly=${true} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : nothing}
+      <div class="subhead"><h2>${t("Recently watched")}</h2><button @click=${() => this.navigate("history")}>${t("All history")}</button></div>
+      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${entry.viewing.diary_date ?? new Date(entry.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your viewing history will show up here after your first viewing.")}</div>`}
+      <div class="subhead"><h2>${t("Watchlist highlights")}</h2><button @click=${() => this.navigate("watchlist")}>${t("View watchlist")}</button></div>
+      ${this.recentWatchlist.length ? html`<div class="rail">${this.recentWatchlist.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your watchlist is empty. Search for a title in Discover to add one.")}</div>`}
+      <div class="subhead"><h2>${t("Recently added")}</h2><button @click=${() => this.navigate("library")}>${t("Open library")}</button></div>
+      ${this.recentLibrary.length ? html`<div class="rail">${this.recentLibrary.slice(0, 5).map((entry) => html`<cinetrack-media-tile .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your library is empty. Add a title from Discover to get started.")}</div>`}
+      ${this.suggestions.length ? html`<div class="subhead"><h2>${t("Suggested for you")}</h2></div><div class="rail">${this.suggestions.slice(0, 6).map((summary) => html`<cinetrack-media-tile .media=${this.cardFromSummary(summary)} .posterOnly=${true} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : nothing}
       ${this.suggestions.length || this.overviewMedia().some((media) => media.external_ids.some((id) => id.namespace === "tmdb")) ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${tmdbNotice} Poster images load from TMDB's image host and may disclose your IP address to it.</p>` : nothing}
     `;
   }
@@ -1799,7 +1801,7 @@ export class CineTrackPanel extends LitElement {
     }
     return html`
       ${this.notice ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
-      <button class="action detail-back" @click=${() => { this.selected = undefined; this.localDetails = undefined; this.metadataDetails = undefined; }}>← Back to ${navigation.find((item) => item.id === this.section)?.label}</button>
+      <button class="action detail-back" @click=${() => { this.selected = undefined; this.localDetails = undefined; this.metadataDetails = undefined; }}>← ${localize(this.hass, "Back to")} ${localize(this.hass, navigation.find((item) => item.id === this.section)!.label)}</button>
       <cinetrack-media-detail
         .media=${this.selected}
         .local=${this.localDetails}
@@ -1837,9 +1839,9 @@ export class CineTrackPanel extends LitElement {
   }
 
   private renderContent() {
-    if (this.state === "loading") return this.renderState("mdi:loading", "Loading CineTrack", "Connecting to your library.");
-    if (this.state === "offline") return this.renderState("mdi:cloud-off-outline", "Connection lost", "Waiting for Home Assistant to reconnect.");
-    if (this.state === "error") return this.renderState("mdi:alert-circle-outline", "Could not load CineTrack", "Check that the integration is available, then try again.", true);
+    if (this.state === "loading") return this.renderState("mdi:loading", localize(this.hass, "Loading CineTrack"), localize(this.hass, "Connecting to your library."));
+    if (this.state === "offline") return this.renderState("mdi:cloud-off-outline", localize(this.hass, "Connection lost"), localize(this.hass, "Waiting for Home Assistant to reconnect."));
+    if (this.state === "error") return this.renderState("mdi:alert-circle-outline", localize(this.hass, "Could not load CineTrack"), localize(this.hass, "Check that the integration is available, then try again."), true);
     if (this.selected) return this.renderDetails();
     if (this.section === "overview") return this.renderOverview();
     if (this.section === "discover") return this.renderDiscover();
@@ -1857,7 +1859,7 @@ export class CineTrackPanel extends LitElement {
   protected render() {
     const selected = this.selected
       ? { label: this.selected.title }
-      : navigation.find((item) => item.id === this.section)!;
+      : { label: localize(this.hass, navigation.find((item) => item.id === this.section)!.label) };
     return html`
       <header>
         ${this.narrow ? html`<button class="menu" type="button" aria-label="Open Home Assistant navigation menu" @click=${this.openSidebar}><ha-icon icon="mdi:menu"></ha-icon></button>` : nothing}
@@ -1865,11 +1867,11 @@ export class CineTrackPanel extends LitElement {
       </header>
       <div class="layout">
         <nav aria-label="CineTrack navigation">
-          <div class="nav-label">Your cinema</div>
-          <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${item.label}</span></button>`)}</div>
+          <div class="nav-label">${localize(this.hass, "Your cinema")}</div>
+          <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${localize(this.hass, item.label)}</span></button>`)}</div>
         </nav>
         <main>
-          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><h1>${selected.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" && this.section !== "credits" ? html`<button type="button" class="refresh refresh-control" aria-label="Refresh" title="Refresh" @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : nothing}</div>` : nothing}
+          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><h1>${selected.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" && this.section !== "credits" ? html`<button type="button" class="refresh refresh-control" aria-label=${localize(this.hass, "Refresh")} title=${localize(this.hass, "Refresh")} @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : nothing}</div>` : nothing}
           ${this.notice && !this.selected ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
           ${this.renderContent()}
         </main>

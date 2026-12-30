@@ -1,0 +1,76 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "CineTrack instellen",
+        "description": "Voer je TMDB v3-API-sleutel in. Voeg eventueel Jellyseerr toe met de server-URL en API-sleutel. Inloggegevens worden opgeslagen in de Home Assistant-configuratie.",
+        "data": {
+          "tmdb_api_key": "TMDB API-sleutel",
+          "jellyseerr_url": "Jellyseerr-server-URL (optioneel)",
+          "jellyseerr_api_key": "Jellyseerr API-sleutel (optioneel)"
+        }
+      }
+    },
+    "error": {
+      "required": "Voer een API-sleutel in.",
+      "invalid_auth": "De TMDB API-sleutel is geweigerd.",
+      "cannot_connect": "Kan geen verbinding maken met TMDB.",
+      "rate_limited": "TMDB beperkt het aantal aanvragen. Probeer het later opnieuw.",
+      "provider_error": "TMDB gaf een onverwacht antwoord.",
+      "jellyseerr_credentials_required": "Voer zowel de Jellyseerr-server-URL als de API-sleutel in, of laat beide leeg.",
+      "invalid_jellyseerr_url": "Voer een geldige HTTP- of HTTPS-URL voor de Jellyseerr-server in.",
+      "jellyseerr_invalid_auth": "De Jellyseerr API-sleutel is geweigerd.",
+      "jellyseerr_cannot_connect": "Kan geen verbinding maken met Jellyseerr.",
+      "jellyseerr_rate_limited": "Jellyseerr beperkt het aantal aanvragen. Probeer het later opnieuw.",
+      "jellyseerr_provider_error": "Jellyseerr gaf een onverwacht antwoord."
+    },
+    "abort": {
+      "already_configured": "CineTrack is al ingesteld."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "library": { "name": "Aantal titels in CineTrack-bibliotheek" },
+      "watchlist": { "name": "Aantal titels op CineTrack-kijklijst" },
+      "watched": { "name": "Aantal bekeken CineTrack-titels" },
+      "viewings_this_year": { "name": "CineTrack-kijkbeurten dit jaar" }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "CineTrack-opties",
+        "description": "Stel je kijkregio in, vervang eventueel de TMDB API-sleutel en schakel Jellyseerr in of werk het bij. Laat de Jellyseerr API-sleutel leeg om de huidige te behouden.",
+        "data": {
+          "tmdb_api_key": "Nieuwe TMDB API-sleutel",
+          "watch_region": "Kijkregio (bijvoorbeeld NL)",
+          "jellyseerr_enabled": "Jellyseerr gebruiken",
+          "jellyseerr_url": "Jellyseerr-server-URL",
+          "jellyseerr_api_key": "Jellyseerr API-sleutel (leeg laat huidige staan)"
+        }
+      },
+      "subscriptions": {
+        "title": "Streamingabonnementen",
+        "description": "Selecteer de diensten die in je abonnementen voor deze regio zijn opgenomen.",
+        "data": {
+          "subscription_provider_ids": "Mijn abonnementen"
+        }
+      }
+    },
+    "error": {
+      "invalid_region": "Voer een ISO-landcode van twee letters in, zoals NL of US.",
+      "invalid_subscriptions": "Kies diensten uit de beschikbare lijst.",
+      "invalid_auth": "De TMDB API-sleutel is geweigerd.",
+      "cannot_connect": "Kan geen verbinding maken met TMDB.",
+      "rate_limited": "TMDB beperkt het aantal aanvragen. Probeer het later opnieuw.",
+      "provider_error": "TMDB gaf een onverwacht antwoord.",
+      "invalid_jellyseerr_settings": "Kies of Jellyseerr is ingeschakeld.",
+      "jellyseerr_credentials_required": "Voer zowel de Jellyseerr-server-URL als de API-sleutel in.",
+      "invalid_jellyseerr_url": "Voer een geldige HTTP- of HTTPS-URL voor de Jellyseerr-server in.",
+      "jellyseerr_invalid_auth": "De Jellyseerr API-sleutel is geweigerd.",
+      "jellyseerr_cannot_connect": "Kan geen verbinding maken met Jellyseerr.",
+      "jellyseerr_rate_limited": "Jellyseerr beperkt het aantal aanvragen. Probeer het later opnieuw.",
+      "jellyseerr_provider_error": "Jellyseerr gaf een onverwacht antwoord."
+    }
+  }
+}

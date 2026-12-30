@@ -1,6 +1,7 @@
 export interface Hass {
   connected: boolean;
   connection: object;
+  language?: string;
   locale?: {
     language: string;
     date_format: "language" | "system" | "DMY" | "MDY" | "YMD";
