@@ -480,9 +480,7 @@ async def execute(
         language = data["language"]
         metadata_value: MetadataPage | MetadataDetails | tuple[Genre, ...]
         if command == "metadata/discover":
-            metadata_value = await provider.async_discover(
-                kind, language, data["page"]
-            )
+            metadata_value = await provider.async_discover(kind, language, data["page"])
         elif command == "metadata/search":
             metadata_value = await provider.async_search(
                 kind, data["query"], language, data["page"]

@@ -9,11 +9,11 @@ import pytest
 from custom_components.cinetrack.metadata import (
     MetadataAuthenticationError,
     MetadataNotFoundError,
+    MetadataPage,
     MetadataRateLimitError,
     MetadataResponseError,
     MetadataUnavailableError,
 )
-from custom_components.cinetrack.metadata import MetadataPage
 from custom_components.cinetrack.metadata_cache import CachedMetadataProvider
 from custom_components.cinetrack.models import MediaType
 from custom_components.cinetrack.tmdb import TMDBClient
@@ -89,12 +89,8 @@ async def test_discover_cache_coalesces_duplicate_requests():
         new_callable=AsyncMock,
         return_value=MetadataPage((), 1, 1),
     ) as discover:
-        first = asyncio.create_task(
-            cache.async_discover(MediaType.MOVIE, "en-US", 1)
-        )
-        second = asyncio.create_task(
-            cache.async_discover(MediaType.MOVIE, "en-US", 1)
-        )
+        first = asyncio.create_task(cache.async_discover(MediaType.MOVIE, "en-US", 1))
+        second = asyncio.create_task(cache.async_discover(MediaType.MOVIE, "en-US", 1))
         await asyncio.gather(first, second)
 
     assert discover.await_count == 1
