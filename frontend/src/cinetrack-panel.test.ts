@@ -761,7 +761,8 @@ describe("CineTrack panel", () => {
       }
       return responseFor(message);
     });
-    const panel = await mount(makeHass(callWS));
+    const hass = makeHass(callWS);
+    const panel = await mount(hass);
     const tile = await searchResult(panel);
     expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/jellyseerr/status")).toHaveLength(0);
     tile.shadowRoot!.querySelector(".search-card")!.dispatchEvent(new Event("pointerenter"));
@@ -770,6 +771,10 @@ describe("CineTrack panel", () => {
     const request = tile.shadowRoot!.querySelector<HTMLButtonElement>(".request")!;
     expect(request.classList.contains("marked")).toBe(true);
     expect(request.getAttribute("title")).toContain("pending");
+    panel.hass = { ...hass, language: "nl" };
+    await settled(panel);
+    await tile.updateComplete;
+    expect(tile.shadowRoot!.querySelector<HTMLButtonElement>(".request")!.getAttribute("title")).toContain("wacht op goedkeuring");
     request.click();
     await settled(panel);
     expect(panel.shadowRoot?.querySelector("cinetrack-media-detail")).not.toBeNull();

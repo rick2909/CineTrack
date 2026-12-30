@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
-import { language, localize, localizeFormat, type TranslationKey } from "./localize";
+import { localize, localizeFormat, type TranslationKey } from "./localize";
 import { cardSurfaceStyles, themeStyles } from "./theme";
 import {
   availabilityIsStale,
@@ -897,15 +897,14 @@ export class CineTrackPanel extends LitElement {
   }
 
   private requestStatusLabel(status: string): string {
-    if (language(this.hass) !== "nl") return status;
     const labels: Record<string, TranslationKey> = {
-      pending: "Pending approval", approved: "Approved, not yet available", declined: "Declined",
-      available: "Available", failed: "Failed", unknown: "Unknown",
-      "partially available": "Partially available", "being added": "Being added",
-      "pending in media server": "Pending in the media server",
+      pending: "pending", approved: "approved", declined: "declined",
+      available: "available", failed: "failed", unknown: "unknown",
+      "partially available": "partially available", "being added": "being added",
+      "pending in media server": "pending in media server",
     };
     const key = labels[status];
-    return key ? localize(this.hass, key).toLocaleLowerCase("nl") : status;
+    return key ? localize(this.hass, key) : status;
   }
 
   private requestInfo(media: MediaCard): { label: string; uncertain: boolean } | undefined {
@@ -1133,7 +1132,7 @@ export class CineTrackPanel extends LitElement {
       detail.present === false &&
       !window.confirm(localizeFormat(this.hass,
         "Remove {title} from your {kind}? Viewing history and ratings will remain.",
-        { title: this.selected.title, kind: language(this.hass) === "nl" ? localize(this.hass, detail.kind === "library" ? "Library" : "Watchlist").toLowerCase() : String(detail.kind) },
+        { title: this.selected.title, kind: detail.kind === "library" || detail.kind === "watchlist" ? localize(this.hass, detail.kind) : String(detail.kind) },
       ))
     ) return;
     if (detail.action === "remove-viewing" &&
