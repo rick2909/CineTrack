@@ -146,7 +146,7 @@ For TV shows, you can record episode progress. Recording an individual episode d
 
 ### Discover
 
-Use Discover to search TMDB for movies and TV shows, explore recommendations and quickly add titles to your library or watchlist.
+Use Discover to browse preloaded popular movies and TV shows, search TMDB for specific titles, explore recommendations and quickly add titles to your library or watchlist.
 
 Depending on the title and your configuration, you can also record a viewing or submit a Jellyseerr request directly from the discovery interface.
 

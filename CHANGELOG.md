@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preload popular movie and TV recommendations when opening Discover.
 - Keep sidebar navigation anchored on wide screens and prevent Discover's media
   type labels from wrapping.
 - Add GitHub links and an AI assistance note to credits, and remove the

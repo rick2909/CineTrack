@@ -5,6 +5,7 @@ import {
   artworkUrl,
   createRequest,
   dateTimeLocal,
+  discoverMetadata,
   findLocalMedia,
   formatHassDateTime,
   getAvailability,
@@ -412,6 +413,8 @@ export class CineTrackPanel extends LitElement {
       void this.loadWorkspace().then(() => {
         if (this.state === "ready" && this.section === "discover" && this.discoverQuery.trim()) {
           void this.search();
+        } else if (this.state === "ready" && this.section === "discover") {
+          void this.loadDiscover();
         }
       });
     }
@@ -434,6 +437,9 @@ export class CineTrackPanel extends LitElement {
         if (this.state === "ready" && this.section === "discover" &&
           this.discoverQuery.trim() && this.searchState === "loading") {
           void this.search();
+        } else if (this.state === "ready" && this.section === "discover" &&
+          !this.discoverQuery.trim()) {
+          void this.loadDiscover();
         }
       });
     }
@@ -496,6 +502,9 @@ export class CineTrackPanel extends LitElement {
       if (this.section === "availability") {
         void this.loadAvailabilityItems(hass, entryId, profileId);
       }
+      if (this.section === "discover" && !this.discoverQuery.trim()) {
+        void this.loadDiscover();
+      }
     } catch {
       if (requestId !== this.requestId || !this.isConnected) return;
       if (silent && this.hass?.connected) {
@@ -552,6 +561,9 @@ export class CineTrackPanel extends LitElement {
         void this.loadCollectionArtwork(hass, entryId, this.overviewMedia());
         void this.loadSuggestions(hass, entryId, this.history);
       }
+    }
+    if (this.state === "ready" && section === "discover" && !this.discoverQuery.trim()) {
+      void this.loadDiscover();
     }
     if (this.state === "ready" && (section === "history" || section === "requests")) {
       const hass = this.hass;
@@ -747,7 +759,7 @@ export class CineTrackPanel extends LitElement {
     this.previewKey = undefined;
     this.searchError = "";
     if (!value.trim()) {
-      this.searchState = "idle";
+      this.loadDiscover();
     } else {
       this.searchState = "loading";
       if (!composing) this.searchTimer = setTimeout(() => { void this.search(); }, 350);
@@ -757,14 +769,44 @@ export class CineTrackPanel extends LitElement {
   private changeDiscoverType(type: MediaType): void {
     if (this.discoverType === type) return;
     this.discoverType = type;
-    void this.search();
+    void (this.discoverQuery.trim() ? this.search() : this.loadDiscover());
   }
 
   private async refreshDiscover(): Promise<void> {
     this.requestCheckGeneration++;
     this.requestChecks = {};
     this.jellyseerrUnconfigured = false;
-    await Promise.all([this.loadWorkspace(true), this.search()]);
+    await Promise.all([
+      this.loadWorkspace(true),
+      this.discoverQuery.trim() ? this.search() : this.loadDiscover(),
+    ]);
+  }
+
+  private async loadDiscover(page = 1): Promise<void> {
+    this.cancelPendingSearch();
+    const requestId = this.searchRequestId;
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    if (!hass || !entryId || !hass.connected) {
+      this.searchResults = undefined;
+      this.searchState = "idle";
+      return;
+    }
+    this.searchState = "loading";
+    this.previewKey = undefined;
+    this.searchError = "";
+    this.searchPage = page;
+    const mediaType = this.discoverType;
+    try {
+      const results = await discoverMetadata(hass, entryId, mediaType, page);
+      if (requestId !== this.searchRequestId || !this.isConnected) return;
+      this.searchResults = results;
+      this.searchState = "ready";
+    } catch {
+      if (requestId !== this.searchRequestId || !this.isConnected) return;
+      this.searchError = "TMDB discovery failed. Check your connection and try again.";
+      this.searchState = "error";
+    }
   }
 
   private async search(event?: SubmitEvent, page = 1): Promise<void> {
@@ -774,7 +816,8 @@ export class CineTrackPanel extends LitElement {
     const queryText = this.discoverQuery.trim();
     const hass = this.hass;
     const entryId = this.panel?.config?.config_entry_id;
-    if (!queryText || !hass || !entryId || !hass.connected) {
+    if (!queryText) return this.loadDiscover(page);
+    if (!hass || !entryId || !hass.connected) {
       this.searchResults = undefined;
       this.searchState = "idle";
       return;
@@ -1539,10 +1582,10 @@ export class CineTrackPanel extends LitElement {
           <button type="button" aria-pressed=${this.discoverType === "tv"} @click=${() => this.changeDiscoverType("tv")}><ha-icon icon="mdi:television" aria-hidden="true"></ha-icon>TV shows</button>
         </div>
       </form>
-      ${this.searchState === "loading" ? this.renderState("mdi:loading", "Searching TMDB", "Looking for matching titles.") : nothing}
-      ${this.searchState === "error" ? html`<div class="empty error" role="alert">${this.searchError}<button class="retry" @click=${() => this.search()}>Try again</button></div>` : nothing}
+      ${this.searchState === "loading" ? this.renderState("mdi:loading", this.discoverQuery.trim() ? "Searching TMDB" : "Loading recommendations", this.discoverQuery.trim() ? "Looking for matching titles." : "Loading popular titles from TMDB.") : nothing}
+      ${this.searchState === "error" ? html`<div class="empty error" role="alert">${this.searchError}<button class="retry" @click=${() => this.discoverQuery.trim() ? this.search() : this.loadDiscover()}>Try again</button></div>` : nothing}
       ${this.searchState === "ready" && this.searchResults?.items.length
-        ? html`<div class="media-grid discover-grid">${this.searchResults.items.map((item) => {
+        ? html`${this.discoverQuery.trim() ? nothing : html`<h2>${this.discoverType === "movie" ? "Recommended movies" : "Recommended TV shows"}</h2>`}<div class="media-grid discover-grid">${this.searchResults.items.map((item) => {
             const media = this.cardFromSummary(item);
             return html`<cinetrack-media-tile .media=${media} .quickActions=${true}
               .preview=${this.previewKey === this.mediaKey(media)} .busy=${this.busy}
@@ -1555,7 +1598,9 @@ export class CineTrackPanel extends LitElement {
               @select-media=${this.onSelectMedia}></cinetrack-media-tile>`;
           })}</div>
           <div class="pagination"><button class="action" ?disabled=${this.searchPage <= 1} @click=${() => this.search(undefined, this.searchPage - 1)}>Previous</button><span>Page ${this.searchResults.page} of ${this.searchResults.total_pages}</span><button class="action" ?disabled=${this.searchPage >= this.searchResults.total_pages} @click=${() => this.search(undefined, this.searchPage + 1)}>Next</button></div>` : nothing}
-      ${this.searchState === "ready" && !this.searchResults?.items.length ? html`<div class="empty">No results found. Try another title.</div>` : nothing}
+      ${this.searchState === "ready" && !this.searchResults?.items.length
+        ? html`<div class="empty">${this.discoverQuery.trim() ? "No results found. Try another title." : "No recommendations available. Try again later."}</div>`
+        : nothing}
       ${this.searchState === "idle" ? html`<div class="empty">Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.</div>` : nothing}
       <p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${tmdbNotice} Poster images load from TMDB's image host and may disclose your IP address to it.</p>
     `;

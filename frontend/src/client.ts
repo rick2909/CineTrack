@@ -331,6 +331,18 @@ export async function searchMetadata(
   return result.metadata;
 }
 
+export async function discoverMetadata(
+  hass: Hass, entryId: string, mediaType: MediaType, page = 1,
+): Promise<MetadataPage> {
+  const result = await hass.callWS<{ metadata: MetadataPage }>({
+    type: "cinetrack/v1/metadata/discover",
+    config_entry_id: entryId,
+    media_type: mediaType,
+    page,
+  });
+  return result.metadata;
+}
+
 export async function getMetadata(
   hass: Hass, entryId: string, mediaType: MediaType, externalId: string,
 ): Promise<MetadataDetails> {

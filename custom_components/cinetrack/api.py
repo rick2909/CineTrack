@@ -212,6 +212,10 @@ COMMANDS: dict[str, dict] = {
         vol.Required("query"): TEXT,
         vol.Optional("page", default=1): vol.All(strict_int, vol.Range(min=1, max=500)),
     },
+    "metadata/discover": {
+        **METADATA_COMMON,
+        vol.Optional("page", default=1): vol.All(strict_int, vol.Range(min=1, max=500)),
+    },
     "metadata/details": {
         **METADATA_COMMON,
         vol.Required("external_id"): vol.All(str, vol.Length(min=1, max=12)),
@@ -475,7 +479,11 @@ async def execute(
         kind = MediaType(data["media_type"])
         language = data["language"]
         metadata_value: MetadataPage | MetadataDetails | tuple[Genre, ...]
-        if command == "metadata/search":
+        if command == "metadata/discover":
+            metadata_value = await provider.async_discover(
+                kind, language, data["page"]
+            )
+        elif command == "metadata/search":
             metadata_value = await provider.async_search(
                 kind, data["query"], language, data["page"]
             )
