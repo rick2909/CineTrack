@@ -6,7 +6,7 @@ var y = (r, e, t) => Le(r, typeof e != "symbol" ? e + "" : e, t);
  * Copyright 2019 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const I = globalThis, ie = I.ShadowRoot && (I.ShadyCSS === void 0 || I.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, ne = Symbol(), oe = /* @__PURE__ */ new WeakMap();
+const I = globalThis, ie = I.ShadowRoot && (I.ShadyCSS === void 0 || I.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, ne = Symbol(), se = /* @__PURE__ */ new WeakMap();
 let we = class {
   constructor(e, t, i) {
     if (this._$cssResult$ = !0, i !== ne) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
@@ -17,7 +17,7 @@ let we = class {
     const t = this.t;
     if (ie && e === void 0) {
       const i = t !== void 0 && t.length === 1;
-      i && (e = oe.get(t)), e === void 0 && ((this.o = e = new CSSStyleSheet()).replaceSync(this.cssText), i && oe.set(t, e));
+      i && (e = se.get(t)), e === void 0 && ((this.o = e = new CSSStyleSheet()).replaceSync(this.cssText), i && se.set(t, e));
     }
     return e;
   }
@@ -26,13 +26,13 @@ let we = class {
   }
 };
 const xe = (r) => new we(typeof r == "string" ? r : r + "", void 0, ne), Ce = (r, ...e) => {
-  const t = r.length === 1 ? r[0] : e.reduce((i, n, a) => i + ((s) => {
-    if (s._$cssResult$ === !0) return s.cssText;
-    if (typeof s == "number") return s;
-    throw Error("Value passed to 'css' function must be a 'css' function result: " + s + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
+  const t = r.length === 1 ? r[0] : e.reduce((i, n, a) => i + ((o) => {
+    if (o._$cssResult$ === !0) return o.cssText;
+    if (typeof o == "number") return o;
+    throw Error("Value passed to 'css' function must be a 'css' function result: " + o + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
   })(n) + r[a + 1], r[0]);
   return new we(t, r, ne);
-}, Je = (r, e) => {
+}, Pe = (r, e) => {
   if (ie) r.adoptedStyleSheets = e.map((t) => t instanceof CSSStyleSheet ? t : t.styleSheet);
   else for (const t of e) {
     const i = document.createElement("style"), n = I.litNonce;
@@ -48,7 +48,7 @@ const xe = (r) => new we(typeof r == "string" ? r : r + "", void 0, ne), Ce = (r
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const { is: Pe, defineProperty: qe, getOwnPropertyDescriptor: Ve, getOwnPropertyNames: Ee, getOwnPropertySymbols: Be, getPrototypeOf: Ne } = Object, f = globalThis, de = f.trustedTypes, Oe = de ? de.emptyScript : "", Y = f.reactiveElementPolyfillSupport, J = (r, e) => r, Q = { toAttribute(r, e) {
+const { is: Je, defineProperty: qe, getOwnPropertyDescriptor: Ve, getOwnPropertyNames: Be, getOwnPropertySymbols: Ee, getPrototypeOf: Ne } = Object, f = globalThis, de = f.trustedTypes, Oe = de ? de.emptyScript : "", Y = f.reactiveElementPolyfillSupport, P = (r, e) => r, Q = { toAttribute(r, e) {
   switch (e) {
     case Boolean:
       r = r ? Oe : null;
@@ -76,7 +76,7 @@ const { is: Pe, defineProperty: qe, getOwnPropertyDescriptor: Ve, getOwnProperty
       }
   }
   return t;
-} }, Te = (r, e) => !Pe(r, e), ce = { attribute: !0, type: String, converter: Q, reflect: !1, useDefault: !1, hasChanged: Te };
+} }, Te = (r, e) => !Je(r, e), ce = { attribute: !0, type: String, converter: Q, reflect: !1, useDefault: !1, hasChanged: Te };
 Symbol.metadata ?? (Symbol.metadata = Symbol("metadata")), f.litPropertyMetadata ?? (f.litPropertyMetadata = /* @__PURE__ */ new WeakMap());
 let _ = class extends HTMLElement {
   static addInitializer(e) {
@@ -94,26 +94,26 @@ let _ = class extends HTMLElement {
   static getPropertyDescriptor(e, t, i) {
     const { get: n, set: a } = Ve(this.prototype, e) ?? { get() {
       return this[t];
-    }, set(s) {
-      this[t] = s;
+    }, set(o) {
+      this[t] = o;
     } };
-    return { get: n, set(s) {
+    return { get: n, set(o) {
       const l = n == null ? void 0 : n.call(this);
-      a == null || a.call(this, s), this.requestUpdate(e, l, i);
+      a == null || a.call(this, o), this.requestUpdate(e, l, i);
     }, configurable: !0, enumerable: !0 };
   }
   static getPropertyOptions(e) {
     return this.elementProperties.get(e) ?? ce;
   }
   static _$Ei() {
-    if (this.hasOwnProperty(J("elementProperties"))) return;
+    if (this.hasOwnProperty(P("elementProperties"))) return;
     const e = Ne(this);
     e.finalize(), e.l !== void 0 && (this.l = [...e.l]), this.elementProperties = new Map(e.elementProperties);
   }
   static finalize() {
-    if (this.hasOwnProperty(J("finalized"))) return;
-    if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(J("properties"))) {
-      const t = this.properties, i = [...Ee(t), ...Be(t)];
+    if (this.hasOwnProperty(P("finalized"))) return;
+    if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(P("properties"))) {
+      const t = this.properties, i = [...Be(t), ...Ee(t)];
       for (const n of i) this.createProperty(n, t[n]);
     }
     const e = this[Symbol.metadata];
@@ -162,7 +162,7 @@ let _ = class extends HTMLElement {
   }
   createRenderRoot() {
     const e = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
-    return Je(e, this.constructor.elementStyles), e;
+    return Pe(e, this.constructor.elementStyles), e;
   }
   connectedCallback() {
     var e;
@@ -187,31 +187,31 @@ let _ = class extends HTMLElement {
     var a;
     const i = this.constructor.elementProperties.get(e), n = this.constructor._$Eu(e, i);
     if (n !== void 0 && i.reflect === !0) {
-      const s = (((a = i.converter) == null ? void 0 : a.toAttribute) !== void 0 ? i.converter : Q).toAttribute(t, i.type);
-      this._$Em = e, s == null ? this.removeAttribute(n) : this.setAttribute(n, s), this._$Em = null;
+      const o = (((a = i.converter) == null ? void 0 : a.toAttribute) !== void 0 ? i.converter : Q).toAttribute(t, i.type);
+      this._$Em = e, o == null ? this.removeAttribute(n) : this.setAttribute(n, o), this._$Em = null;
     }
   }
   _$AK(e, t) {
-    var a, s;
+    var a, o;
     const i = this.constructor, n = i._$Eh.get(e);
     if (n !== void 0 && this._$Em !== n) {
-      const l = i.getPropertyOptions(n), o = typeof l.converter == "function" ? { fromAttribute: l.converter } : ((a = l.converter) == null ? void 0 : a.fromAttribute) !== void 0 ? l.converter : Q;
+      const l = i.getPropertyOptions(n), s = typeof l.converter == "function" ? { fromAttribute: l.converter } : ((a = l.converter) == null ? void 0 : a.fromAttribute) !== void 0 ? l.converter : Q;
       this._$Em = n;
-      const h = o.fromAttribute(t, l.type);
-      this[n] = h ?? ((s = this._$Ej) == null ? void 0 : s.get(n)) ?? h, this._$Em = null;
+      const h = s.fromAttribute(t, l.type);
+      this[n] = h ?? ((o = this._$Ej) == null ? void 0 : o.get(n)) ?? h, this._$Em = null;
     }
   }
   requestUpdate(e, t, i, n = !1, a) {
-    var s;
+    var o;
     if (e !== void 0) {
       const l = this.constructor;
-      if (n === !1 && (a = this[e]), i ?? (i = l.getPropertyOptions(e)), !((i.hasChanged ?? Te)(a, t) || i.useDefault && i.reflect && a === ((s = this._$Ej) == null ? void 0 : s.get(e)) && !this.hasAttribute(l._$Eu(e, i)))) return;
+      if (n === !1 && (a = this[e]), i ?? (i = l.getPropertyOptions(e)), !((i.hasChanged ?? Te)(a, t) || i.useDefault && i.reflect && a === ((o = this._$Ej) == null ? void 0 : o.get(e)) && !this.hasAttribute(l._$Eu(e, i)))) return;
       this.C(e, t, i);
     }
     this.isUpdatePending === !1 && (this._$ES = this._$EP());
   }
-  C(e, t, { useDefault: i, reflect: n, wrapped: a }, s) {
-    i && !(this._$Ej ?? (this._$Ej = /* @__PURE__ */ new Map())).has(e) && (this._$Ej.set(e, s ?? t ?? this[e]), a !== !0 || s !== void 0) || (this._$AL.has(e) || (this.hasUpdated || i || (t = void 0), this._$AL.set(e, t)), n === !0 && this._$Em !== e && (this._$Eq ?? (this._$Eq = /* @__PURE__ */ new Set())).add(e));
+  C(e, t, { useDefault: i, reflect: n, wrapped: a }, o) {
+    i && !(this._$Ej ?? (this._$Ej = /* @__PURE__ */ new Map())).has(e) && (this._$Ej.set(e, o ?? t ?? this[e]), a !== !0 || o !== void 0) || (this._$AL.has(e) || (this.hasUpdated || i || (t = void 0), this._$AL.set(e, t)), n === !0 && this._$Em !== e && (this._$Eq ?? (this._$Eq = /* @__PURE__ */ new Set())).add(e));
   }
   async _$EP() {
     this.isUpdatePending = !0;
@@ -231,13 +231,13 @@ let _ = class extends HTMLElement {
     if (!this.isUpdatePending) return;
     if (!this.hasUpdated) {
       if (this.renderRoot ?? (this.renderRoot = this.createRenderRoot()), this._$Ep) {
-        for (const [a, s] of this._$Ep) this[a] = s;
+        for (const [a, o] of this._$Ep) this[a] = o;
         this._$Ep = void 0;
       }
       const n = this.constructor.elementProperties;
-      if (n.size > 0) for (const [a, s] of n) {
-        const { wrapped: l } = s, o = this[a];
-        l !== !0 || this._$AL.has(a) || o === void 0 || this.C(a, void 0, s, o);
+      if (n.size > 0) for (const [a, o] of n) {
+        const { wrapped: l } = o, s = this[a];
+        l !== !0 || this._$AL.has(a) || s === void 0 || this.C(a, void 0, o, s);
       }
     }
     let e = !1;
@@ -281,13 +281,13 @@ let _ = class extends HTMLElement {
   firstUpdated(e) {
   }
 };
-_.elementStyles = [], _.shadowRootOptions = { mode: "open" }, _[J("elementProperties")] = /* @__PURE__ */ new Map(), _[J("finalized")] = /* @__PURE__ */ new Map(), Y == null || Y({ ReactiveElement: _ }), (f.reactiveElementVersions ?? (f.reactiveElementVersions = [])).push("2.1.2");
+_.elementStyles = [], _.shadowRootOptions = { mode: "open" }, _[P("elementProperties")] = /* @__PURE__ */ new Map(), _[P("finalized")] = /* @__PURE__ */ new Map(), Y == null || Y({ ReactiveElement: _ }), (f.reactiveElementVersions ?? (f.reactiveElementVersions = [])).push("2.1.2");
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const P = globalThis, he = (r) => r, z = P.trustedTypes, ge = z ? z.createPolicy("lit-html", { createHTML: (r) => r }) : void 0, $e = "$lit$", k = `lit$${Math.random().toFixed(9).slice(2)}$`, Ae = "?" + k, He = `<${Ae}>`, $ = document, V = () => $.createComment(""), E = (r) => r === null || typeof r != "object" && typeof r != "function", re = Array.isArray, Ie = (r) => re(r) || typeof (r == null ? void 0 : r[Symbol.iterator]) == "function", F = `[ 	
+const J = globalThis, he = (r) => r, z = J.trustedTypes, ge = z ? z.createPolicy("lit-html", { createHTML: (r) => r }) : void 0, $e = "$lit$", k = `lit$${Math.random().toFixed(9).slice(2)}$`, Ae = "?" + k, He = `<${Ae}>`, $ = document, V = () => $.createComment(""), B = (r) => r === null || typeof r != "object" && typeof r != "function", re = Array.isArray, Ie = (r) => re(r) || typeof (r == null ? void 0 : r[Symbol.iterator]) == "function", F = `[ 	
 \f\r]`, x = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ue = /-->/g, ve = />/g, w = RegExp(`>|${F}(?:([^\\s"'>=/]+)(${F}*=${F}*(?:[^ 	
 \f\r"'\`<>=]|("|')|))|$)`, "g"), be = /'/g, pe = /"/g, je = /^(?:script|style|textarea|title)$/i, ze = (r) => (e, ...t) => ({ _$litType$: r, strings: e, values: t }), b = ze(1), M = Symbol.for("lit-noChange"), c = Symbol.for("lit-nothing"), me = /* @__PURE__ */ new WeakMap(), C = $.createTreeWalker($, 129);
 function Se(r, e) {
@@ -296,44 +296,44 @@ function Se(r, e) {
 }
 const We = (r, e) => {
   const t = r.length - 1, i = [];
-  let n, a = e === 2 ? "<svg>" : e === 3 ? "<math>" : "", s = x;
+  let n, a = e === 2 ? "<svg>" : e === 3 ? "<math>" : "", o = x;
   for (let l = 0; l < t; l++) {
-    const o = r[l];
+    const s = r[l];
     let h, u, g = -1, p = 0;
-    for (; p < o.length && (s.lastIndex = p, u = s.exec(o), u !== null); ) p = s.lastIndex, s === x ? u[1] === "!--" ? s = ue : u[1] !== void 0 ? s = ve : u[2] !== void 0 ? (je.test(u[2]) && (n = RegExp("</" + u[2], "g")), s = w) : u[3] !== void 0 && (s = w) : s === w ? u[0] === ">" ? (s = n ?? x, g = -1) : u[1] === void 0 ? g = -2 : (g = s.lastIndex - u[2].length, h = u[1], s = u[3] === void 0 ? w : u[3] === '"' ? pe : be) : s === pe || s === be ? s = w : s === ue || s === ve ? s = x : (s = w, n = void 0);
-    const m = s === w && r[l + 1].startsWith("/>") ? " " : "";
-    a += s === x ? o + He : g >= 0 ? (i.push(h), o.slice(0, g) + $e + o.slice(g) + k + m) : o + k + (g === -2 ? l : m);
+    for (; p < s.length && (o.lastIndex = p, u = o.exec(s), u !== null); ) p = o.lastIndex, o === x ? u[1] === "!--" ? o = ue : u[1] !== void 0 ? o = ve : u[2] !== void 0 ? (je.test(u[2]) && (n = RegExp("</" + u[2], "g")), o = w) : u[3] !== void 0 && (o = w) : o === w ? u[0] === ">" ? (o = n ?? x, g = -1) : u[1] === void 0 ? g = -2 : (g = o.lastIndex - u[2].length, h = u[1], o = u[3] === void 0 ? w : u[3] === '"' ? pe : be) : o === pe || o === be ? o = w : o === ue || o === ve ? o = x : (o = w, n = void 0);
+    const m = o === w && r[l + 1].startsWith("/>") ? " " : "";
+    a += o === x ? s + He : g >= 0 ? (i.push(h), s.slice(0, g) + $e + s.slice(g) + k + m) : s + k + (g === -2 ? l : m);
   }
   return [Se(r, a + (r[t] || "<?>") + (e === 2 ? "</svg>" : e === 3 ? "</math>" : "")), i];
 };
-class B {
+class E {
   constructor({ strings: e, _$litType$: t }, i) {
     let n;
     this.parts = [];
-    let a = 0, s = 0;
-    const l = e.length - 1, o = this.parts, [h, u] = We(e, t);
-    if (this.el = B.createElement(h, i), C.currentNode = this.el.content, t === 2 || t === 3) {
+    let a = 0, o = 0;
+    const l = e.length - 1, s = this.parts, [h, u] = We(e, t);
+    if (this.el = E.createElement(h, i), C.currentNode = this.el.content, t === 2 || t === 3) {
       const g = this.el.content.firstChild;
       g.replaceWith(...g.childNodes);
     }
-    for (; (n = C.nextNode()) !== null && o.length < l; ) {
+    for (; (n = C.nextNode()) !== null && s.length < l; ) {
       if (n.nodeType === 1) {
         if (n.hasAttributes()) for (const g of n.getAttributeNames()) if (g.endsWith($e)) {
-          const p = u[s++], m = n.getAttribute(g).split(k), v = /([.?@])?(.*)/.exec(p);
-          o.push({ type: 1, index: a, name: v[2], strings: m, ctor: v[1] === "." ? Ke : v[1] === "?" ? Ye : v[1] === "@" ? Fe : W }), n.removeAttribute(g);
-        } else g.startsWith(k) && (o.push({ type: 6, index: a }), n.removeAttribute(g));
+          const p = u[o++], m = n.getAttribute(g).split(k), v = /([.?@])?(.*)/.exec(p);
+          s.push({ type: 1, index: a, name: v[2], strings: m, ctor: v[1] === "." ? Ke : v[1] === "?" ? Ye : v[1] === "@" ? Fe : W }), n.removeAttribute(g);
+        } else g.startsWith(k) && (s.push({ type: 6, index: a }), n.removeAttribute(g));
         if (je.test(n.tagName)) {
           const g = n.textContent.split(k), p = g.length - 1;
           if (p > 0) {
             n.textContent = z ? z.emptyScript : "";
-            for (let m = 0; m < p; m++) n.append(g[m], V()), C.nextNode(), o.push({ type: 2, index: ++a });
+            for (let m = 0; m < p; m++) n.append(g[m], V()), C.nextNode(), s.push({ type: 2, index: ++a });
             n.append(g[p], V());
           }
         }
-      } else if (n.nodeType === 8) if (n.data === Ae) o.push({ type: 2, index: a });
+      } else if (n.nodeType === 8) if (n.data === Ae) s.push({ type: 2, index: a });
       else {
         let g = -1;
-        for (; (g = n.data.indexOf(k, g + 1)) !== -1; ) o.push({ type: 7, index: a }), g += k.length - 1;
+        for (; (g = n.data.indexOf(k, g + 1)) !== -1; ) s.push({ type: 7, index: a }), g += k.length - 1;
       }
       a++;
     }
@@ -344,10 +344,10 @@ class B {
   }
 }
 function L(r, e, t = r, i) {
-  var s, l;
+  var o, l;
   if (e === M) return e;
-  let n = i !== void 0 ? (s = t._$Co) == null ? void 0 : s[i] : t._$Cl;
-  const a = E(e) ? void 0 : e._$litDirective$;
+  let n = i !== void 0 ? (o = t._$Co) == null ? void 0 : o[i] : t._$Cl;
+  const a = B(e) ? void 0 : e._$litDirective$;
   return (n == null ? void 0 : n.constructor) !== a && ((l = n == null ? void 0 : n._$AO) == null || l.call(n, !1), a === void 0 ? n = void 0 : (n = new a(r), n._$AT(r, t, i)), i !== void 0 ? (t._$Co ?? (t._$Co = []))[i] = n : t._$Cl = n), n !== void 0 && (e = L(r, n._$AS(r, e.values), n, i)), e;
 }
 class Ue {
@@ -363,13 +363,13 @@ class Ue {
   u(e) {
     const { el: { content: t }, parts: i } = this._$AD, n = ((e == null ? void 0 : e.creationScope) ?? $).importNode(t, !0);
     C.currentNode = n;
-    let a = C.nextNode(), s = 0, l = 0, o = i[0];
-    for (; o !== void 0; ) {
-      if (s === o.index) {
+    let a = C.nextNode(), o = 0, l = 0, s = i[0];
+    for (; s !== void 0; ) {
+      if (o === s.index) {
         let h;
-        o.type === 2 ? h = new N(a, a.nextSibling, this, e) : o.type === 1 ? h = new o.ctor(a, o.name, o.strings, this, e) : o.type === 6 && (h = new Ge(a, this, e)), this._$AV.push(h), o = i[++l];
+        s.type === 2 ? h = new N(a, a.nextSibling, this, e) : s.type === 1 ? h = new s.ctor(a, s.name, s.strings, this, e) : s.type === 6 && (h = new Ge(a, this, e)), this._$AV.push(h), s = i[++l];
       }
-      s !== (o == null ? void 0 : o.index) && (a = C.nextNode(), s++);
+      o !== (s == null ? void 0 : s.index) && (a = C.nextNode(), o++);
     }
     return C.currentNode = $, n;
   }
@@ -398,7 +398,7 @@ class N {
     return this._$AB;
   }
   _$AI(e, t = this) {
-    e = L(this, e, t), E(e) ? e === c || e == null || e === "" ? (this._$AH !== c && this._$AR(), this._$AH = c) : e !== this._$AH && e !== M && this._(e) : e._$litType$ !== void 0 ? this.$(e) : e.nodeType !== void 0 ? this.T(e) : Ie(e) ? this.k(e) : this._(e);
+    e = L(this, e, t), B(e) ? e === c || e == null || e === "" ? (this._$AH !== c && this._$AR(), this._$AH = c) : e !== this._$AH && e !== M && this._(e) : e._$litType$ !== void 0 ? this.$(e) : e.nodeType !== void 0 ? this.T(e) : Ie(e) ? this.k(e) : this._(e);
   }
   O(e) {
     return this._$AA.parentNode.insertBefore(e, this._$AB);
@@ -407,20 +407,20 @@ class N {
     this._$AH !== e && (this._$AR(), this._$AH = this.O(e));
   }
   _(e) {
-    this._$AH !== c && E(this._$AH) ? this._$AA.nextSibling.data = e : this.T($.createTextNode(e)), this._$AH = e;
+    this._$AH !== c && B(this._$AH) ? this._$AA.nextSibling.data = e : this.T($.createTextNode(e)), this._$AH = e;
   }
   $(e) {
     var a;
-    const { values: t, _$litType$: i } = e, n = typeof i == "number" ? this._$AC(e) : (i.el === void 0 && (i.el = B.createElement(Se(i.h, i.h[0]), this.options)), i);
+    const { values: t, _$litType$: i } = e, n = typeof i == "number" ? this._$AC(e) : (i.el === void 0 && (i.el = E.createElement(Se(i.h, i.h[0]), this.options)), i);
     if (((a = this._$AH) == null ? void 0 : a._$AD) === n) this._$AH.p(t);
     else {
-      const s = new Ue(n, this), l = s.u(this.options);
-      s.p(t), this.T(l), this._$AH = s;
+      const o = new Ue(n, this), l = o.u(this.options);
+      o.p(t), this.T(l), this._$AH = o;
     }
   }
   _$AC(e) {
     let t = me.get(e.strings);
-    return t === void 0 && me.set(e.strings, t = new B(e)), t;
+    return t === void 0 && me.set(e.strings, t = new E(e)), t;
   }
   k(e) {
     re(this._$AH) || (this._$AH = [], this._$AR());
@@ -453,14 +453,14 @@ class W {
   }
   _$AI(e, t = this, i, n) {
     const a = this.strings;
-    let s = !1;
-    if (a === void 0) e = L(this, e, t, 0), s = !E(e) || e !== this._$AH && e !== M, s && (this._$AH = e);
+    let o = !1;
+    if (a === void 0) e = L(this, e, t, 0), o = !B(e) || e !== this._$AH && e !== M, o && (this._$AH = e);
     else {
       const l = e;
-      let o, h;
-      for (e = a[0], o = 0; o < a.length - 1; o++) h = L(this, l[i + o], t, o), h === M && (h = this._$AH[o]), s || (s = !E(h) || h !== this._$AH[o]), h === c ? e = c : e !== c && (e += (h ?? "") + a[o + 1]), this._$AH[o] = h;
+      let s, h;
+      for (e = a[0], s = 0; s < a.length - 1; s++) h = L(this, l[i + s], t, s), h === M && (h = this._$AH[s]), o || (o = !B(h) || h !== this._$AH[s]), h === c ? e = c : e !== c && (e += (h ?? "") + a[s + 1]), this._$AH[s] = h;
     }
-    s && !n && this.j(e);
+    o && !n && this.j(e);
   }
   j(e) {
     e === c ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
@@ -507,8 +507,8 @@ class Ge {
     L(this, e);
   }
 }
-const G = P.litHtmlPolyfillSupport;
-G == null || G(B, N), (P.litHtmlVersions ?? (P.litHtmlVersions = [])).push("3.3.3");
+const G = J.litHtmlPolyfillSupport;
+G == null || G(E, N), (J.litHtmlVersions ?? (J.litHtmlVersions = [])).push("3.3.3");
 const Ze = (r, e, t) => {
   const i = (t == null ? void 0 : t.renderBefore) ?? e;
   let n = i._$litPart$;
@@ -554,7 +554,7 @@ R._$litElement$ = !0, R.finalized = !0, (fe = T.litElementHydrateSupport) == nul
 const Z = T.litElementPolyfillSupport;
 Z == null || Z({ LitElement: R });
 (T.litElementVersions ?? (T.litElementVersions = [])).push("4.2.2");
-const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "Requests", nt = "Settings", rt = "Title", at = "Movies", st = "Library", ot = "Movie", lt = "Refresh", dt = "Watched", ct = "Unwatched", ht = "Unstarted", gt = "Type", ut = "All", vt = "Sort", bt = "Search", pt = "Previous", mt = "Next", yt = "Page", kt = "of", ft = "Releases", wt = "Save", Ct = "Cancel", Tt = "Season", $t = "Episode", At = "Logged", jt = "Log", St = "Done", _t = "Skip", Rt = "Free", Dt = "Rent", Mt = "Buy", Lt = "Declined", xt = "Available", Jt = "Failed", Pt = "Unknown", qt = "Region", Vt = "stars", Et = "Remove", Bt = "Cast", Nt = "Crew", Ot = "Recommended", Ht = "Request", It = "Created", zt = "Availability", Wt = "pending", Ut = "approved", Kt = "declined", Yt = "available", Ft = "failed", Gt = "unknown", Zt = "library", Qt = "watchlist", _e = {
+const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "Requests", nt = "Settings", rt = "Title", at = "Movies", ot = "Library", st = "Movie", lt = "Refresh", dt = "Watched", ct = "Unwatched", ht = "Unstarted", gt = "Type", ut = "All", vt = "Sort", bt = "Search", pt = "Previous", mt = "Next", yt = "Page", kt = "of", ft = "Releases", wt = "Save", Ct = "Cancel", Tt = "Season", $t = "Episode", At = "Logged", jt = "Log", St = "Done", _t = "Skip", Rt = "Free", Dt = "Rent", Mt = "Buy", Lt = "Declined", xt = "Available", Pt = "Failed", Jt = "Unknown", qt = "Region", Vt = "stars", Bt = "Remove", Et = "Cast", Nt = "Crew", Ot = "Recommended", Ht = "Request", It = "Created", zt = "Availability", Wt = "pending", Ut = "approved", Kt = "declined", Yt = "available", Ft = "failed", Gt = "unknown", Zt = "library", Qt = "watchlist", _e = {
   Overview: Qe,
   Discover: Xe,
   "My Library": "My Library",
@@ -600,8 +600,8 @@ const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "
   "TV shows": "TV shows",
   "Choose from": "Choose from",
   "Library and watchlist": "Library and watchlist",
-  Library: st,
-  Movie: ot,
+  Library: ot,
+  Movie: st,
   "TV show": "TV show",
   "Pending approval": "Pending approval",
   "Approved · availability not confirmed": "Approved · availability not confirmed",
@@ -638,12 +638,17 @@ const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "
   Search: bt,
   "Refresh search and library": "Refresh search and library",
   "Searching TMDB": "Searching TMDB",
+  "Loading recommendations": "Loading recommendations",
+  "Loading popular titles from TMDB.": "Loading popular titles from TMDB.",
   "Looking for matching titles.": "Looking for matching titles.",
+  "Recommended movies": "Recommended movies",
+  "Recommended TV shows": "Recommended TV shows",
   Previous: pt,
   Next: mt,
   Page: yt,
   of: kt,
   "No results found. Try another title.": "No results found. Try another title.",
+  "No recommendations available. Try again later.": "No recommendations available. Try again later.",
   "Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.": "Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.",
   "Poster images load from TMDB's image host and may disclose your IP address to it.": "Poster images load from TMDB's image host and may disclose your IP address to it.",
   "No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.": "No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.",
@@ -710,7 +715,7 @@ const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "
   "Approved, not yet available": "Approved, not yet available",
   Declined: Lt,
   Available: xt,
-  Failed: Jt,
+  Failed: Pt,
   "No overview is available for this title.": "No overview is available for this title.",
   "Remove from library": "Remove from library",
   "Add to library": "Add to library",
@@ -732,7 +737,7 @@ const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "
   "Previously removed": "Previously removed",
   "Not in the library": "Not in the library",
   "Request status": "Request status",
-  Unknown: Pt,
+  Unknown: Jt,
   "CineTrack will reconcile this uncertain request before another submission.": "CineTrack will reconcile this uncertain request before another submission.",
   "Refresh request status": "Refresh request status",
   "Request movie": "Request movie",
@@ -770,10 +775,10 @@ const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "
   "Record a viewing": "Record a viewing",
   "Record viewing": "Record viewing",
   "Viewing history": "Viewing history",
-  Remove: Et,
+  Remove: Bt,
   "No viewings recorded.": "No viewings recorded.",
   "Cast and crew": "Cast and crew",
-  Cast: Bt,
+  Cast: Et,
   Crew: Nt,
   "No cast information available.": "No cast information available.",
   Recommended: Ot,
@@ -897,7 +902,7 @@ const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "
   watchlist: Qt,
   "Checked {checked} of {total} titles. Results may be incomplete. Streaming data provided by JustWatch via TMDB.": "Checked {checked} of {total} titles. Results may be incomplete. Streaming data provided by JustWatch via TMDB.",
   "Checked {checked} of {total} titles; {failures} checks failed or expired. Results may be incomplete. Streaming data provided by JustWatch via TMDB.": "Checked {checked} of {total} titles; {failures} checks failed or expired. Results may be incomplete. Streaming data provided by JustWatch via TMDB."
-}, Xt = "Overzicht", ei = "Ontdekken", ti = "Kijklijst", ii = "Geschiedenis", ni = "Aanvragen", ri = "Instellingen", ai = "Titel", si = "Films", oi = "Bibliotheek", li = "Film", di = "Vernieuwen", ci = "Bekeken", hi = "Niet bekeken", gi = "Niet begonnen", ui = "Type", vi = "Alles", bi = "Sorteren", pi = "Zoeken", mi = "Vorige", yi = "Volgende", ki = "Pagina", fi = "van", wi = "Verschijnt op", Ci = "Opslaan", Ti = "Annuleren", $i = "Seizoen", Ai = "Aflevering", ji = "Vastgelegd", Si = "Vastleggen:", _i = "Klaar", Ri = "Overslaan", Di = "Gratis", Mi = "Huren", Li = "Kopen", xi = "Afgewezen", Ji = "Beschikbaar", Pi = "Mislukt", qi = "Onbekend", Vi = "Regio", Ei = "sterren", Bi = "Verwijderen", Ni = "Cast", Oi = "Crew", Hi = "Aanbevolen", Ii = "Aanvraag", zi = "Aangemaakt", Wi = "Beschikbaarheid", Ui = "wacht op goedkeuring", Ki = "goedgekeurd, nog niet beschikbaar", Yi = "afgewezen", Fi = "beschikbaar", Gi = "mislukt", Zi = "onbekend", Qi = "bibliotheek", Xi = "kijklijst", en = {
+}, Xt = "Overzicht", ei = "Ontdekken", ti = "Kijklijst", ii = "Geschiedenis", ni = "Aanvragen", ri = "Instellingen", ai = "Titel", oi = "Films", si = "Bibliotheek", li = "Film", di = "Vernieuwen", ci = "Bekeken", hi = "Niet bekeken", gi = "Niet begonnen", ui = "Type", vi = "Alles", bi = "Sorteren", pi = "Zoeken", mi = "Vorige", yi = "Volgende", ki = "Pagina", fi = "van", wi = "Verschijnt op", Ci = "Opslaan", Ti = "Annuleren", $i = "Seizoen", Ai = "Aflevering", ji = "Vastgelegd", Si = "Vastleggen:", _i = "Klaar", Ri = "Overslaan", Di = "Gratis", Mi = "Huren", Li = "Kopen", xi = "Afgewezen", Pi = "Beschikbaar", Ji = "Mislukt", qi = "Onbekend", Vi = "Regio", Bi = "sterren", Ei = "Verwijderen", Ni = "Cast", Oi = "Crew", Hi = "Aanbevolen", Ii = "Aanvraag", zi = "Aangemaakt", Wi = "Beschikbaarheid", Ui = "wacht op goedkeuring", Ki = "goedgekeurd, nog niet beschikbaar", Yi = "afgewezen", Fi = "beschikbaar", Gi = "mislukt", Zi = "onbekend", Qi = "bibliotheek", Xi = "kijklijst", en = {
   Overview: Xt,
   Discover: ei,
   "My Library": "Mijn bibliotheek",
@@ -939,11 +944,11 @@ const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "
   "Maximum items": "Maximumaantal",
   "Media type": "Mediatype",
   "Movies and TV shows": "Films en series",
-  Movies: si,
+  Movies: oi,
   "TV shows": "Series",
   "Choose from": "Kiezen uit",
   "Library and watchlist": "Bibliotheek en kijklijst",
-  Library: oi,
+  Library: si,
   Movie: li,
   "TV show": "Serie",
   "Pending approval": "Wacht op goedkeuring",
@@ -981,12 +986,17 @@ const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "
   Search: pi,
   "Refresh search and library": "Zoekresultaten en bibliotheek vernieuwen",
   "Searching TMDB": "TMDB doorzoeken",
+  "Loading recommendations": "Aanbevelingen laden",
+  "Loading popular titles from TMDB.": "Populaire titels van TMDB laden.",
   "Looking for matching titles.": "Zoeken naar overeenkomende titels.",
+  "Recommended movies": "Aanbevolen films",
+  "Recommended TV shows": "Aanbevolen series",
   Previous: mi,
   Next: yi,
   Page: ki,
   of: fi,
   "No results found. Try another title.": "Geen resultaten gevonden. Probeer een andere titel.",
+  "No recommendations available. Try again later.": "Geen aanbevelingen beschikbaar. Probeer het later opnieuw.",
   "Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.": "Zoek in TMDB naar een film of serie. Je lokale bibliotheek wordt pas gewijzigd wanneer je een actie bij een titel kiest.",
   "Poster images load from TMDB's image host and may disclose your IP address to it.": "Posters worden geladen van de afbeeldingenserver van TMDB, die daarbij mogelijk je IP-adres ontvangt.",
   "No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.": "Nog geen kijkbeurten. Leg elke kijkbeurt vast op de detailpagina van een titel; opnieuw bekijken wordt als aparte kijkbeurt opgeslagen.",
@@ -1052,8 +1062,8 @@ const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "
   Buy: Li,
   "Approved, not yet available": "Goedgekeurd, nog niet beschikbaar",
   Declined: xi,
-  Available: Ji,
-  Failed: Pi,
+  Available: Pi,
+  Failed: Ji,
   "No overview is available for this title.": "Er is geen beschrijving beschikbaar voor deze titel.",
   "Remove from library": "Uit bibliotheek verwijderen",
   "Add to library": "Aan bibliotheek toevoegen",
@@ -1102,7 +1112,7 @@ const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "
   "Not in your library": "Niet in je bibliotheek",
   "Not on your watchlist": "Niet op je kijklijst",
   "not rated": "niet beoordeeld",
-  stars: Ei,
+  stars: Bi,
   "Update rating": "Waardering bijwerken",
   "Set rating": "Waardering instellen",
   "Remove rating": "Waardering verwijderen",
@@ -1113,7 +1123,7 @@ const Qe = "Overview", Xe = "Discover", et = "Watchlist", tt = "History", it = "
   "Record a viewing": "Een kijkbeurt vastleggen",
   "Record viewing": "Kijkbeurt vastleggen",
   "Viewing history": "Kijkgeschiedenis",
-  Remove: Bi,
+  Remove: Ei,
   "No viewings recorded.": "Geen kijkbeurten vastgelegd.",
   "Cast and crew": "Cast en crew",
   Cast: Ni,
@@ -1263,10 +1273,10 @@ function an(r, e = Date.now()) {
   const t = Date.parse(r.fetched_at);
   return !Number.isFinite(t) || e - t >= 720 * 60 * 1e3;
 }
-function sn(r, e) {
+function on(r, e) {
   return r.callWS({ type: "cinetrack/v1/overview", config_entry_id: e });
 }
-async function on(r, e, t) {
+async function sn(r, e, t) {
   return (await Re(r, "requests", e, t)).items;
 }
 async function ke(r, e, t, i) {
@@ -1410,11 +1420,11 @@ class te extends R {
     return !((i = this.config) != null && i.media_type) || this.config.media_type === "all" || this.config.media_type === t.media_type;
   }
   async collections(t, i, n, a) {
-    const [s, l] = await Promise.all([
+    const [o, l] = await Promise.all([
       a !== "watchlist" ? ke(t, i, n, "library") : Promise.resolve([]),
       a !== "library" ? ke(t, i, n, "watchlist") : Promise.resolve([])
     ]);
-    return [...new Map([...s, ...l].filter((o) => this.matchesFilter(o)).map((o) => [o.id, o])).values()];
+    return [...new Map([...o, ...l].filter((s) => this.matchesFilter(s)).map((s) => [s.id, s])).values()];
   }
   async load() {
     const t = ++this.generation, i = this.hass, n = this.config;
@@ -1425,11 +1435,11 @@ class te extends R {
       }
       this.state = "loading";
       try {
-        const s = (await i.callWS({ type: "config_entries/get", domain: "cinetrack" })).filter((v) => v.state === "loaded");
-        if (s.length !== 1) throw new Error("CineTrack is not loaded");
-        const l = s[0].entry_id, o = await sn(i, l);
+        const o = (await i.callWS({ type: "config_entries/get", domain: "cinetrack" })).filter((v) => v.state === "loaded");
+        if (o.length !== 1) throw new Error("CineTrack is not loaded");
+        const l = o[0].entry_id, s = await on(i, l);
         if (t !== this.generation || !this.isConnected) return;
-        const h = o.profile.id;
+        const h = s.profile.id;
         let u = [], g = "", p, m;
         if (this.kind === "watchlist")
           u = (await dn(i, l, h, "watchlist")).filter((d) => this.matchesFilter(d.media)).map((d) => ({
@@ -1448,7 +1458,7 @@ class te extends R {
             };
           });
         else if (this.kind === "requests")
-          u = (await on(i, l, h)).filter((d) => this.matchesFilter(d.media) && ["pending", "approved", "unknown"].includes(d.request.status)).map((d) => ({
+          u = (await sn(i, l, h)).filter((d) => this.matchesFilter(d.media) && ["pending", "approved", "unknown"].includes(d.request.status)).map((d) => ({
             key: d.request.id,
             title: d.media.title,
             subtitle: "",
@@ -1470,8 +1480,8 @@ class te extends R {
                   const O = await cn(i, l, S.media_type, De.value);
                   if (an(O))
                     return U++, null;
-                  const se = O.providers.filter((H) => H.included_in_subscription && H.categories.includes("subscription"));
-                  return se.length ? { key: S.id, title: S.title, subtitle: se.map((H) => H.name).join(", ") } : null;
+                  const oe = O.providers.filter((H) => H.included_in_subscription && H.categories.includes("subscription"));
+                  return oe.length ? { key: S.id, title: S.title, subtitle: oe.map((H) => H.name).join(", ") } : null;
                 } catch {
                   return U++, null;
                 }

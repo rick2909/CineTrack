@@ -330,7 +330,8 @@ are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 
 Metadata commands do not require a profile or revision and return `{metadata: ...}`.
 Each requires `config_entry_id`, `media_type` (`movie` or `tv`) and optional
-`language` (default `en-US`). `metadata/search` takes `query` and optional
+`language` (default `en-US`). `metadata/discover` takes optional `page` (1–500, default 1) and returns popular
+TMDB titles for the selected movie or TV type. `metadata/search` takes `query` and optional
 `page` (1–500, default 1), returning `items`, `page` and `total_pages`.
 `metadata/details` takes a decimal TMDB `external_id` and optional boolean
 `refresh`, returning a summary, genres, cast, crew, recommendations,

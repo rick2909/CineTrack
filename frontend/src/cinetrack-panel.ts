@@ -6,6 +6,7 @@ import {
   artworkUrl,
   createRequest,
   dateTimeLocal,
+  discoverMetadata,
   findLocalMedia,
   formatHassDateTime,
   getAvailability,
@@ -285,7 +286,7 @@ export class CineTrackPanel extends LitElement {
       button, input, select { font: inherit; color: inherit; }
       button { cursor: pointer; }
       .menu { border: 0; background: transparent; padding: 8px; border-radius: 8px; }
-      .layout { max-width: 1440px; margin: auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: calc(100vh - 56px); }
+      .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: calc(100vh - 56px); }
       nav { padding: 28px 12px; border-right: 1px solid var(--divider-color); }
       .nav-label { color: var(--secondary-text-color); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
       .nav-label { padding: 0 12px 12px; }
@@ -294,7 +295,7 @@ export class CineTrackPanel extends LitElement {
       .nav-button:hover { background: var(--secondary-background-color, var(--card-background-color)); color: var(--primary-text-color); }
       .nav-button[aria-current="page"] { color: var(--primary-color); background: var(--secondary-background-color, var(--card-background-color)); font-weight: 600; }
       ha-icon { --mdc-icon-size: 21px; flex: none; }
-      main { min-width: 0; padding: 36px clamp(20px, 4vw, 56px) 64px; }
+      main { width: 100%; max-width: 1220px; min-width: 0; padding: 36px clamp(20px, 4vw, 56px) 64px; }
       .heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
       h1 { margin: 0; font-family: var(--ha-font-family-heading, var(--paper-font-headline_-_font-family, inherit)); font-size: var(--ha-font-size-2xl, 1.7rem); font-weight: var(--ha-font-weight-heading, 700); line-height: var(--ha-line-height-condensed, 1.2); }
       h2 { margin: 0; font-size: 1.12rem; }
@@ -335,7 +336,7 @@ export class CineTrackPanel extends LitElement {
       .collection-search { margin: 0; }
       .collection-refresh:disabled { opacity: .6; cursor: wait; }
       .search-type { display: flex; gap: 8px; }
-      .search-type button { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 6px; height: 42px; min-height: 42px; padding: 4px 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; }
+      .search-type button { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 6px; height: 42px; min-height: 42px; padding: 4px 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; white-space: nowrap; }
       .search-type ha-icon { --mdc-icon-size: 18px; }
       .search-type button[aria-pressed="true"] { color: var(--primary-color); border-color: var(--primary-color); }
       .pagination { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 24px; }
@@ -417,6 +418,8 @@ export class CineTrackPanel extends LitElement {
       void this.loadWorkspace().then(() => {
         if (this.state === "ready" && this.section === "discover" && this.discoverQuery.trim()) {
           void this.search();
+        } else if (this.state === "ready" && this.section === "discover") {
+          void this.loadDiscover();
         }
       });
     } else if (languageChanged && this.hass && entryId && this.state === "ready") {
@@ -447,6 +450,9 @@ export class CineTrackPanel extends LitElement {
         if (this.state === "ready" && this.section === "discover" &&
           this.discoverQuery.trim() && this.searchState === "loading") {
           void this.search();
+        } else if (this.state === "ready" && this.section === "discover" &&
+          !this.discoverQuery.trim()) {
+          void this.loadDiscover();
         }
       });
     }
@@ -509,6 +515,9 @@ export class CineTrackPanel extends LitElement {
       if (this.section === "availability") {
         void this.loadAvailabilityItems(hass, entryId, profileId);
       }
+      if (this.section === "discover" && !this.discoverQuery.trim()) {
+        void this.loadDiscover();
+      }
     } catch {
       if (requestId !== this.requestId || !this.isConnected) return;
       if (silent && this.hass?.connected) {
@@ -565,6 +574,9 @@ export class CineTrackPanel extends LitElement {
         void this.loadCollectionArtwork(hass, entryId, this.overviewMedia());
         void this.loadSuggestions(hass, entryId, this.history);
       }
+    }
+    if (this.state === "ready" && section === "discover" && !this.discoverQuery.trim()) {
+      void this.loadDiscover();
     }
     if (this.state === "ready" && (section === "history" || section === "requests")) {
       const hass = this.hass;
@@ -760,7 +772,7 @@ export class CineTrackPanel extends LitElement {
     this.previewKey = undefined;
     this.searchError = "";
     if (!value.trim()) {
-      this.searchState = "idle";
+      this.loadDiscover();
     } else {
       this.searchState = "loading";
       if (!composing) this.searchTimer = setTimeout(() => { void this.search(); }, 350);
@@ -770,14 +782,44 @@ export class CineTrackPanel extends LitElement {
   private changeDiscoverType(type: MediaType): void {
     if (this.discoverType === type) return;
     this.discoverType = type;
-    void this.search();
+    void (this.discoverQuery.trim() ? this.search() : this.loadDiscover());
   }
 
   private async refreshDiscover(): Promise<void> {
     this.requestCheckGeneration++;
     this.requestChecks = {};
     this.jellyseerrUnconfigured = false;
-    await Promise.all([this.loadWorkspace(true), this.search()]);
+    await Promise.all([
+      this.loadWorkspace(true),
+      this.discoverQuery.trim() ? this.search() : this.loadDiscover(),
+    ]);
+  }
+
+  private async loadDiscover(page = 1): Promise<void> {
+    this.cancelPendingSearch();
+    const requestId = this.searchRequestId;
+    const hass = this.hass;
+    const entryId = this.panel?.config?.config_entry_id;
+    if (!hass || !entryId || !hass.connected) {
+      this.searchResults = undefined;
+      this.searchState = "idle";
+      return;
+    }
+    this.searchState = "loading";
+    this.previewKey = undefined;
+    this.searchError = "";
+    this.searchPage = page;
+    const mediaType = this.discoverType;
+    try {
+      const results = await discoverMetadata(hass, entryId, mediaType, page);
+      if (requestId !== this.searchRequestId || !this.isConnected) return;
+      this.searchResults = results;
+      this.searchState = "ready";
+    } catch {
+      if (requestId !== this.searchRequestId || !this.isConnected) return;
+      this.searchError = "TMDB discovery failed. Check your connection and try again.";
+      this.searchState = "error";
+    }
   }
 
   private async search(event?: SubmitEvent, page = 1): Promise<void> {
@@ -787,7 +829,8 @@ export class CineTrackPanel extends LitElement {
     const queryText = this.discoverQuery.trim();
     const hass = this.hass;
     const entryId = this.panel?.config?.config_entry_id;
-    if (!queryText || !hass || !entryId || !hass.connected) {
+    if (!queryText) return this.loadDiscover(page);
+    if (!hass || !entryId || !hass.connected) {
       this.searchResults = undefined;
       this.searchState = "idle";
       return;
@@ -1567,10 +1610,10 @@ export class CineTrackPanel extends LitElement {
           <button type="button" aria-pressed=${this.discoverType === "tv"} @click=${() => this.changeDiscoverType("tv")}><ha-icon icon="mdi:television" aria-hidden="true"></ha-icon>${t("TV shows")}</button>
         </div>
       </form>
-      ${this.searchState === "loading" ? this.renderState("mdi:loading", t("Searching TMDB"), t("Looking for matching titles.")) : nothing}
-      ${this.searchState === "error" ? html`<div class="empty error" role="alert">${this.searchError}<button class="retry" @click=${() => this.search()}>${t("Try again")}</button></div>` : nothing}
+      ${this.searchState === "loading" ? this.renderState("mdi:loading", this.discoverQuery.trim() ? t("Searching TMDB") : t("Loading recommendations"), this.discoverQuery.trim() ? t("Looking for matching titles.") : t("Loading popular titles from TMDB.")) : nothing}
+      ${this.searchState === "error" ? html`<div class="empty error" role="alert">${this.searchError}<button class="retry" @click=${() => this.discoverQuery.trim() ? this.search() : this.loadDiscover()}>${t("Try again")}</button></div>` : nothing}
       ${this.searchState === "ready" && this.searchResults?.items.length
-        ? html`<div class="media-grid discover-grid">${this.searchResults.items.map((item) => {
+        ? html`${this.discoverQuery.trim() ? nothing : html`<h2>${this.discoverType === "movie" ? t("Recommended movies") : t("Recommended TV shows")}</h2>`}<div class="media-grid discover-grid">${this.searchResults.items.map((item) => {
             const media = this.cardFromSummary(item);
             return html`<cinetrack-media-tile .hass=${this.hass} .media=${media} .quickActions=${true}
               .preview=${this.previewKey === this.mediaKey(media)} .busy=${this.busy}
@@ -1583,7 +1626,9 @@ export class CineTrackPanel extends LitElement {
               @select-media=${this.onSelectMedia}></cinetrack-media-tile>`;
           })}</div>
           <div class="pagination"><button class="action" ?disabled=${this.searchPage <= 1} @click=${() => this.search(undefined, this.searchPage - 1)}>${t("Previous")}</button><span>${t("Page")} ${this.searchResults.page} ${t("of")} ${this.searchResults.total_pages}</span><button class="action" ?disabled=${this.searchPage >= this.searchResults.total_pages} @click=${() => this.search(undefined, this.searchPage + 1)}>${t("Next")}</button></div>` : nothing}
-      ${this.searchState === "ready" && !this.searchResults?.items.length ? html`<div class="empty">${t("No results found. Try another title.")}</div>` : nothing}
+      ${this.searchState === "ready" && !this.searchResults?.items.length
+        ? html`<div class="empty">${t(this.discoverQuery.trim() ? "No results found. Try another title." : "No recommendations available. Try again later.")}</div>`
+        : nothing}
       ${this.searchState === "idle" ? html`<div class="empty">${t("Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.")}</div>` : nothing}
       <p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${t(tmdbNotice)} ${t("Poster images load from TMDB's image host and may disclose your IP address to it.")}</p>
     `;
@@ -1854,6 +1899,13 @@ export class CineTrackPanel extends LitElement {
     return html`
       <section class="credits-page" aria-label=${t("CineTrack credits")}>
         <article class="credit-card">
+          <h2>CineTrack on GitHub</h2>
+          <p>Explore the project, report issues, or suggest improvements.</p>
+          <p>I'm primarily a C# developer, not a Python or TypeScript developer. I use AI to help set up and maintain CineTrack.</p>
+          <a href="https://github.com/rick2909/CineTrack" target="_blank" rel="noopener noreferrer">CineTrack repository</a>
+          <a href="https://github.com/rick2909/CineTrack/issues" target="_blank" rel="noopener noreferrer">Report an issue or request a feature</a>
+        </article>
+        <article class="credit-card">
           <h2>${t("Movie and TV data")}</h2>
           <a class="credit-logo" href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">
             <img src=${tmdbLogoUrl} alt="The Movie Database">
@@ -1902,7 +1954,7 @@ export class CineTrackPanel extends LitElement {
           <div class="nav-items">${navigation.map((item) => html`<button type="button" class="nav-button" aria-current=${item.id === this.section ? "page" : nothing} @click=${() => this.navigate(item.id)}><ha-icon icon=${item.icon}></ha-icon><span>${localize(this.hass, item.label)}</span></button>`)}</div>
         </nav>
         <main>
-          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><h1>${selected.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" && this.section !== "credits" ? html`<button type="button" class="refresh refresh-control" aria-label=${localize(this.hass, "Refresh")} title=${localize(this.hass, "Refresh")} @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : nothing}</div>` : nothing}
+          ${!this.selected || this.detailState !== "ready" ? html`<div class="heading"><h1>${selected.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" && this.section !== "credits" && this.section !== "settings" ? html`<button type="button" class="refresh refresh-control" aria-label=${localize(this.hass, "Refresh")} title=${localize(this.hass, "Refresh")} @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : nothing}</div>` : nothing}
           ${this.notice && !this.selected ? html`<p class="notice" role="status">${this.notice}</p>` : nothing}
           ${this.renderContent()}
         </main>

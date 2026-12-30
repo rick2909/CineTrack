@@ -287,7 +287,7 @@ V.elementStyles = [], V.shadowRootOptions = { mode: "open" }, V[U("elementProper
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const F = globalThis, ct = (o) => o, ie = F.trustedTypes, dt = ie ? ie.createPolicy("lit-html", { createHTML: (o) => o }) : void 0, Ct = "$lit$", M = `lit$${Math.random().toFixed(9).slice(2)}$`, _t = "?" + M, zt = `<${_t}>`, J = document, G = () => J.createComment(""), Z = (o) => o === null || typeof o != "object" && typeof o != "function", Te = Array.isArray, Ot = (o) => Te(o) || typeof (o == null ? void 0 : o[Symbol.iterator]) == "function", ne = `[ 	
+const F = globalThis, ct = (o) => o, ie = F.trustedTypes, dt = ie ? ie.createPolicy("lit-html", { createHTML: (o) => o }) : void 0, Ct = "$lit$", M = `lit$${Math.random().toFixed(9).slice(2)}$`, _t = "?" + M, zt = `<${_t}>`, J = document, Y = () => J.createComment(""), Q = (o) => o === null || typeof o != "object" && typeof o != "function", Te = Array.isArray, Ot = (o) => Te(o) || typeof (o == null ? void 0 : o[Symbol.iterator]) == "function", ne = `[ 	
 \f\r]`, z = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ht = /-->/g, ut = />/g, I = RegExp(`>|${ne}(?:([^\\s"'>=/]+)(${ne}*=${ne}*(?:[^ 	
 \f\r"'\`<>=]|("|')|))|$)`, "g"), pt = /'/g, gt = /"/g, Tt = /^(?:script|style|textarea|title)$/i, Wt = (o) => (i, ...e) => ({ _$litType$: o, strings: i, values: e }), l = Wt(1), B = Symbol.for("lit-noChange"), h = Symbol.for("lit-nothing"), vt = /* @__PURE__ */ new WeakMap(), L = J.createTreeWalker(J, 129);
 function St(o, i) {
@@ -301,33 +301,33 @@ const Ht = (o, i) => {
     const c = o[n];
     let u, v, d = -1, p = 0;
     for (; p < c.length && (s.lastIndex = p, v = s.exec(c), v !== null); ) p = s.lastIndex, s === z ? v[1] === "!--" ? s = ht : v[1] !== void 0 ? s = ut : v[2] !== void 0 ? (Tt.test(v[2]) && (a = RegExp("</" + v[2], "g")), s = I) : v[3] !== void 0 && (s = I) : s === I ? v[0] === ">" ? (s = a ?? z, d = -1) : v[1] === void 0 ? d = -2 : (d = s.lastIndex - v[2].length, u = v[1], s = v[3] === void 0 ? I : v[3] === '"' ? gt : pt) : s === gt || s === pt ? s = I : s === ht || s === ut ? s = z : (s = I, a = void 0);
-    const m = s === I && o[n + 1].startsWith("/>") ? " " : "";
-    r += s === z ? c + zt : d >= 0 ? (t.push(u), c.slice(0, d) + Ct + c.slice(d) + M + m) : c + M + (d === -2 ? n : m);
+    const b = s === I && o[n + 1].startsWith("/>") ? " " : "";
+    r += s === z ? c + zt : d >= 0 ? (t.push(u), c.slice(0, d) + Ct + c.slice(d) + M + b) : c + M + (d === -2 ? n : b);
   }
   return [St(o, r + (o[e] || "<?>") + (i === 2 ? "</svg>" : i === 3 ? "</math>" : "")), t];
 };
-class K {
+class Z {
   constructor({ strings: i, _$litType$: e }, t) {
     let a;
     this.parts = [];
     let r = 0, s = 0;
     const n = i.length - 1, c = this.parts, [u, v] = Ht(i, e);
-    if (this.el = K.createElement(u, t), L.currentNode = this.el.content, e === 2 || e === 3) {
+    if (this.el = Z.createElement(u, t), L.currentNode = this.el.content, e === 2 || e === 3) {
       const d = this.el.content.firstChild;
       d.replaceWith(...d.childNodes);
     }
     for (; (a = L.nextNode()) !== null && c.length < n; ) {
       if (a.nodeType === 1) {
         if (a.hasAttributes()) for (const d of a.getAttributeNames()) if (d.endsWith(Ct)) {
-          const p = v[s++], m = a.getAttribute(d).split(M), f = /([.?@])?(.*)/.exec(p);
-          c.push({ type: 1, index: r, name: f[2], strings: m, ctor: f[1] === "." ? Ft : f[1] === "?" ? Yt : f[1] === "@" ? Gt : re }), a.removeAttribute(d);
+          const p = v[s++], b = a.getAttribute(d).split(M), f = /([.?@])?(.*)/.exec(p);
+          c.push({ type: 1, index: r, name: f[2], strings: b, ctor: f[1] === "." ? Ft : f[1] === "?" ? Gt : f[1] === "@" ? Yt : re }), a.removeAttribute(d);
         } else d.startsWith(M) && (c.push({ type: 6, index: r }), a.removeAttribute(d));
         if (Tt.test(a.tagName)) {
           const d = a.textContent.split(M), p = d.length - 1;
           if (p > 0) {
             a.textContent = ie ? ie.emptyScript : "";
-            for (let m = 0; m < p; m++) a.append(d[m], G()), L.nextNode(), c.push({ type: 2, index: ++r });
-            a.append(d[p], G());
+            for (let b = 0; b < p; b++) a.append(d[b], Y()), L.nextNode(), c.push({ type: 2, index: ++r });
+            a.append(d[p], Y());
           }
         }
       } else if (a.nodeType === 8) if (a.data === _t) c.push({ type: 2, index: r });
@@ -347,7 +347,7 @@ function N(o, i, e = o, t) {
   var s, n;
   if (i === B) return i;
   let a = t !== void 0 ? (s = e._$Co) == null ? void 0 : s[t] : e._$Cl;
-  const r = Z(i) ? void 0 : i._$litDirective$;
+  const r = Q(i) ? void 0 : i._$litDirective$;
   return (a == null ? void 0 : a.constructor) !== r && ((n = a == null ? void 0 : a._$AO) == null || n.call(a, !1), r === void 0 ? a = void 0 : (a = new r(o), a._$AT(o, e, t)), t !== void 0 ? (e._$Co ?? (e._$Co = []))[t] = a : e._$Cl = a), a !== void 0 && (i = N(o, a._$AS(o, i.values), a, t)), i;
 }
 class Ut {
@@ -367,7 +367,7 @@ class Ut {
     for (; c !== void 0; ) {
       if (s === c.index) {
         let u;
-        c.type === 2 ? u = new Q(r, r.nextSibling, this, i) : c.type === 1 ? u = new c.ctor(r, c.name, c.strings, this, i) : c.type === 6 && (u = new Zt(r, this, i)), this._$AV.push(u), c = t[++n];
+        c.type === 2 ? u = new K(r, r.nextSibling, this, i) : c.type === 1 ? u = new c.ctor(r, c.name, c.strings, this, i) : c.type === 6 && (u = new Qt(r, this, i)), this._$AV.push(u), c = t[++n];
       }
       s !== (c == null ? void 0 : c.index) && (r = L.nextNode(), s++);
     }
@@ -378,7 +378,7 @@ class Ut {
     for (const t of this._$AV) t !== void 0 && (t.strings !== void 0 ? (t._$AI(i, t, e), e += t.strings.length - 2) : t._$AI(i[e])), e++;
   }
 }
-class Q {
+class K {
   get _$AU() {
     var i;
     return ((i = this._$AM) == null ? void 0 : i._$AU) ?? this._$Cv;
@@ -398,7 +398,7 @@ class Q {
     return this._$AB;
   }
   _$AI(i, e = this) {
-    i = N(this, i, e), Z(i) ? i === h || i == null || i === "" ? (this._$AH !== h && this._$AR(), this._$AH = h) : i !== this._$AH && i !== B && this._(i) : i._$litType$ !== void 0 ? this.$(i) : i.nodeType !== void 0 ? this.T(i) : Ot(i) ? this.k(i) : this._(i);
+    i = N(this, i, e), Q(i) ? i === h || i == null || i === "" ? (this._$AH !== h && this._$AR(), this._$AH = h) : i !== this._$AH && i !== B && this._(i) : i._$litType$ !== void 0 ? this.$(i) : i.nodeType !== void 0 ? this.T(i) : Ot(i) ? this.k(i) : this._(i);
   }
   O(i) {
     return this._$AA.parentNode.insertBefore(i, this._$AB);
@@ -407,11 +407,11 @@ class Q {
     this._$AH !== i && (this._$AR(), this._$AH = this.O(i));
   }
   _(i) {
-    this._$AH !== h && Z(this._$AH) ? this._$AA.nextSibling.data = i : this.T(J.createTextNode(i)), this._$AH = i;
+    this._$AH !== h && Q(this._$AH) ? this._$AA.nextSibling.data = i : this.T(J.createTextNode(i)), this._$AH = i;
   }
   $(i) {
     var r;
-    const { values: e, _$litType$: t } = i, a = typeof t == "number" ? this._$AC(i) : (t.el === void 0 && (t.el = K.createElement(St(t.h, t.h[0]), this.options)), t);
+    const { values: e, _$litType$: t } = i, a = typeof t == "number" ? this._$AC(i) : (t.el === void 0 && (t.el = Z.createElement(St(t.h, t.h[0]), this.options)), t);
     if (((r = this._$AH) == null ? void 0 : r._$AD) === a) this._$AH.p(e);
     else {
       const s = new Ut(a, this), n = s.u(this.options);
@@ -420,13 +420,13 @@ class Q {
   }
   _$AC(i) {
     let e = vt.get(i.strings);
-    return e === void 0 && vt.set(i.strings, e = new K(i)), e;
+    return e === void 0 && vt.set(i.strings, e = new Z(i)), e;
   }
   k(i) {
     Te(this._$AH) || (this._$AH = [], this._$AR());
     const e = this._$AH;
     let t, a = 0;
-    for (const r of i) a === e.length ? e.push(t = new Q(this.O(G()), this.O(G()), this, this.options)) : t = e[a], t._$AI(r), a++;
+    for (const r of i) a === e.length ? e.push(t = new K(this.O(Y()), this.O(Y()), this, this.options)) : t = e[a], t._$AI(r), a++;
     a < e.length && (this._$AR(t && t._$AB.nextSibling, a), e.length = a);
   }
   _$AR(i = this._$AA.nextSibling, e) {
@@ -454,11 +454,11 @@ class re {
   _$AI(i, e = this, t, a) {
     const r = this.strings;
     let s = !1;
-    if (r === void 0) i = N(this, i, e, 0), s = !Z(i) || i !== this._$AH && i !== B, s && (this._$AH = i);
+    if (r === void 0) i = N(this, i, e, 0), s = !Q(i) || i !== this._$AH && i !== B, s && (this._$AH = i);
     else {
       const n = i;
       let c, u;
-      for (i = r[0], c = 0; c < r.length - 1; c++) u = N(this, n[t + c], e, c), u === B && (u = this._$AH[c]), s || (s = !Z(u) || u !== this._$AH[c]), u === h ? i = h : i !== h && (i += (u ?? "") + r[c + 1]), this._$AH[c] = u;
+      for (i = r[0], c = 0; c < r.length - 1; c++) u = N(this, n[t + c], e, c), u === B && (u = this._$AH[c]), s || (s = !Q(u) || u !== this._$AH[c]), u === h ? i = h : i !== h && (i += (u ?? "") + r[c + 1]), this._$AH[c] = u;
     }
     s && !a && this.j(i);
   }
@@ -474,7 +474,7 @@ class Ft extends re {
     this.element[this.name] = i === h ? void 0 : i;
   }
 }
-class Yt extends re {
+class Gt extends re {
   constructor() {
     super(...arguments), this.type = 4;
   }
@@ -482,7 +482,7 @@ class Yt extends re {
     this.element.toggleAttribute(this.name, !!i && i !== h);
   }
 }
-class Gt extends re {
+class Yt extends re {
   constructor(i, e, t, a, r) {
     super(i, e, t, a, r), this.type = 5;
   }
@@ -496,7 +496,7 @@ class Gt extends re {
     typeof this._$AH == "function" ? this._$AH.call(((e = this.options) == null ? void 0 : e.host) ?? this.element, i) : this._$AH.handleEvent(i);
   }
 }
-class Zt {
+class Qt {
   constructor(i, e, t) {
     this.element = i, this.type = 6, this._$AN = void 0, this._$AM = e, this.options = t;
   }
@@ -508,13 +508,13 @@ class Zt {
   }
 }
 const le = F.litHtmlPolyfillSupport;
-le == null || le(K, Q), (F.litHtmlVersions ?? (F.litHtmlVersions = [])).push("3.3.3");
-const Kt = (o, i, e) => {
+le == null || le(Z, K), (F.litHtmlVersions ?? (F.litHtmlVersions = [])).push("3.3.3");
+const Zt = (o, i, e) => {
   const t = (e == null ? void 0 : e.renderBefore) ?? i;
   let a = t._$litPart$;
   if (a === void 0) {
     const r = (e == null ? void 0 : e.renderBefore) ?? null;
-    t._$litPart$ = a = new Q(i.insertBefore(G(), r), r, void 0, e ?? {});
+    t._$litPart$ = a = new K(i.insertBefore(Y(), r), r, void 0, e ?? {});
   }
   return a._$AI(o), a;
 };
@@ -535,7 +535,7 @@ class A extends V {
   }
   update(i) {
     const e = this.render();
-    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(i), this._$Do = Kt(e, this.renderRoot, this.renderOptions);
+    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(i), this._$Do = Zt(e, this.renderRoot, this.renderOptions);
   }
   connectedCallback() {
     var i;
@@ -554,8 +554,8 @@ A._$litElement$ = !0, A.finalized = !0, (kt = P.litElementHydrateSupport) == nul
 const ce = P.litElementPolyfillSupport;
 ce == null || ce({ LitElement: A });
 (P.litElementVersions ?? (P.litElementVersions = [])).push("4.2.2");
-const Qt = "Overview", Xt = "Discover", ei = "Watchlist", ti = "History", ii = "Requests", ai = "Settings", ri = "Title", si = "Movies", oi = "Library", ni = "Movie", li = "Refresh", ci = "Watched", di = "Unwatched", hi = "Unstarted", ui = "Type", pi = "All", gi = "Sort", vi = "Search", yi = "Previous", bi = "Next", mi = "Page", fi = "of", wi = "Releases", ki = "Save", $i = "Cancel", xi = "Season", Ci = "Episode", _i = "Logged", Ti = "Log", Si = "Done", Ai = "Skip", qi = "Free", Ri = "Rent", ji = "Buy", Mi = "Declined", Di = "Available", Ii = "Failed", Li = "Unknown", Pi = "Region", Ei = "stars", Ji = "Remove", Vi = "Cast", Bi = "Crew", Ni = "Recommended", zi = "Request", Oi = "Created", Wi = "Availability", Hi = "pending", Ui = "approved", Fi = "declined", Yi = "available", Gi = "failed", Zi = "unknown", Ki = "library", Qi = "watchlist", At = {
-  Overview: Qt,
+const Kt = "Overview", Xt = "Discover", ei = "Watchlist", ti = "History", ii = "Requests", ai = "Settings", ri = "Title", si = "Movies", oi = "Library", ni = "Movie", li = "Refresh", ci = "Watched", di = "Unwatched", hi = "Unstarted", ui = "Type", pi = "All", gi = "Sort", vi = "Search", yi = "Previous", mi = "Next", bi = "Page", fi = "of", wi = "Releases", ki = "Save", $i = "Cancel", xi = "Season", Ci = "Episode", _i = "Logged", Ti = "Log", Si = "Done", Ai = "Skip", qi = "Free", Ri = "Rent", ji = "Buy", Mi = "Declined", Di = "Available", Ii = "Failed", Li = "Unknown", Pi = "Region", Ei = "stars", Ji = "Remove", Vi = "Cast", Bi = "Crew", Ni = "Recommended", zi = "Request", Oi = "Created", Wi = "Availability", Hi = "pending", Ui = "approved", Fi = "declined", Gi = "available", Yi = "failed", Qi = "unknown", Zi = "library", Ki = "watchlist", At = {
+  Overview: Kt,
   Discover: Xt,
   "My Library": "My Library",
   Watchlist: ei,
@@ -638,12 +638,17 @@ const Qt = "Overview", Xt = "Discover", ei = "Watchlist", ti = "History", ii = "
   Search: vi,
   "Refresh search and library": "Refresh search and library",
   "Searching TMDB": "Searching TMDB",
+  "Loading recommendations": "Loading recommendations",
+  "Loading popular titles from TMDB.": "Loading popular titles from TMDB.",
   "Looking for matching titles.": "Looking for matching titles.",
+  "Recommended movies": "Recommended movies",
+  "Recommended TV shows": "Recommended TV shows",
   Previous: yi,
-  Next: bi,
-  Page: mi,
+  Next: mi,
+  Page: bi,
   of: fi,
   "No results found. Try another title.": "No results found. Try another title.",
+  "No recommendations available. Try again later.": "No recommendations available. Try again later.",
   "Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.": "Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.",
   "Poster images load from TMDB's image host and may disclose your IP address to it.": "Poster images load from TMDB's image host and may disclose your IP address to it.",
   "No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.": "No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.",
@@ -887,17 +892,17 @@ const Qt = "Overview", Xt = "Discover", ei = "Watchlist", ti = "History", ii = "
   pending: Hi,
   approved: Ui,
   declined: Fi,
-  available: Yi,
-  failed: Gi,
-  unknown: Zi,
+  available: Gi,
+  failed: Yi,
+  unknown: Qi,
   "partially available": "partially available",
   "being added": "being added",
   "pending in media server": "pending in media server",
-  library: Ki,
-  watchlist: Qi,
+  library: Zi,
+  watchlist: Ki,
   "Checked {checked} of {total} titles. Results may be incomplete. Streaming data provided by JustWatch via TMDB.": "Checked {checked} of {total} titles. Results may be incomplete. Streaming data provided by JustWatch via TMDB.",
   "Checked {checked} of {total} titles; {failures} checks failed or expired. Results may be incomplete. Streaming data provided by JustWatch via TMDB.": "Checked {checked} of {total} titles; {failures} checks failed or expired. Results may be incomplete. Streaming data provided by JustWatch via TMDB."
-}, Xi = "Overzicht", ea = "Ontdekken", ta = "Kijklijst", ia = "Geschiedenis", aa = "Aanvragen", ra = "Instellingen", sa = "Titel", oa = "Films", na = "Bibliotheek", la = "Film", ca = "Vernieuwen", da = "Bekeken", ha = "Niet bekeken", ua = "Niet begonnen", pa = "Type", ga = "Alles", va = "Sorteren", ya = "Zoeken", ba = "Vorige", ma = "Volgende", fa = "Pagina", wa = "van", ka = "Verschijnt op", $a = "Opslaan", xa = "Annuleren", Ca = "Seizoen", _a = "Aflevering", Ta = "Vastgelegd", Sa = "Vastleggen:", Aa = "Klaar", qa = "Overslaan", Ra = "Gratis", ja = "Huren", Ma = "Kopen", Da = "Afgewezen", Ia = "Beschikbaar", La = "Mislukt", Pa = "Onbekend", Ea = "Regio", Ja = "sterren", Va = "Verwijderen", Ba = "Cast", Na = "Crew", za = "Aanbevolen", Oa = "Aanvraag", Wa = "Aangemaakt", Ha = "Beschikbaarheid", Ua = "wacht op goedkeuring", Fa = "goedgekeurd, nog niet beschikbaar", Ya = "afgewezen", Ga = "beschikbaar", Za = "mislukt", Ka = "onbekend", Qa = "bibliotheek", Xa = "kijklijst", er = {
+}, Xi = "Overzicht", ea = "Ontdekken", ta = "Kijklijst", ia = "Geschiedenis", aa = "Aanvragen", ra = "Instellingen", sa = "Titel", oa = "Films", na = "Bibliotheek", la = "Film", ca = "Vernieuwen", da = "Bekeken", ha = "Niet bekeken", ua = "Niet begonnen", pa = "Type", ga = "Alles", va = "Sorteren", ya = "Zoeken", ma = "Vorige", ba = "Volgende", fa = "Pagina", wa = "van", ka = "Verschijnt op", $a = "Opslaan", xa = "Annuleren", Ca = "Seizoen", _a = "Aflevering", Ta = "Vastgelegd", Sa = "Vastleggen:", Aa = "Klaar", qa = "Overslaan", Ra = "Gratis", ja = "Huren", Ma = "Kopen", Da = "Afgewezen", Ia = "Beschikbaar", La = "Mislukt", Pa = "Onbekend", Ea = "Regio", Ja = "sterren", Va = "Verwijderen", Ba = "Cast", Na = "Crew", za = "Aanbevolen", Oa = "Aanvraag", Wa = "Aangemaakt", Ha = "Beschikbaarheid", Ua = "wacht op goedkeuring", Fa = "goedgekeurd, nog niet beschikbaar", Ga = "afgewezen", Ya = "beschikbaar", Qa = "mislukt", Za = "onbekend", Ka = "bibliotheek", Xa = "kijklijst", er = {
   Overview: Xi,
   Discover: ea,
   "My Library": "Mijn bibliotheek",
@@ -981,12 +986,17 @@ const Qt = "Overview", Xt = "Discover", ei = "Watchlist", ti = "History", ii = "
   Search: ya,
   "Refresh search and library": "Zoekresultaten en bibliotheek vernieuwen",
   "Searching TMDB": "TMDB doorzoeken",
+  "Loading recommendations": "Aanbevelingen laden",
+  "Loading popular titles from TMDB.": "Populaire titels van TMDB laden.",
   "Looking for matching titles.": "Zoeken naar overeenkomende titels.",
-  Previous: ba,
-  Next: ma,
+  "Recommended movies": "Aanbevolen films",
+  "Recommended TV shows": "Aanbevolen series",
+  Previous: ma,
+  Next: ba,
   Page: fa,
   of: wa,
   "No results found. Try another title.": "Geen resultaten gevonden. Probeer een andere titel.",
+  "No recommendations available. Try again later.": "Geen aanbevelingen beschikbaar. Probeer het later opnieuw.",
   "Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.": "Zoek in TMDB naar een film of serie. Je lokale bibliotheek wordt pas gewijzigd wanneer je een actie bij een titel kiest.",
   "Poster images load from TMDB's image host and may disclose your IP address to it.": "Posters worden geladen van de afbeeldingenserver van TMDB, die daarbij mogelijk je IP-adres ontvangt.",
   "No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.": "Nog geen kijkbeurten. Leg elke kijkbeurt vast op de detailpagina van een titel; opnieuw bekijken wordt als aparte kijkbeurt opgeslagen.",
@@ -1229,14 +1239,14 @@ const Qt = "Overview", Xt = "Discover", ei = "Watchlist", ti = "History", ii = "
   "Could not update the viewing. Refresh and try again.": "De kijkbeurt kon niet worden bijgewerkt. Vernieuw en probeer het opnieuw.",
   pending: Ua,
   approved: Fa,
-  declined: Ya,
-  available: Ga,
-  failed: Za,
-  unknown: Ka,
+  declined: Ga,
+  available: Ya,
+  failed: Qa,
+  unknown: Za,
   "partially available": "gedeeltelijk beschikbaar",
   "being added": "wordt toegevoegd",
   "pending in media server": "in afwachting op de mediaserver",
-  library: Qa,
+  library: Ka,
   watchlist: Xa,
   "Checked {checked} of {total} titles. Results may be incomplete. Streaming data provided by JustWatch via TMDB.": "{checked} van {total} titels gecontroleerd. Resultaten kunnen onvolledig zijn. Streaminggegevens van JustWatch via TMDB.",
   "Checked {checked} of {total} titles; {failures} checks failed or expired. Results may be incomplete. Streaming data provided by JustWatch via TMDB.": "{checked} van {total} titels gecontroleerd; {failures} controles mislukt of verlopen. Resultaten kunnen onvolledig zijn. Streaminggegevens van JustWatch via TMDB."
@@ -1308,7 +1318,7 @@ async function O(o, i, e, t, a) {
     external_id: a
   })).status;
 }
-async function bt(o, i, e, t) {
+async function mt(o, i, e, t) {
   return (await o.callWS({
     type: `cinetrack/v1/${t}`,
     config_entry_id: i,
@@ -1318,7 +1328,7 @@ async function bt(o, i, e, t) {
 async function or(o, i, e) {
   return (await Rt(o, "history/detailed", i, e)).items;
 }
-async function mt(o, i, e, t) {
+async function bt(o, i, e, t) {
   return (await o.callWS({
     type: "cinetrack/v1/collection/recent",
     config_entry_id: i,
@@ -1352,6 +1362,14 @@ async function nr(o, i, e, t, a = 1) {
     query: t,
     page: a,
     ...o.language ? { language: o.language } : {}
+  })).metadata;
+}
+async function lr(o, i, e, t = 1) {
+  return (await o.callWS({
+    type: "cinetrack/v1/metadata/discover",
+    config_entry_id: i,
+    media_type: e,
+    page: t
   })).metadata;
 }
 async function he(o, i, e, t) {
@@ -1390,7 +1408,7 @@ async function pe(o, i, e, t) {
     request_id: t
   });
 }
-async function lr(o, i, e, t, a) {
+async function cr(o, i, e, t, a) {
   return o.callWS({
     type: "cinetrack/v1/requests/remove",
     config_entry_id: i,
@@ -1428,8 +1446,8 @@ function se(o) {
   const i = new Date(o), e = i.getTimezoneOffset() * 6e4;
   return new Date(i.getTime() - e).toISOString().slice(0, 16);
 }
-function Y(o, i, e = !1) {
-  var p, m, f, $;
+function G(o, i, e = !1) {
+  var p, b, f, $;
   const t = o == null ? void 0 : o.locale, a = (t == null ? void 0 : t.date_format) === "system" || t == null ? void 0 : t.language, r = e ? "UTC" : (t == null ? void 0 : t.time_zone) === "server" ? (p = o == null ? void 0 : o.config) == null ? void 0 : p.time_zone : void 0, s = new Date(e ? `${i}T00:00:00Z` : i), n = new Intl.DateTimeFormat(a, {
     year: "numeric",
     month: "numeric",
@@ -1438,13 +1456,13 @@ function Y(o, i, e = !1) {
   });
   let c = n.format(s);
   if ((t == null ? void 0 : t.date_format) === "DMY" || (t == null ? void 0 : t.date_format) === "MDY" || (t == null ? void 0 : t.date_format) === "YMD") {
-    const b = n.formatToParts(s), x = {
-      D: (m = b.find((C) => C.type === "day")) == null ? void 0 : m.value,
-      M: (f = b.find((C) => C.type === "month")) == null ? void 0 : f.value,
-      Y: ($ = b.find((C) => C.type === "year")) == null ? void 0 : $.value
+    const m = n.formatToParts(s), x = {
+      D: (b = m.find((C) => C.type === "day")) == null ? void 0 : b.value,
+      M: (f = m.find((C) => C.type === "month")) == null ? void 0 : f.value,
+      Y: ($ = m.find((C) => C.type === "year")) == null ? void 0 : $.value
     }, w = t.date_format.split("").map((C) => x[C]);
     let T = 0;
-    c = b.map(
+    c = m.map(
       (C) => C.type === "day" || C.type === "month" || C.type === "year" ? w[T++] : C.value
     ).join("");
   }
@@ -1467,7 +1485,7 @@ function ae(o, i) {
     }
   return `https://letterboxd.com/search/${encodeURIComponent(o)}/`;
 }
-class be extends A {
+class me extends A {
   constructor() {
     super();
     k(this, "touchPointer", !1);
@@ -1553,7 +1571,7 @@ class be extends A {
     </button>`;
   }
 }
-k(be, "properties", {
+k(me, "properties", {
   media: { attribute: !1 },
   hass: { attribute: !1 },
   status: { type: String },
@@ -1567,7 +1585,7 @@ k(be, "properties", {
   upcoming: { type: Boolean },
   requestInfo: { attribute: !1 },
   animateAction: { type: String }
-}), k(be, "styles", R`
+}), k(me, "styles", R`
     :host { display: block; min-width: 0; color: var(--primary-text-color); }
     button { width: 100%; padding: 0; border: 0; text-align: left; background: transparent; color: inherit; font: inherit; cursor: pointer; }
     .poster { position: relative; aspect-ratio: 2 / 3; display: grid; place-items: center; overflow: hidden; border-radius: var(--ha-card-border-radius, 12px); background: var(--secondary-background-color, var(--card-background-color)); color: var(--secondary-text-color); ${q} }
@@ -1610,9 +1628,9 @@ k(be, "properties", {
     .request { top: 54px; }
     .quick-controls .log { right: 8px; bottom: 8px; left: 8px; width: auto; min-height: 40px; gap: 6px; background: var(--primary-color); color: var(--text-primary-color, var(--primary-text-color)); }
   `);
-customElements.get("cinetrack-media-tile") || customElements.define("cinetrack-media-tile", be);
-const cr = new URL("data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20xmlns:xlink='http://www.w3.org/1999/xlink'%20viewBox='0%200%20423.04%2035.4'%3e%3cdefs%3e%3cstyle%3e.cls-1{fill:url(%23linear-gradient);}%3c/style%3e%3clinearGradient%20id='linear-gradient'%20y1='17.7'%20x2='423.04'%20y2='17.7'%20gradientUnits='userSpaceOnUse'%3e%3cstop%20offset='0'%20stop-color='%2390cea1'/%3e%3cstop%20offset='0.56'%20stop-color='%233cbec9'/%3e%3cstop%20offset='1'%20stop-color='%2300b3e5'/%3e%3c/linearGradient%3e%3c/defs%3e%3ctitle%3eAsset%201%3c/title%3e%3cg%20id='Layer_2'%20data-name='Layer%202'%3e%3cg%20id='Layer_1-2'%20data-name='Layer%201'%3e%3cpath%20class='cls-1'%20d='M227.5,0h8.9l8.75,23.2h.1L254.15,0h8.35L247.9,35.4h-6.25Zm46.6,0h7.8V35.4h-7.8Zm22.2,0h24.05V7.2H304.1v6.6h15.35V21H304.1v7.2h17.15v7.2H296.3Zm55,0H363a33.54,33.54,0,0,1,8.07,1A18.55,18.55,0,0,1,377.75,4a15.1,15.1,0,0,1,4.52,5.53A18.5,18.5,0,0,1,384,17.8a16.91,16.91,0,0,1-1.63,7.58,16.37,16.37,0,0,1-4.37,5.5,19.52,19.52,0,0,1-6.35,3.37A24.59,24.59,0,0,1,364,35.4H351.29Zm7.81,28.2h4a21.57,21.57,0,0,0,5-.55,10.87,10.87,0,0,0,4-1.83,8.69,8.69,0,0,0,2.67-3.34,11.92,11.92,0,0,0,1-5.08,9.87,9.87,0,0,0-1-4.52,9,9,0,0,0-2.62-3.18,11.68,11.68,0,0,0-3.88-1.88,17.43,17.43,0,0,0-4.67-.62h-4.6ZM395.24,0h13.2a34.42,34.42,0,0,1,4.63.32,12.9,12.9,0,0,1,4.17,1.3,7.88,7.88,0,0,1,3,2.73A8.34,8.34,0,0,1,421.39,9a7.42,7.42,0,0,1-1.67,5,9.28,9.28,0,0,1-4.43,2.82v.1a10,10,0,0,1,3.18,1,8.38,8.38,0,0,1,2.45,1.85,7.79,7.79,0,0,1,1.57,2.62,9.16,9.16,0,0,1,.55,3.2,8.52,8.52,0,0,1-1.2,4.68,9.42,9.42,0,0,1-3.1,3,13.38,13.38,0,0,1-4.27,1.65,23.11,23.11,0,0,1-4.73.5h-14.5ZM403,14.15h5.65a8.16,8.16,0,0,0,1.78-.2A4.78,4.78,0,0,0,412,13.3a3.34,3.34,0,0,0,1.13-1.2,3.63,3.63,0,0,0,.42-1.8,3.22,3.22,0,0,0-.47-1.82,3.33,3.33,0,0,0-1.23-1.13,5.77,5.77,0,0,0-1.7-.58,10.79,10.79,0,0,0-1.85-.17H403Zm0,14.65h7a8.91,8.91,0,0,0,1.83-.2,4.78,4.78,0,0,0,1.67-.7,4,4,0,0,0,1.23-1.3,3.71,3.71,0,0,0,.47-2,3.13,3.13,0,0,0-.62-2A4,4,0,0,0,413,21.45,7.83,7.83,0,0,0,411,20.9a15.12,15.12,0,0,0-2.05-.15H403Zm-199,6.53H205a17.66,17.66,0,0,0,17.66-17.66h0A17.67,17.67,0,0,0,205,0h-.91A17.67,17.67,0,0,0,186.4,17.67h0A17.66,17.66,0,0,0,204.06,35.33ZM10.1,6.9H0V0H28V6.9H17.9V35.4H10.1ZM39,0h7.8V13.2H61.9V0h7.8V35.4H61.9V20.1H46.75V35.4H39ZM80.2,0h24V7.2H88v6.6h15.35V21H88v7.2h17.15v7.2h-25Zm55,0H147l8.15,23.1h.1L163.45,0H175.2V35.4h-7.8V8.25h-.1L158,35.4h-5.95l-9-27.15H143V35.4h-7.8Z'/%3e%3c/g%3e%3c/g%3e%3c/svg%3e", import.meta.url).href;
-class me extends A {
+customElements.get("cinetrack-media-tile") || customElements.define("cinetrack-media-tile", me);
+const dr = new URL("data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20xmlns:xlink='http://www.w3.org/1999/xlink'%20viewBox='0%200%20423.04%2035.4'%3e%3cdefs%3e%3cstyle%3e.cls-1{fill:url(%23linear-gradient);}%3c/style%3e%3clinearGradient%20id='linear-gradient'%20y1='17.7'%20x2='423.04'%20y2='17.7'%20gradientUnits='userSpaceOnUse'%3e%3cstop%20offset='0'%20stop-color='%2390cea1'/%3e%3cstop%20offset='0.56'%20stop-color='%233cbec9'/%3e%3cstop%20offset='1'%20stop-color='%2300b3e5'/%3e%3c/linearGradient%3e%3c/defs%3e%3ctitle%3eAsset%201%3c/title%3e%3cg%20id='Layer_2'%20data-name='Layer%202'%3e%3cg%20id='Layer_1-2'%20data-name='Layer%201'%3e%3cpath%20class='cls-1'%20d='M227.5,0h8.9l8.75,23.2h.1L254.15,0h8.35L247.9,35.4h-6.25Zm46.6,0h7.8V35.4h-7.8Zm22.2,0h24.05V7.2H304.1v6.6h15.35V21H304.1v7.2h17.15v7.2H296.3Zm55,0H363a33.54,33.54,0,0,1,8.07,1A18.55,18.55,0,0,1,377.75,4a15.1,15.1,0,0,1,4.52,5.53A18.5,18.5,0,0,1,384,17.8a16.91,16.91,0,0,1-1.63,7.58,16.37,16.37,0,0,1-4.37,5.5,19.52,19.52,0,0,1-6.35,3.37A24.59,24.59,0,0,1,364,35.4H351.29Zm7.81,28.2h4a21.57,21.57,0,0,0,5-.55,10.87,10.87,0,0,0,4-1.83,8.69,8.69,0,0,0,2.67-3.34,11.92,11.92,0,0,0,1-5.08,9.87,9.87,0,0,0-1-4.52,9,9,0,0,0-2.62-3.18,11.68,11.68,0,0,0-3.88-1.88,17.43,17.43,0,0,0-4.67-.62h-4.6ZM395.24,0h13.2a34.42,34.42,0,0,1,4.63.32,12.9,12.9,0,0,1,4.17,1.3,7.88,7.88,0,0,1,3,2.73A8.34,8.34,0,0,1,421.39,9a7.42,7.42,0,0,1-1.67,5,9.28,9.28,0,0,1-4.43,2.82v.1a10,10,0,0,1,3.18,1,8.38,8.38,0,0,1,2.45,1.85,7.79,7.79,0,0,1,1.57,2.62,9.16,9.16,0,0,1,.55,3.2,8.52,8.52,0,0,1-1.2,4.68,9.42,9.42,0,0,1-3.1,3,13.38,13.38,0,0,1-4.27,1.65,23.11,23.11,0,0,1-4.73.5h-14.5ZM403,14.15h5.65a8.16,8.16,0,0,0,1.78-.2A4.78,4.78,0,0,0,412,13.3a3.34,3.34,0,0,0,1.13-1.2,3.63,3.63,0,0,0,.42-1.8,3.22,3.22,0,0,0-.47-1.82,3.33,3.33,0,0,0-1.23-1.13,5.77,5.77,0,0,0-1.7-.58,10.79,10.79,0,0,0-1.85-.17H403Zm0,14.65h7a8.91,8.91,0,0,0,1.83-.2,4.78,4.78,0,0,0,1.67-.7,4,4,0,0,0,1.23-1.3,3.71,3.71,0,0,0,.47-2,3.13,3.13,0,0,0-.62-2A4,4,0,0,0,413,21.45,7.83,7.83,0,0,0,411,20.9a15.12,15.12,0,0,0-2.05-.15H403Zm-199,6.53H205a17.66,17.66,0,0,0,17.66-17.66h0A17.67,17.67,0,0,0,205,0h-.91A17.67,17.67,0,0,0,186.4,17.67h0A17.66,17.66,0,0,0,204.06,35.33ZM10.1,6.9H0V0H28V6.9H17.9V35.4H10.1ZM39,0h7.8V13.2H61.9V0h7.8V35.4H61.9V20.1H46.75V35.4H39ZM80.2,0h24V7.2H88v6.6h15.35V21H88v7.2h17.15v7.2h-25Zm55,0H147l8.15,23.1h.1L163.45,0H175.2V35.4h-7.8V8.25h-.1L158,35.4h-5.95l-9-27.15H143V35.4h-7.8Z'/%3e%3c/g%3e%3c/g%3e%3c/svg%3e", import.meta.url).href;
+class be extends A {
   constructor() {
     super(), this.busy = !1;
   }
@@ -1653,22 +1671,22 @@ class me extends A {
     });
   }
   render() {
-    var Ae, qe, Re, je, Me, De, Ie, Le, Pe, Ee, Je, Ve, Be, Ne, ze, Oe, We, He, Ue, Fe, Ye, Ge, Ze, Ke, Qe, Xe, et, tt, it, at, rt;
+    var Ae, qe, Re, je, Me, De, Ie, Le, Pe, Ee, Je, Ve, Be, Ne, ze, Oe, We, He, Ue, Fe, Ge, Ye, Qe, Ze, Ke, Xe, et, tt, it, at, rt;
     if (!this.media) return h;
     const i = (y) => g(this.hass, y), e = (Ae = this.metadata) == null ? void 0 : Ae.summary, t = (e == null ? void 0 : e.title) ?? this.media.title, a = (e == null ? void 0 : e.overview) ?? this.media.overview, r = E((e == null ? void 0 : e.poster_path) ?? this.media.poster_path), s = E((e == null ? void 0 : e.backdrop_path) ?? this.media.backdrop_path, "w500"), n = (qe = this.local) == null ? void 0 : qe.media.id, c = (e == null ? void 0 : e.release_date) ?? this.media.release_date, u = (e == null ? void 0 : e.reference.external_id.value) ?? this.media.external_id, v = u && /^\d{1,12}$/.test(u) ? `https://www.themoviedb.org/${this.media.media_type}/${u}` : void 0, d = this.media.media_type === "movie" ? !!((Re = this.local) != null && Re.viewings.length) : !!((je = this.local) != null && je.viewings.some(
       (y) => y.season === null && y.episode === null
-    )), p = (Me = this.local) == null ? void 0 : Me.progress, m = (De = this.availability) == null ? void 0 : De.providers.some(
+    )), p = (Me = this.local) == null ? void 0 : Me.progress, b = (De = this.availability) == null ? void 0 : De.providers.some(
       (y) => y.categories.includes("subscription")
     ), f = (Ie = this.availability) == null ? void 0 : Ie.providers.some(
       (y) => y.included_in_subscription && y.categories.includes("subscription")
-    ), $ = this.availability ? ye(this.availability) : !1, b = ((Le = this.availability) == null ? void 0 : Le.providers) ?? [], x = [
+    ), $ = this.availability ? ye(this.availability) : !1, m = ((Le = this.availability) == null ? void 0 : Le.providers) ?? [], x = [
       {
         title: i($ ? "Included in your subscriptions (last checked)" : "Included in your subscriptions"),
-        providers: b.filter((y) => y.included_in_subscription && y.categories.includes("subscription"))
+        providers: m.filter((y) => y.included_in_subscription && y.categories.includes("subscription"))
       },
       {
         title: i("Other subscriptions"),
-        providers: b.filter((y) => !y.included_in_subscription && y.categories.includes("subscription"))
+        providers: m.filter((y) => !y.included_in_subscription && y.categories.includes("subscription"))
       },
       ...[
         ["Free", "free"],
@@ -1677,7 +1695,7 @@ class me extends A {
         ["Buy", "buy"]
       ].map(([y, j]) => ({
         title: i(y),
-        providers: b.filter((X) => X.categories.includes(j))
+        providers: m.filter((X) => X.categories.includes(j))
       }))
     ], w = ((Pe = this.jellyseerr) == null ? void 0 : Pe.local_request_status) ?? ((Ee = this.jellyseerr) == null ? void 0 : Ee.request_status) ?? null, T = ["pending", "approved", "available", "unknown"].includes(
       w ?? ""
@@ -1733,7 +1751,7 @@ class me extends A {
           ${this.jellyseerrState === "loading" ? l`<p role="status">${i("Checking Jellyseerr…")}</p>` : h}
           ${this.jellyseerrState === "unconfigured" ? l`<p class="muted">${i("Jellyseerr is optional and is not configured. Set it up in Settings › Devices & services › CineTrack › Configure.")}</p>` : h}
           ${this.jellyseerrState === "error" ? l`<p class="muted" role="alert">${this.jellyseerrError ?? i("Jellyseerr is unavailable. Local CineTrack tracking is unaffected.")}</p>` : h}
-          ${this.jellyseerrState === "ready" && ((Ye = this.jellyseerr) != null && Ye.configured) ? l`
+          ${this.jellyseerrState === "ready" && ((Ge = this.jellyseerr) != null && Ge.configured) ? l`
               <p class="muted">
                 ${i("Library status")}: ${i(this.jellyseerr.library_status === "available" ? "Available" : this.jellyseerr.library_status === "partially_available" ? "Partially available" : this.jellyseerr.library_status === "processing" ? "Being added" : this.jellyseerr.library_status === "pending" ? "Pending in the media server" : this.jellyseerr.library_status === "removed" ? "Previously removed" : "Not in the library")}
               </p>
@@ -1752,13 +1770,13 @@ class me extends A {
         </section>
         <section class="availability" aria-label=${i("Streaming availability")}>
           <h2>${i("Where to watch")}</h2>
-          <p class="muted availability-status">${i("Region")}: ${((Ge = this.availability) == null ? void 0 : Ge.region) ?? i("your configured region")}</p>
+          <p class="muted availability-status">${i("Region")}: ${((Ye = this.availability) == null ? void 0 : Ye.region) ?? i("your configured region")}</p>
           ${this.availabilityState === "loading" ? l`<p role="status">${i("Checking provider availability…")}</p>` : h}
           ${this.availabilityState === "error" ? l`<p class="muted" role="alert">${this.availabilityError ?? i("Availability could not be checked. Try again.")}</p>` : h}
           ${this.availabilityState === "idle" && !u ? l`<p class="muted">${i("This title has no TMDB reference, so availability has not been checked.")}</p>` : h}
           ${this.availabilityState === "ready" && $ ? l`<p class="muted availability-status" role="status">${i("Last checked")} ${new Date(this.availability.fetched_at).toLocaleString()}. ${i("This availability data may be out of date.")}</p>` : h}
-          ${this.availabilityState === "ready" && ((Ze = this.availability) != null && Ze.providers.length) ? l`
-              ${m && !f ? l`<p class="muted availability-status">${i($ ? "At the last check, subscription services were listed, but none matched your subscriptions." : "Subscription services are available, but none match your subscriptions.")}</p>` : h}
+          ${this.availabilityState === "ready" && ((Qe = this.availability) != null && Qe.providers.length) ? l`
+              ${b && !f ? l`<p class="muted availability-status">${i($ ? "At the last check, subscription services were listed, but none matched your subscriptions." : "Subscription services are available, but none match your subscriptions.")}</p>` : h}
               ${x.filter((y) => y.providers.length).map((y) => l`
                 <div class="provider-group">
                   <h3>${y.title}</h3>
@@ -1766,7 +1784,7 @@ class me extends A {
                     ${y.providers.map((j) => this.renderProvider(j))}
                   </ul>
                 </div>`)}
-            ` : this.availabilityState === "ready" ? l`<p class="muted">${$ ? i("No providers were listed at the last check; refresh to confirm.") : S(this.hass, "No known availability in {region}.", { region: ((Ke = this.availability) == null ? void 0 : Ke.region) ?? "" })}</p>` : h}
+            ` : this.availabilityState === "ready" ? l`<p class="muted">${$ ? i("No providers were listed at the last check; refresh to confirm.") : S(this.hass, "No known availability in {region}.", { region: ((Ze = this.availability) == null ? void 0 : Ze.region) ?? "" })}</p>` : h}
           <button class="action" ?disabled=${this.availabilityState === "loading" || !u}
             @click=${() => this.emit({ action: "availability-refresh" })}>
             ${i(this.availabilityState === "ready" ? "Refresh availability" : "Check availability")}
@@ -1777,7 +1795,7 @@ class me extends A {
           <h2>${i("Your tracking")}</h2>
           ${n ? h : l`<p class="muted">${i("Add this title to your CineTrack library to start tracking it.")}</p>`}
           ${n ? l`
-            <p class="muted">${i((Qe = this.local) != null && Qe.in_library ? "In your library" : "Not in your library")} · ${i((Xe = this.local) != null && Xe.in_watchlist ? "On your watchlist" : "Not on your watchlist")}</p>
+            <p class="muted">${i((Ke = this.local) != null && Ke.in_library ? "In your library" : "Not in your library")} · ${i((Xe = this.local) != null && Xe.in_watchlist ? "On your watchlist" : "Not on your watchlist")}</p>
             <form @submit=${this.setRating}>
               <div class="fields">
                 <label>${i("Personal rating")} · ${(et = this.local) != null && et.rating ? `${this.local.rating.value / 2} / 5 ${i("stars")}` : i("not rated")}
@@ -1831,7 +1849,7 @@ class me extends A {
         ${this.metadata.crew.length ? l`<h2 class="crew-heading">${i("Crew")}</h2><ul class="credit-list">${this.metadata.crew.slice(0, 4).map((y) => l`<li><strong>${y.name}</strong>${y.role ? l`<span>${y.role}</span>` : h}</li>`)}</ul>` : h}
       </section>` : h}
       ${(rt = this.metadata) != null && rt.recommendations.length ? l`<section class="recommended"><h2>${i("Recommended")}</h2><div class="recommendations">${this.metadata.recommendations.slice(0, 6).map((y) => l`<cinetrack-media-tile .hass=${this.hass} .media=${qt(y)} compact></cinetrack-media-tile>`)}</div></section>` : h}
-      ${this.metadata ? l`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${cr} alt="The Movie Database" loading="lazy"></a> · ${i("This product uses the TMDB API but is not endorsed or certified by TMDB.")} ${i("Artwork is loaded from TMDB and may disclose your IP address to its image host.")}</p>` : h}
+      ${this.metadata ? l`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${dr} alt="The Movie Database" loading="lazy"></a> · ${i("This product uses the TMDB API but is not endorsed or certified by TMDB.")} ${i("Artwork is loaded from TMDB and may disclose your IP address to its image host.")}</p>` : h}
     `;
   }
   renderProvider(i) {
@@ -1852,7 +1870,7 @@ class me extends A {
     </li>`;
   }
 }
-k(me, "properties", {
+k(be, "properties", {
   media: { attribute: !1 },
   hass: { attribute: !1 },
   local: { attribute: !1 },
@@ -1864,7 +1882,7 @@ k(me, "properties", {
   jellyseerrState: { type: String },
   jellyseerrError: { type: String },
   busy: { type: Boolean }
-}), k(me, "styles", R`
+}), k(be, "styles", R`
     :host { display: block; color: var(--primary-text-color); container-type: inline-size; }
     * { box-sizing: border-box; }
     button, input, select { font: inherit; color: inherit; }
@@ -1925,7 +1943,7 @@ k(me, "properties", {
       .credit-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   `);
-customElements.get("cinetrack-media-detail") || customElements.define("cinetrack-media-detail", me);
+customElements.get("cinetrack-media-detail") || customElements.define("cinetrack-media-detail", be);
 class fe extends A {
   constructor() {
     super(), this.mediaType = "movie", this.failed = !1;
@@ -1976,7 +1994,7 @@ class we extends A {
       <cinetrack-row-poster .mediaType=${e.media_type} .posterPath=${this.posterPath}></cinetrack-row-poster>
       <div>
         <button class="title" @click=${() => this.emit("open-media", { media: te(e) })}>${e.title}</button>
-        <div class="meta">${a(e.media_type === "movie" ? "Movie" : "TV show")} · ${a(this.lastLogged ? "Last logged" : "Logged")}: ${i.diary_date ? `${a("Letterboxd diary date")} ${Y(this.hass, i.diary_date, !0)}${i.updated_at !== i.created_at ? ` · ${a("Updated viewing")}: ${Y(this.hass, i.watched_at)}` : ""}` : Y(this.hass, i.watched_at)}${i.season !== null ? ` · ${a("Season")} ${i.season}, ${a("Episode").toLowerCase()} ${i.episode}` : ""}${t ? ` · ${a("Personal rating")} ${t.value / 2} / 5` : ""}${i.diary_rating != null ? ` · ${a("Diary rating")} ${i.diary_rating / 2} / 5` : ""}</div>
+        <div class="meta">${a(e.media_type === "movie" ? "Movie" : "TV show")} · ${a(this.lastLogged ? "Last logged" : "Logged")}: ${i.diary_date ? `${a("Letterboxd diary date")} ${G(this.hass, i.diary_date, !0)}${i.updated_at !== i.created_at ? ` · ${a("Updated viewing")}: ${G(this.hass, i.watched_at)}` : ""}` : G(this.hass, i.watched_at)}${i.season !== null ? ` · ${a("Season")} ${i.season}, ${a("Episode").toLowerCase()} ${i.episode}` : ""}${t ? ` · ${a("Personal rating")} ${t.value / 2} / 5` : ""}${i.diary_rating != null ? ` · ${a("Diary rating")} ${i.diary_rating / 2} / 5` : ""}</div>
         ${e.media_type === "movie" ? l`<a href=${ae(e.title, i.diary_url)} target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:open-in-new"></ha-icon>${a("Open Letterboxd to log manually")}</a>` : h}
       </div>
       <div class="actions">
@@ -2237,7 +2255,7 @@ const ge = [
   { id: "requests", label: "Requests", icon: "mdi:inbox-arrow-down-outline" },
   { id: "settings", label: "Settings", icon: "mdi:cog-outline" },
   { id: "credits", label: "About & credits", icon: "mdi:information-outline" }
-], dr = {
+], hr = {
   availability: {
     title: "Find where to watch",
     text: "Streaming availability is not available yet.",
@@ -2274,7 +2292,7 @@ class xe extends A {
     var n, c, u, v, d;
     const e = (n = this.hass) == null ? void 0 : n.connection, t = (c = this.hass) == null ? void 0 : c.connected, a = (v = (u = this.panel) == null ? void 0 : u.config) == null ? void 0 : v.config_entry_id, r = (d = this.hass) == null ? void 0 : d.language, s = this.metadataLanguage !== r;
     this.metadataLanguage = r, e !== this.connection || t !== this.connected || a !== this.entryId ? (this.cancelPendingSearch(), this.requestCheckGeneration++, this.requestChecks = {}, this.jellyseerrUnconfigured = !1, this.connection = e, this.connected = t, this.entryId = a, this.loadWorkspace().then(() => {
-      this.state === "ready" && this.section === "discover" && this.discoverQuery.trim() && this.search();
+      this.state === "ready" && this.section === "discover" && this.discoverQuery.trim() ? this.search() : this.state === "ready" && this.section === "discover" && this.loadDiscover();
     })) : s && this.hass && a && this.state === "ready" && (this.selected ? this.openMedia(this.selected) : this.section === "discover" && this.discoverQuery.trim() ? this.search() : this.section === "overview" && this.loadSuggestions(this.hass, a, this.history));
   }
   disconnectedCallback() {
@@ -2282,7 +2300,7 @@ class xe extends A {
   }
   connectedCallback() {
     super.connectedCallback(), this.hasUpdated && this.loadWorkspace().then(() => {
-      this.state === "ready" && this.section === "discover" && this.discoverQuery.trim() && this.searchState === "loading" && this.search();
+      this.state === "ready" && this.section === "discover" && this.discoverQuery.trim() && this.searchState === "loading" ? this.search() : this.state === "ready" && this.section === "discover" && !this.discoverQuery.trim() && this.loadDiscover();
     });
   }
   async loadWorkspace(e = !1) {
@@ -2298,24 +2316,24 @@ class xe extends A {
     }
     e || (this.state = "loading");
     try {
-      const v = await ar(a, r), d = v.profile.id, [p, m, f, $, b, x] = await Promise.all([
-        bt(a, r, d, "library"),
-        bt(a, r, d, "watchlist"),
-        or(a, r, d),
+      const v = await ar(a, r), d = v.profile.id, [p, b, f, $, m, x] = await Promise.all([
         mt(a, r, d, "library"),
         mt(a, r, d, "watchlist"),
+        or(a, r, d),
+        bt(a, r, d, "library"),
+        bt(a, r, d, "watchlist"),
         rr(a, r, d)
       ]);
       if (t !== this.requestId || !this.isConnected) return;
-      this.overview = v, this.profileId = d, this.library = p, this.watchlist = m, this.history = f, this.recentLibrary = $, this.recentWatchlist = b, this.requests = x, this.state = "ready", this.section === "overview" ? (this.loadCollectionArtwork(a, r, this.overviewMedia()), this.loadSuggestions(a, r, f)) : this.section === "library" || this.section === "watchlist" ? this.loadCollectionArtwork(
+      this.overview = v, this.profileId = d, this.library = p, this.watchlist = b, this.history = f, this.recentLibrary = $, this.recentWatchlist = m, this.requests = x, this.state = "ready", this.section === "overview" ? (this.loadCollectionArtwork(a, r, this.overviewMedia()), this.loadSuggestions(a, r, f)) : this.section === "library" || this.section === "watchlist" ? this.loadCollectionArtwork(
         a,
         r,
-        this.section === "library" ? p : m
+        this.section === "library" ? p : b
       ) : (this.section === "history" || this.section === "requests") && this.loadCollectionArtwork(
         a,
         r,
         this.section === "history" ? f.map((w) => w.media) : x.map((w) => w.media)
-      ), this.section === "availability" && this.loadAvailabilityItems(a, r, d);
+      ), this.section === "availability" && this.loadAvailabilityItems(a, r, d), this.section === "discover" && !this.discoverQuery.trim() && this.loadDiscover();
     } catch {
       if (t !== this.requestId || !this.isConnected) return;
       e && ((c = this.hass) != null && c.connected) ? this.notice = `${this.notice ? `${this.notice} ` : ""}${g(this.hass, "Could not refresh CineTrack data. Try refreshing again.")}` : this.state = (u = this.hass) != null && u.connected ? "error" : "offline";
@@ -2350,12 +2368,12 @@ class xe extends A {
         const d = this.hass, p = (s = (r = this.panel) == null ? void 0 : r.config) == null ? void 0 : s.config_entry_id;
         d && p && (this.loadCollectionArtwork(d, p, this.overviewMedia()), this.loadSuggestions(d, p, this.history));
       }
-      if (this.state === "ready" && (e === "history" || e === "requests")) {
+      if (this.state === "ready" && e === "discover" && !this.discoverQuery.trim() && this.loadDiscover(), this.state === "ready" && (e === "history" || e === "requests")) {
         const d = this.hass, p = (c = (n = this.panel) == null ? void 0 : n.config) == null ? void 0 : c.config_entry_id;
         d && p && this.loadCollectionArtwork(
           d,
           p,
-          e === "history" ? this.history.map((m) => m.media) : this.requests.map((m) => m.media)
+          e === "history" ? this.history.map((b) => b.media) : this.requests.map((b) => b.media)
         );
       }
       if (this.state === "ready" && e === "availability") {
@@ -2438,21 +2456,21 @@ class xe extends A {
         const C = await de(a, r, s, e.media_type, n);
         C.media && (d = C.media.id);
       }
-      const p = d ? ft(a, r, s, d) : Promise.resolve(void 0), m = n ? he(a, r, e.media_type, n.value).catch(() => {
+      const p = d ? ft(a, r, s, d) : Promise.resolve(void 0), b = n ? he(a, r, e.media_type, n.value).catch(() => {
       }) : Promise.resolve(void 0), f = n ? ue(a, r, e.media_type, n.value).then((C) => ({ availability: C })).catch(() => ({ error: g(this.hass, "Availability could not be checked. Try refreshing.") })) : Promise.resolve({}), $ = n ? O(
         a,
         r,
         s,
         e.media_type,
         n.value
-      ).then((C) => ({ status: C })).catch(() => ({ error: g(this.hass, "Jellyseerr is unavailable. Local CineTrack tracking is unaffected.") })) : Promise.resolve({}), [b, x, w, T] = await Promise.all([
+      ).then((C) => ({ status: C })).catch(() => ({ error: g(this.hass, "Jellyseerr is unavailable. Local CineTrack tracking is unaffected.") })) : Promise.resolve({}), [m, x, w, T] = await Promise.all([
         p,
-        m,
+        b,
         f,
         $
       ]);
       if (t !== this.detailRequestId || !this.isConnected) return;
-      this.localDetails = b, this.metadataDetails = x, w.availability ? (this.selectedAvailability = w.availability, this.selectedAvailabilityState = "ready") : w.error && (this.selectedAvailabilityError = w.error, this.selectedAvailabilityState = "error"), T.status ? (this.selectedJellyseerr = T.status, this.selectedJellyseerrState = T.status.configured ? "ready" : "unconfigured") : T.error && (this.selectedJellyseerrError = T.error, this.selectedJellyseerrState = "error"), this.detailState = "ready", n && !x && (this.notice = g(this.hass, "TMDB details are unavailable. Your local tracking data is still available."));
+      this.localDetails = m, this.metadataDetails = x, w.availability ? (this.selectedAvailability = w.availability, this.selectedAvailabilityState = "ready") : w.error && (this.selectedAvailabilityError = w.error, this.selectedAvailabilityState = "error"), T.status ? (this.selectedJellyseerr = T.status, this.selectedJellyseerrState = T.status.configured ? "ready" : "unconfigured") : T.error && (this.selectedJellyseerrError = T.error, this.selectedJellyseerrState = "error"), this.detailState = "ready", n && !x && (this.notice = g(this.hass, "TMDB details are unavailable. Your local tracking data is still available."));
     } catch {
       if (t !== this.detailRequestId || !this.isConnected) return;
       this.detailState = "error";
@@ -2464,19 +2482,42 @@ class xe extends A {
   updateSearchQuery(e, t = !1) {
     this.discoverQuery = e, this.cancelPendingSearch(), this.searchResults = void 0, this.searchPage = 1, this.previewKey = void 0, this.searchError = "", e.trim() ? (this.searchState = "loading", t || (this.searchTimer = setTimeout(() => {
       this.search();
-    }, 350))) : this.searchState = "idle";
+    }, 350))) : this.loadDiscover();
   }
   changeDiscoverType(e) {
-    this.discoverType !== e && (this.discoverType = e, this.search());
+    this.discoverType !== e && (this.discoverType = e, this.discoverQuery.trim() ? this.search() : this.loadDiscover());
   }
   async refreshDiscover() {
-    this.requestCheckGeneration++, this.requestChecks = {}, this.jellyseerrUnconfigured = !1, await Promise.all([this.loadWorkspace(!0), this.search()]);
+    this.requestCheckGeneration++, this.requestChecks = {}, this.jellyseerrUnconfigured = !1, await Promise.all([
+      this.loadWorkspace(!0),
+      this.discoverQuery.trim() ? this.search() : this.loadDiscover()
+    ]);
+  }
+  async loadDiscover(e = 1) {
+    var n, c;
+    this.cancelPendingSearch();
+    const t = this.searchRequestId, a = this.hass, r = (c = (n = this.panel) == null ? void 0 : n.config) == null ? void 0 : c.config_entry_id;
+    if (!a || !r || !a.connected) {
+      this.searchResults = void 0, this.searchState = "idle";
+      return;
+    }
+    this.searchState = "loading", this.previewKey = void 0, this.searchError = "", this.searchPage = e;
+    const s = this.discoverType;
+    try {
+      const u = await lr(a, r, s, e);
+      if (t !== this.searchRequestId || !this.isConnected) return;
+      this.searchResults = u, this.searchState = "ready";
+    } catch {
+      if (t !== this.searchRequestId || !this.isConnected) return;
+      this.searchError = "TMDB discovery failed. Check your connection and try again.", this.searchState = "error";
+    }
   }
   async search(e, t = 1) {
     var u, v;
     e == null || e.preventDefault(), this.cancelPendingSearch();
     const a = this.searchRequestId, r = this.discoverQuery.trim(), s = this.hass, n = (v = (u = this.panel) == null ? void 0 : u.config) == null ? void 0 : v.config_entry_id;
-    if (!r || !s || !n || !s.connected) {
+    if (!r) return this.loadDiscover(t);
+    if (!s || !n || !s.connected) {
       this.searchResults = void 0, this.searchState = "idle";
       return;
     }
@@ -2531,7 +2572,7 @@ class xe extends A {
     if (!(!t || !a || !r || !this.overview || this.busy) && window.confirm(S(this.hass, "Cancel the request for {title} in Jellyseerr and remove its CineTrack record? This may affect other users.", { title: e.media.title }))) {
       this.busy = !0;
       try {
-        await lr(t, a, r, this.overview.revision, e.request.id), this.notice = g(this.hass, "The request was removed from Jellyseerr and CineTrack."), this.requestCheckGeneration++, this.requestChecks = {}, await this.loadWorkspace(!0);
+        await cr(t, a, r, this.overview.revision, e.request.id), this.notice = g(this.hass, "The request was removed from Jellyseerr and CineTrack."), this.requestCheckGeneration++, this.requestChecks = {}, await this.loadWorkspace(!0);
       } catch {
         this.notice = g(this.hass, "Could not confirm request removal. Refresh its status or check Jellyseerr before trying again.");
       } finally {
@@ -2605,7 +2646,7 @@ class xe extends A {
     }, 700);
   }
   async handleQuickAction(e) {
-    var d, p, m;
+    var d, p, b;
     const { media: t, action: a } = e.detail;
     if (this.busy || a !== "watchlist" && this.isUpcoming(t)) return;
     if (a === "log") {
@@ -2646,8 +2687,8 @@ class xe extends A {
         }), this.notice = S(this.hass, v ? "{title} was removed from your watchlist." : "{title} is on your watchlist.", { title: t.title }), u = !0;
       else {
         c = !0;
-        const b = ((m = (await wt(r, s, n, f.revision, f.mediaId)).value) == null ? void 0 : m.status) ?? "unknown";
-        this.notice = b === "unknown" ? g(this.hass, "The request outcome is unknown. Check Requests and refresh its status before trying again.") : S(this.hass, "Jellyseerr request status for {title}: {status}.", { title: t.title, status: this.requestStatusLabel(b) }), u = ["pending", "approved", "available"].includes(b);
+        const m = ((b = (await wt(r, s, n, f.revision, f.mediaId)).value) == null ? void 0 : b.status) ?? "unknown";
+        this.notice = m === "unknown" ? g(this.hass, "The request outcome is unknown. Check Requests and refresh its status before trying again.") : S(this.hass, "Jellyseerr request status for {title}: {status}.", { title: t.title, status: this.requestStatusLabel(m) }), u = ["pending", "approved", "available"].includes(m);
       }
       this.requestCheckGeneration++, this.requestChecks = {}, await this.loadWorkspace(!0), u && this.celebrateQuickAction(t, a);
     } catch {
@@ -2664,14 +2705,14 @@ class xe extends A {
     this.busy = !0, this.quickLogMessage = "";
     let c = !1, u = !1;
     try {
-      const p = await this.resolveLocalMedia(a, r, s, t), m = await ft(a, r, s, p.mediaId);
+      const p = await this.resolveLocalMedia(a, r, s, t), b = await ft(a, r, s, p.mediaId);
       c = !0;
-      const f = await _(a, "viewing/record", r, s, m.revision, {
+      const f = await _(a, "viewing/record", r, s, b.revision, {
         media_id: p.mediaId,
         watched_at: n.watchedAt,
         ...n.season !== void 0 ? { season: n.season, episode: n.episode } : {}
       });
-      u = !0, this.quickLogResult = "saved", this.quickLogMessage = g(this.hass, "Viewing saved in CineTrack."), n.rating !== void 0 && (await _(a, m.rating ? "rating/update" : "rating/set", r, s, f.revision, {
+      u = !0, this.quickLogResult = "saved", this.quickLogMessage = g(this.hass, "Viewing saved in CineTrack."), n.rating !== void 0 && (await _(a, b.rating ? "rating/update" : "rating/set", r, s, f.revision, {
         media_id: p.mediaId,
         value: n.rating
       }), this.quickLogMessage = g(this.hass, "Viewing and personal rating saved in CineTrack.")), await this.loadWorkspace();
@@ -2682,7 +2723,7 @@ class xe extends A {
     }
   }
   async handleTrackingAction(e) {
-    var n, c, u, v, d, p, m, f, $;
+    var n, c, u, v, d, p, b, f, $;
     const t = e.detail;
     if (!t || !this.selected || this.busy) return;
     if (t.action === "availability-refresh") {
@@ -2690,11 +2731,11 @@ class xe extends A {
       return;
     }
     if (t.action === "request-refresh") {
-      const b = t.requestId, x = this.hass, w = (c = (n = this.panel) == null ? void 0 : n.config) == null ? void 0 : c.config_entry_id;
-      if (typeof b != "string" || !x || !w || !this.profileId) return;
+      const m = t.requestId, x = this.hass, w = (c = (n = this.panel) == null ? void 0 : n.config) == null ? void 0 : c.config_entry_id;
+      if (typeof m != "string" || !x || !w || !this.profileId) return;
       this.busy = !0;
       try {
-        const T = await pe(x, w, this.profileId, b), C = g(this.hass, T.removed ? "The deleted Jellyseerr request was removed from CineTrack." : "Jellyseerr request status refreshed.");
+        const T = await pe(x, w, this.profileId, m), C = g(this.hass, T.removed ? "The deleted Jellyseerr request was removed from CineTrack." : "Jellyseerr request status refreshed.");
         await this.loadWorkspace(), this.selected && await this.openMedia(this.selected), this.notice = C;
       } catch {
         this.notice = g(this.hass, "Could not confirm the request status. Do not retry until Jellyseerr has been checked.");
@@ -2713,10 +2754,10 @@ class xe extends A {
       this.busy = !0, this.notice = "";
       try {
         if (t.action === "collection") {
-          const b = t.kind, x = await this.ensureLocalMedia(a, r, s);
+          const m = t.kind, x = await this.ensureLocalMedia(a, r, s);
           t.present === !0 ? await _(
             a,
-            `${b}/add`,
+            `${m}/add`,
             r,
             s,
             x.revision,
@@ -2727,21 +2768,21 @@ class xe extends A {
             r,
             s,
             this.overview.revision,
-            { media_id: x.mediaId, kind: b }
+            { media_id: x.mediaId, kind: m }
           );
         } else if (t.action === "request") {
-          const b = await this.ensureLocalMedia(a, r, s), w = ((d = (await wt(
+          const m = await this.ensureLocalMedia(a, r, s), w = ((d = (await wt(
             a,
             r,
             s,
-            b.revision,
-            b.mediaId
+            m.revision,
+            m.mediaId
           )).value) == null ? void 0 : d.status) ?? "unknown";
           this.notice = w === "unknown" ? g(this.hass, "The request outcome is unknown. Refresh its status before trying again.") : S(this.hass, "Jellyseerr request status: {status}.", { status: this.requestStatusLabel(w) });
         } else if (t.action === "rating") {
-          const b = this.localDetails;
-          if (!b) throw new Error("Missing local media");
-          const x = b.media.id;
+          const m = this.localDetails;
+          if (!m) throw new Error("Missing local media");
+          const x = m.media.id;
           if (t.value === 0)
             await _(
               a,
@@ -2752,7 +2793,7 @@ class xe extends A {
               { media_id: x }
             );
           else {
-            const w = b.rating ? "rating/update" : "rating/set";
+            const w = m.rating ? "rating/update" : "rating/set";
             await _(
               a,
               w,
@@ -2763,32 +2804,32 @@ class xe extends A {
             );
           }
         } else if (t.action === "record-viewing") {
-          const b = await this.ensureLocalMedia(a, r, s);
+          const m = await this.ensureLocalMedia(a, r, s);
           await _(
             a,
             "viewing/record",
             r,
             s,
-            b.revision,
+            m.revision,
             {
-              media_id: b.mediaId,
+              media_id: m.mediaId,
               watched_at: t.watchedAt,
               ...t.season !== void 0 ? { season: t.season, episode: t.episode } : {}
             }
           );
         } else if (t.action === "progress") {
-          const b = (p = this.localDetails) == null ? void 0 : p.media.id;
-          if (!b) throw new Error("Missing local media");
+          const m = (p = this.localDetails) == null ? void 0 : p.media.id;
+          if (!m) throw new Error("Missing local media");
           await _(
             a,
             "progress/set",
             r,
             s,
             this.overview.revision,
-            { media_id: b, season: t.season, episode: t.episode }
+            { media_id: m, season: t.season, episode: t.episode }
           );
         } else if (t.action === "edit-viewing") {
-          if (!((m = this.localDetails) == null ? void 0 : m.media.id)) throw new Error("Missing local media");
+          if (!((b = this.localDetails) == null ? void 0 : b.media.id)) throw new Error("Missing local media");
           await _(
             a,
             "viewing/update",
@@ -3108,9 +3149,9 @@ class xe extends A {
           <button type="button" aria-pressed=${this.discoverType === "tv"} @click=${() => this.changeDiscoverType("tv")}><ha-icon icon="mdi:television" aria-hidden="true"></ha-icon>${e("TV shows")}</button>
         </div>
       </form>
-      ${this.searchState === "loading" ? this.renderState("mdi:loading", e("Searching TMDB"), e("Looking for matching titles.")) : h}
-      ${this.searchState === "error" ? l`<div class="empty error" role="alert">${this.searchError}<button class="retry" @click=${() => this.search()}>${e("Try again")}</button></div>` : h}
-      ${this.searchState === "ready" && ((t = this.searchResults) != null && t.items.length) ? l`<div class="media-grid discover-grid">${this.searchResults.items.map((r) => {
+      ${this.searchState === "loading" ? this.renderState("mdi:loading", this.discoverQuery.trim() ? e("Searching TMDB") : e("Loading recommendations"), this.discoverQuery.trim() ? e("Looking for matching titles.") : e("Loading popular titles from TMDB.")) : h}
+      ${this.searchState === "error" ? l`<div class="empty error" role="alert">${this.searchError}<button class="retry" @click=${() => this.discoverQuery.trim() ? this.search() : this.loadDiscover()}>${e("Try again")}</button></div>` : h}
+      ${this.searchState === "ready" && ((t = this.searchResults) != null && t.items.length) ? l`${this.discoverQuery.trim() ? h : l`<h2>${this.discoverType === "movie" ? e("Recommended movies") : e("Recommended TV shows")}</h2>`}<div class="media-grid discover-grid">${this.searchResults.items.map((r) => {
       var n;
       const s = this.cardFromSummary(r);
       return l`<cinetrack-media-tile .hass=${this.hass} .media=${s} .quickActions=${!0}
@@ -3126,7 +3167,7 @@ class xe extends A {
               @select-media=${this.onSelectMedia}></cinetrack-media-tile>`;
     })}</div>
           <div class="pagination"><button class="action" ?disabled=${this.searchPage <= 1} @click=${() => this.search(void 0, this.searchPage - 1)}>${e("Previous")}</button><span>${e("Page")} ${this.searchResults.page} ${e("of")} ${this.searchResults.total_pages}</span><button class="action" ?disabled=${this.searchPage >= this.searchResults.total_pages} @click=${() => this.search(void 0, this.searchPage + 1)}>${e("Next")}</button></div>` : h}
-      ${this.searchState === "ready" && !((a = this.searchResults) != null && a.items.length) ? l`<div class="empty">${e("No results found. Try another title.")}</div>` : h}
+      ${this.searchState === "ready" && !((a = this.searchResults) != null && a.items.length) ? l`<div class="empty">${e(this.discoverQuery.trim() ? "No results found. Try another title." : "No recommendations available. Try again later.")}</div>` : h}
       ${this.searchState === "idle" ? l`<div class="empty">${e("Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.")}</div>` : h}
       <p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${H} alt="The Movie Database" loading="lazy"></a> · ${e(W)} ${e("Poster images load from TMDB's image host and may disclose your IP address to it.")}</p>
     `;
@@ -3203,7 +3244,7 @@ class xe extends A {
                 ${a.media.title}
               </button>
               <p>${e(a.request.request_type === "movie" ? "Movie" : "TV show")} · ${t(a.request.status)}</p>
-              <p>${e("Created")} ${Y(this.hass, a.request.created_at)}</p>
+              <p>${e("Created")} ${G(this.hass, a.request.created_at)}</p>
             </div>
             <div class="request-actions">
               <button class="action refresh-control" aria-label="${e("Refresh request for")} ${a.media.title}" title=${e("Refresh request")} ?disabled=${this.busy}
@@ -3217,7 +3258,7 @@ class xe extends A {
     `;
   }
   availabilitySummary(e, t) {
-    return e.external_ids.some((r) => r.namespace === "tmdb") ? t ? t.state === "loading" ? g(this.hass, "Checking availability…") : t.state === "error" ? g(this.hass, "Could not check availability") : ye(t.availability) ? S(this.hass, "Last checked {date}; refresh to confirm", { date: Y(this.hass, t.availability.fetched_at) }) : t.availability.providers.some((r) => r.included_in_subscription) ? S(this.hass, "Available through your subscription in {region}", { region: t.availability.region }) : S(this.hass, "No matching subscriptions in {region}", { region: t.availability.region }) : g(this.hass, "Availability not yet checked") : g(this.hass, "No TMDB reference");
+    return e.external_ids.some((r) => r.namespace === "tmdb") ? t ? t.state === "loading" ? g(this.hass, "Checking availability…") : t.state === "error" ? g(this.hass, "Could not check availability") : ye(t.availability) ? S(this.hass, "Last checked {date}; refresh to confirm", { date: G(this.hass, t.availability.fetched_at) }) : t.availability.providers.some((r) => r.included_in_subscription) ? S(this.hass, "Available through your subscription in {region}", { region: t.availability.region }) : S(this.hass, "No matching subscriptions in {region}", { region: t.availability.region }) : g(this.hass, "Availability not yet checked") : g(this.hass, "No TMDB reference");
   }
   availabilityMatchesFilter(e) {
     if (this.availabilityQuery && !e.title.toLocaleLowerCase().includes(this.availabilityQuery.toLocaleLowerCase()))
@@ -3255,17 +3296,17 @@ class xe extends A {
       </div>
       ${t.length ? l`<div class="availability-list">
         ${t.map((r) => {
-      const s = this.availabilityChecks[r.id], n = r.external_ids.some((w) => w.namespace === "tmdb"), c = (s == null ? void 0 : s.state) === "ready", u = (s == null ? void 0 : s.state) === "ready" || (s == null ? void 0 : s.state) === "error", v = e((s == null ? void 0 : s.state) === "loading" ? "Checking availability" : c ? "Refresh availability" : (s == null ? void 0 : s.state) === "error" ? "Retry availability" : n ? "Check availability" : "No TMDB ID"), d = this.availabilityServerChecks[r.id], p = d && typeof d != "string" && d.configured ? d : void 0, m = this.requests.find(
+      const s = this.availabilityChecks[r.id], n = r.external_ids.some((w) => w.namespace === "tmdb"), c = (s == null ? void 0 : s.state) === "ready", u = (s == null ? void 0 : s.state) === "ready" || (s == null ? void 0 : s.state) === "error", v = e((s == null ? void 0 : s.state) === "loading" ? "Checking availability" : c ? "Refresh availability" : (s == null ? void 0 : s.state) === "error" ? "Retry availability" : n ? "Check availability" : "No TMDB ID"), d = this.availabilityServerChecks[r.id], p = d && typeof d != "string" && d.configured ? d : void 0, b = this.requests.find(
         (w) => w.media.id === r.id && ["pending", "approved", "available", "unknown"].includes(w.request.status)
-      ), f = p != null && p.request_status && p.request_status !== "declined" ? `${e("Jellyseerr request")}: ${this.requestStatusLabel(p.request_status)}` : m ? `${e("Last recorded request")}: ${this.requestStatusLabel(m.request.status)}` : void 0, $ = (p == null ? void 0 : p.library_status) === "available" ? "Available on media server" : (p == null ? void 0 : p.library_status) === "partially_available" ? "Partially available on media server" : (p == null ? void 0 : p.library_status) === "processing" ? "Processing on media server" : (p == null ? void 0 : p.library_status) === "pending" ? "Pending on media server" : p && (!p.library_status || p.library_status === "unknown") ? "Media server status unknown" : d === "error" ? "Jellyseerr status unavailable" : void 0, b = $ ? e($) : void 0, x = (s == null ? void 0 : s.state) === "ready" ? s.availability.providers.filter((w) => w.included_in_subscription) : [];
+      ), f = p != null && p.request_status && p.request_status !== "declined" ? `${e("Jellyseerr request")}: ${this.requestStatusLabel(p.request_status)}` : b ? `${e("Last recorded request")}: ${this.requestStatusLabel(b.request.status)}` : void 0, $ = (p == null ? void 0 : p.library_status) === "available" ? "Available on media server" : (p == null ? void 0 : p.library_status) === "partially_available" ? "Partially available on media server" : (p == null ? void 0 : p.library_status) === "processing" ? "Processing on media server" : (p == null ? void 0 : p.library_status) === "pending" ? "Pending on media server" : p && (!p.library_status || p.library_status === "unknown") ? "Media server status unknown" : d === "error" ? "Jellyseerr status unavailable" : void 0, m = $ ? e($) : void 0, x = (s == null ? void 0 : s.state) === "ready" ? s.availability.providers.filter((w) => w.included_in_subscription) : [];
       return l`<article class="availability-card">
             <cinetrack-row-poster .mediaType=${r.media_type} .posterPath=${this.collectionArtwork[r.id]}></cinetrack-row-poster>
             <div>
               <button class="availability-title" @click=${() => this.openMedia(te(r))}>${r.title}</button>
               <p>${e(r.media_type === "movie" ? "Movie" : "TV show")} · ${this.availabilitySummary(r, s)}</p>
-              ${f || b ? l`<div class="availability-badges">
+              ${f || m ? l`<div class="availability-badges">
                 ${f ? l`<span class="availability-badge" title=${f}><ha-icon icon="mdi:download-outline"></ha-icon>${f}</span>` : h}
-                ${b ? l`<span class="availability-badge" title="${b} (${e("via Jellyseerr")})"><ha-icon icon=${d === "error" || (p == null ? void 0 : p.library_status) === "unknown" || p && !p.library_status ? "mdi:alert-circle-outline" : "mdi:play-network-outline"}></ha-icon>${b}</span>` : h}
+                ${m ? l`<span class="availability-badge" title="${m} (${e("via Jellyseerr")})"><ha-icon icon=${d === "error" || (p == null ? void 0 : p.library_status) === "unknown" || p && !p.library_status ? "mdi:alert-circle-outline" : "mdi:play-network-outline"}></ha-icon>${m}</span>` : h}
               </div>` : h}
               ${x.length && (s == null ? void 0 : s.state) === "ready" ? l`<div class="provider-list">${x.map((w) => l`
                     <p>${E(w.logo_path, "w92") ? l`<img src=${E(w.logo_path, "w92")} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${(T) => {
@@ -3318,6 +3359,13 @@ class xe extends A {
     return l`
       <section class="credits-page" aria-label=${e("CineTrack credits")}>
         <article class="credit-card">
+          <h2>CineTrack on GitHub</h2>
+          <p>Explore the project, report issues, or suggest improvements.</p>
+          <p>I'm primarily a C# developer, not a Python or TypeScript developer. I use AI to help set up and maintain CineTrack.</p>
+          <a href="https://github.com/rick2909/CineTrack" target="_blank" rel="noopener noreferrer">CineTrack repository</a>
+          <a href="https://github.com/rick2909/CineTrack/issues" target="_blank" rel="noopener noreferrer">Report an issue or request a feature</a>
+        </article>
+        <article class="credit-card">
           <h2>${e("Movie and TV data")}</h2>
           <a class="credit-logo" href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">
             <img src=${H} alt="The Movie Database">
@@ -3344,7 +3392,7 @@ class xe extends A {
     if (this.section === "availability") return this.renderAvailability();
     if (this.section === "requests") return this.renderRequests();
     if (this.section === "credits") return this.renderCredits();
-    const e = dr[this.section];
+    const e = hr[this.section];
     return e ? this.renderState(e.icon, g(this.hass, e.title), g(this.hass, e.text)) : h;
   }
   render() {
@@ -3360,7 +3408,7 @@ class xe extends A {
           <div class="nav-items">${ge.map((t) => l`<button type="button" class="nav-button" aria-current=${t.id === this.section ? "page" : h} @click=${() => this.navigate(t.id)}><ha-icon icon=${t.icon}></ha-icon><span>${g(this.hass, t.label)}</span></button>`)}</div>
         </nav>
         <main>
-          ${!this.selected || this.detailState !== "ready" ? l`<div class="heading"><h1>${e.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" && this.section !== "credits" ? l`<button type="button" class="refresh refresh-control" aria-label=${g(this.hass, "Refresh")} title=${g(this.hass, "Refresh")} @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : h}</div>` : h}
+          ${!this.selected || this.detailState !== "ready" ? l`<div class="heading"><h1>${e.label}</h1>${this.state === "ready" && !this.selected && this.section !== "discover" && this.section !== "library" && this.section !== "watchlist" && this.section !== "credits" && this.section !== "settings" ? l`<button type="button" class="refresh refresh-control" aria-label=${g(this.hass, "Refresh")} title=${g(this.hass, "Refresh")} @click=${this.refresh}><ha-icon icon="mdi:refresh"></ha-icon></button>` : h}</div>` : h}
           ${this.notice && !this.selected ? l`<p class="notice" role="status">${this.notice}</p>` : h}
           ${this.renderContent()}
         </main>
@@ -3441,7 +3489,7 @@ k(xe, "properties", {
       button, input, select { font: inherit; color: inherit; }
       button { cursor: pointer; }
       .menu { border: 0; background: transparent; padding: 8px; border-radius: 8px; }
-      .layout { max-width: 1440px; margin: auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: calc(100vh - 56px); }
+      .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: calc(100vh - 56px); }
       nav { padding: 28px 12px; border-right: 1px solid var(--divider-color); }
       .nav-label { color: var(--secondary-text-color); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
       .nav-label { padding: 0 12px 12px; }
@@ -3450,7 +3498,7 @@ k(xe, "properties", {
       .nav-button:hover { background: var(--secondary-background-color, var(--card-background-color)); color: var(--primary-text-color); }
       .nav-button[aria-current="page"] { color: var(--primary-color); background: var(--secondary-background-color, var(--card-background-color)); font-weight: 600; }
       ha-icon { --mdc-icon-size: 21px; flex: none; }
-      main { min-width: 0; padding: 36px clamp(20px, 4vw, 56px) 64px; }
+      main { width: 100%; max-width: 1220px; min-width: 0; padding: 36px clamp(20px, 4vw, 56px) 64px; }
       .heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
       h1 { margin: 0; font-family: var(--ha-font-family-heading, var(--paper-font-headline_-_font-family, inherit)); font-size: var(--ha-font-size-2xl, 1.7rem); font-weight: var(--ha-font-weight-heading, 700); line-height: var(--ha-line-height-condensed, 1.2); }
       h2 { margin: 0; font-size: 1.12rem; }
@@ -3491,7 +3539,7 @@ k(xe, "properties", {
       .collection-search { margin: 0; }
       .collection-refresh:disabled { opacity: .6; cursor: wait; }
       .search-type { display: flex; gap: 8px; }
-      .search-type button { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 6px; height: 42px; min-height: 42px; padding: 4px 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; }
+      .search-type button { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 6px; height: 42px; min-height: 42px; padding: 4px 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; white-space: nowrap; }
       .search-type ha-icon { --mdc-icon-size: 18px; }
       .search-type button[aria-pressed="true"] { color: var(--primary-color); border-color: var(--primary-color); }
       .pagination { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 24px; }

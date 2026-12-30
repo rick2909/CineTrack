@@ -859,6 +859,50 @@ describe("CineTrack panel", () => {
     }
   });
 
+  it("preloads popular movies and TV shows on Discover", async () => {
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/discover") {
+        return {
+          metadata: {
+            items: [{
+              ...metadataSummary,
+              title: message.media_type === "tv" ? "Recommended series" : "Recommended movie",
+              reference: {
+                media_type: message.media_type,
+                external_id: { namespace: "tmdb", value: message.media_type === "tv" ? "50" : "49" },
+              },
+            }],
+            page: 1,
+            total_pages: 1,
+          },
+        };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    click(panel, "Discover");
+    await settled(panel);
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/metadata/discover",
+      media_type: "movie",
+    }));
+    expect(panel.shadowRoot?.textContent).toContain("Recommended movies");
+    expect(panel.shadowRoot?.textContent).toContain("Recommended movie");
+    panel.shadowRoot!.querySelectorAll<HTMLButtonElement>(".search-type button")[1].click();
+    await settled(panel);
+    await vi.waitFor(() => {
+      expect(panel.shadowRoot?.querySelector("cinetrack-media-tile")).not.toBeNull();
+    });
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/metadata/discover",
+      media_type: "tv",
+    }));
+    expect(panel.shadowRoot?.textContent).toContain("Recommended TV shows");
+    const tile = panel.shadowRoot!.querySelector<CineTrackMediaTile>("cinetrack-media-tile")!;
+    await tile.updateComplete;
+    expect(tile.media?.title).toBe("Recommended series");
+  });
+
   it("debounces typing, searches on type switch, and clears results immediately", async () => {
     const callWS = vi.fn(async (message: Record<string, unknown>) =>
       message.type === "cinetrack/v1/metadata/search"
@@ -941,7 +985,7 @@ describe("CineTrack panel", () => {
     await Promise.resolve();
     await panel.updateComplete;
     expect(panel.shadowRoot?.querySelector(".discover-grid")).toBeNull();
-    expect(panel.shadowRoot?.textContent).toContain("Search TMDB to find a movie or TV show");
+    expect(panel.shadowRoot?.textContent).not.toContain("A film");
   });
 
   it("handles unconfigured Jellyseerr and preserves unknown request outcomes", async () => {
@@ -1468,7 +1512,7 @@ describe("CineTrack panel", () => {
     expect(panel.shadowRoot?.textContent).toContain("Your watchlist is empty");
     click(panel, "Discover");
     await settled(panel);
-    expect(panel.shadowRoot?.textContent).toContain("Search TMDB to find");
+    expect(panel.shadowRoot?.textContent).toContain("No recommendations available");
     expect(panel.shadowRoot?.querySelector("cinetrack-media-tile")).toBeNull();
   });
 
@@ -1707,6 +1751,18 @@ describe("CineTrack panel", () => {
     expect(handler.mock.calls[0][0].composed).toBe(true);
   });
 
+  it("keeps wide navigation anchored and Discover labels unwrapped", () => {
+    const rules = CineTrackPanel.styles[1].cssText.split("}");
+    const layout = rules.find((rule) => rule.trimStart().startsWith(".layout {"));
+    const main = rules.find((rule) => rule.trimStart().startsWith("main {"));
+    const mediaButton = rules.find((rule) => rule.trimStart().startsWith(".search-type button {"));
+    expect(layout).toContain("grid-template-columns: 220px minmax(0, 1fr)");
+    expect(layout).not.toContain("max-width");
+    expect(layout).not.toContain("margin: auto");
+    expect(main).toContain("max-width: 1220px");
+    expect(mediaButton).toContain("white-space: nowrap");
+  });
+
   it("uses inherited HA tokens and responsive styles", () => {
     expect(themeStyles.cssText).toContain("var(--primary-background-color)");
     expect(themeStyles.cssText).toContain("var(--primary-text-color)");
@@ -1769,9 +1825,23 @@ describe("CineTrack panel", () => {
     expect(credits.textContent).toContain(
       "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     );
+    expect(credits.textContent).toContain("I use AI to help set up and maintain CineTrack.");
     expect(credits.querySelector('a[href="https://www.justwatch.com/"]')?.textContent)
       .toBe("JustWatch");
+    for (const url of ["https://github.com/rick2909/CineTrack", "https://github.com/rick2909/CineTrack/issues"]) {
+      const link = credits.querySelector<HTMLAnchorElement>(`a[href="${url}"]`);
+      expect(link?.target).toBe("_blank");
+      expect(link?.rel).toBe("noopener noreferrer");
+    }
     expect(root.querySelector(".refresh")).toBeNull();
+  });
+
+  it("does not offer a data refresh on the settings page", async () => {
+    const panel = await mount();
+    click(panel, "Settings");
+    await settled(panel);
+    expect(panel.shadowRoot?.textContent).toContain("Manage integration options in Home Assistant");
+    expect(panel.shadowRoot?.querySelector(".refresh")).toBeNull();
   });
 
   it("uses consistent refresh buttons and full-width icon media filters", async () => {

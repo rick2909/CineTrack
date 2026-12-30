@@ -73,6 +73,8 @@ In a Home Assistant installation that supports Marketplace custom repositories:
 6. Follow any restart instructions shown by Home Assistant.
 
 CineTrack is not yet included in the default Marketplace catalogue. Until it is accepted, you need to add it as a custom repository.
+The Marketplace's pre-install icon depends on Home Assistant's brands catalogue;
+the bundled icon is available to Home Assistant once CineTrack is installed.
 
 ### HACS
 
@@ -154,7 +156,7 @@ For TV shows, you can record episode progress. Recording an individual episode d
 
 ### Discover
 
-Use Discover to search TMDB for movies and TV shows, explore recommendations and quickly add titles to your library or watchlist.
+Use Discover to browse preloaded popular movies and TV shows, search TMDB for specific titles, explore recommendations and quickly add titles to your library or watchlist.
 
 Depending on the title and your configuration, you can also record a viewing or submit a Jellyseerr request directly from the discovery interface.
 
@@ -314,6 +316,9 @@ Please check existing issues before opening a new one. When reporting a problem,
 **Before sharing logs or screenshots, remove API keys, tokens and personal information.**
 
 ## Credits
+
+I'm primarily a C# developer, not a Python or TypeScript developer. I use AI
+to help set up and maintain CineTrack.
 
 CineTrack uses the following independent services:
 
