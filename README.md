@@ -26,12 +26,13 @@ The CineTrack sidebar is the main interface. Dashboard cards are optional additi
 
 ### Language
 
-CineTrack follows the language selected in Home Assistant. Dutch translations
-are available for integration setup and options, sensors, dashboard card
-content and editor controls, and the sidebar navigation and overview. Card
-picker descriptions, other sidebar screens, integration actions and some
-messages are still in English. Unsupported languages fall back to English.
-Provider metadata and custom card titles are not translated by CineTrack.
+CineTrack follows the language selected in Home Assistant. The integration,
+sidebar and dashboard cards support English and Dutch; unsupported languages
+fall back to English. Home Assistant's custom-card picker uses static English
+names and descriptions; card configuration errors may also be in English.
+TMDB searches and details request the selected
+language, but provider translations may not always be available. Existing
+local titles and custom card titles are not changed.
 
 ## Screenshots
 
