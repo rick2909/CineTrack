@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Highlight Discover posters with a subtle theme-aware glow: purple for watched
+  titles, green for library, blue for confirmed requests, and amber for
+  watchlist, in that priority order.
 - Preload popular movie and TV recommendations when opening Discover.
 - Keep sidebar navigation anchored on wide screens and prevent Discover's media
   type labels from wrapping.
