@@ -60,49 +60,67 @@ required.
 
 ## Translations
 
-CineTrack currently uses Home Assistant translation files for integration
-configuration, options, sensor names and setup errors.
+CineTrack has separate translations for the Home Assistant integration and
+the frontend sidebar and dashboard cards:
 
-The source files are:
+- `custom_components/cinetrack/strings.json` is the integration's English
+  source for setup, options, entities, action names and fields, and errors.
+- `custom_components/cinetrack/translations/en.json` and `nl.json` are the
+  shipped Home Assistant translations. Action definitions and selector
+  configuration live in `custom_components/cinetrack/services.yaml`.
+- `frontend/src/translations/en.json` is the frontend English source catalog.
+  Its English text is both the key used in code and the value. The
+  corresponding `nl.json` contains Dutch values for the same keys.
 
-- `custom_components/cinetrack/strings.json` - integration source strings.
-- `custom_components/cinetrack/translations/en.json` - English translation
-  matching the source strings.
-- `custom_components/cinetrack/services.yaml` - Home Assistant action names
-  and field descriptions.
-
-The integration sidebar frontend is largely written with English interface
-text and does not currently contain a separate frontend translation framework.
-Do not add translated interface text to new locations unless the relevant
-frontend and backend localization mechanism is updated consistently.
+The frontend automatically includes JSON catalogs in that directory at build
+time. It uses the Home Assistant user's language, tries a regional catalog
+(for example `nl-be.json`) and then its base language (`nl.json`), and falls
+back to English for any missing message. Changes to the Home Assistant
+language are reflected without reloading CineTrack.
 
 ### Add or update a translation
 
-1. Identify missing or incorrect text in the Home Assistant setup, options,
-   entity or action interface.
-2. Use `strings.json` and the English `translations/en.json` to confirm the
-   source meaning and existing key.
-3. Add a matching locale directory entry under
-   `custom_components/cinetrack/translations/<locale>.json`.
-4. Preserve all existing keys, JSON structure, placeholders and formatting.
-5. Preserve the original meaning and make the wording natural in the target
+1. For Home Assistant integration text, copy the English
+   `custom_components/cinetrack/translations/en.json` to
+   `custom_components/cinetrack/translations/<locale>.json` and translate its
+   values. Keep the nested keys and structure unchanged. For new source text,
+   update both `strings.json` and `translations/en.json`, and update other
+   language files accordingly.
+2. For sidebar and card text, copy `frontend/src/translations/en.json` to
+   `frontend/src/translations/<locale>.json` and translate its values, not its
+   keys. Use a lowercase language code such as `nl` or a hyphenated regional
+   code such as `nl-be`; no code registration is necessary. A partial frontend
+   catalog is allowed, but missing entries display in English (or the base
+   language for a regional catalog).
+3. Keep placeholders such as `{title}`, `{count}`, and `{status}` exactly as
+   written; they may be reordered to suit the language. Preserve any other
+   formatting and the original meaning. Review translations in their actual
    interface context.
-6. If updating `strings.json`, keep `translations/en.json` consistent unless
-   maintainers explicitly separate source and translated text.
+4. To add a frontend message, add its English text as both key and value in
+   `frontend/src/translations/en.json`, use that key with `localize` or
+   `localizeFormat` in the component, and update the Dutch catalog. Prefer
+   complete translatable sentences and named placeholders to concatenating
+   translated fragments.
+5. Run the checks below. Rebuild and include both production bundles whenever
+   frontend catalogs or code change.
 
 No translation platform or automated translation workflow is configured in
 this repository.
 
 ### Validate translations
 
-- Validate JSON syntax with an available JSON parser or editor.
-- Check that locale keys match the source keys.
+- From `frontend`, run `npm test` and `npm run build`. The tests check
+  frontend catalog keys and placeholders, Dutch completeness, integration
+  catalog keys and placeholders, and action names. The build also type-checks
+  and writes both frontend bundles. See [Development](development.md) for setup.
 - Load the integration in a Home Assistant test instance configured for the
-  target language.
-- Verify configuration, options, sensors and actions in context.
-- Review placeholders such as `{count}`, `{name}` or `%(name)s` if present.
+  target language. Verify configuration, options, sensors, actions, sidebar
+  and cards as applicable, and note any manual checks not performed.
 
 Do not translate key names or remove replacement placeholders.
+Provider-supplied metadata depends on the provider's language coverage.
+Home Assistant's custom-card picker registration text is static and remains
+English; this does not prevent translating the cards themselves.
 
 ## Reporting bugs
 

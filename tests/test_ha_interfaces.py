@@ -6,9 +6,11 @@ from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
+from homeassistant.auth.const import GROUP_ID_USER
 from homeassistant.auth.models import User
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import (
     MockConfigEntry,
@@ -46,7 +48,8 @@ from custom_components.cinetrack.tracking import TrackingService
 
 
 @pytest.fixture
-async def entry(hass: HomeAssistant) -> MockConfigEntry:
+async def entry(hass: HomeAssistant, hass_admin_user: User) -> MockConfigEntry:
+    hass_admin_user.is_owner = True
     entry = MockConfigEntry(domain=DOMAIN, data={CONF_TMDB_API_KEY: "private-key"})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -545,7 +548,7 @@ async def test_websocket_tracking_and_validation(hass, hass_ws_client, entry) ->
         title="Bad",
         media_type="movie",
     )
-    assert bad_profile["error"]["code"] == "not_found"
+    assert bad_profile["error"]["code"] == "unauthorized"
     assert "private-key" not in str(details)
     with patch.object(
         entry.runtime_data, "async_load", side_effect=StorageError("secret details")
@@ -751,7 +754,7 @@ async def test_events_sensors_services_and_reload(
     await hass.async_block_till_done()
     assert hass.states.get("sensor.cinetrack_library_count").state == "0"
     assert events[-1].event_type == "cinetrack_collection_removed"
-    with pytest.raises(ServiceValidationError):
+    with pytest.raises(ServiceValidationError) as conflict:
         await hass.services.async_call(
             DOMAIN,
             "add_to_library",
@@ -759,6 +762,8 @@ async def test_events_sensors_services_and_reload(
             context=admin,
             blocking=True,
         )
+    assert conflict.value.translation_domain == DOMAIN
+    assert conflict.value.translation_key == "revision_changed"
     assert await hass.config_entries.async_unload(entry.entry_id)
     not_loaded = await send(ws, "overview", config_entry_id=entry.entry_id)
     assert not_loaded["error"]["code"] == "not_found"
@@ -779,32 +784,75 @@ async def test_events_sensors_services_and_reload(
     ] == 7
 
 
-async def test_non_admin_is_rejected(
+async def test_users_have_independent_profiles_and_history(
     hass: HomeAssistant,
     hass_ws_client,
     hass_read_only_access_token: str,
     hass_read_only_user: User,
     entry: MockConfigEntry,
 ) -> None:
-    ws = await hass_ws_client(access_token=hass_read_only_access_token)
-    response = await send(ws, "overview", config_entry_id=entry.entry_id)
-    assert response["error"]["code"] == "unauthorized"
-    profile = (await entry.runtime_data.async_load()).default_profile.id
-    with pytest.raises(Unauthorized):
-        await hass.services.async_call(
-            DOMAIN,
-            "add_media",
-            {
-                "config_entry_id": entry.entry_id,
-                "profile_id": profile,
-                "expected_revision": 0,
-                "title": "Film",
-                "media_type": "movie",
-            },
-            context=Context(user_id=hass_read_only_user.id),
-            blocking=True,
-        )
-    assert (await entry.runtime_data.async_load()).revision == 0
+    hass_read_only_user.groups = [await hass.auth.async_get_group(GROUP_ID_USER)]
+    admin_ws = await hass_ws_client()
+    user_ws = await hass_ws_client(access_token=hass_read_only_access_token)
+    admin = (await send(admin_ws, "overview", config_entry_id=entry.entry_id))["result"]
+    user = (await send(user_ws, "overview", config_entry_id=entry.entry_id))["result"]
+    assert admin["role"] == "admin"
+    assert user["role"] == "user"
+    assert admin["profile"]["id"] != user["profile"]["id"]
+    admin_common = {
+        "config_entry_id": entry.entry_id,
+        "profile_id": admin["profile"]["id"],
+    }
+    user_common = {
+        "config_entry_id": entry.entry_id,
+        "profile_id": user["profile"]["id"],
+    }
+    created = await send(
+        admin_ws,
+        "media/create",
+        **admin_common,
+        expected_revision=user["revision"],
+        title="Film",
+        media_type="movie",
+    )
+    movie = created["result"]["value"]["id"]
+    spoofed = await send(user_ws, "history", **admin_common)
+    assert spoofed["error"]["code"] == "unauthorized"
+    watched = await send(
+        user_ws,
+        "movie/watched",
+        **user_common,
+        media_id=movie,
+        expected_revision=created["result"]["revision"],
+        watched_at="2025-01-02T00:00:00+00:00",
+    )
+    assert watched["success"]
+    assert (await send(admin_ws, "history", **admin_common))["result"]["items"] == []
+    assert len((await send(user_ws, "history", **user_common))["result"]["items"]) == 1
+    denied = await send(
+        user_ws,
+        "request/create",
+        **user_common,
+        media_id=movie,
+        expected_revision=watched["result"]["revision"],
+    )
+    assert denied["error"]["code"] == "unauthorized"
+
+
+async def test_personal_sensors_are_registered_disabled(
+    hass: HomeAssistant, hass_admin_user: User, entry: MockConfigEntry
+) -> None:
+    registry = er.async_get(hass)
+    entries = er.async_entries_for_config_entry(registry, entry.entry_id)
+    sensors = {
+        item.unique_id: item
+        for item in entries
+        if item.unique_id.startswith(f"{entry.entry_id}_{hass_admin_user.id}_")
+    }
+    assert len(sensors) == 4
+    for item in sensors.values():
+        assert item.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+        assert hass_admin_user.id in item.entity_id
 
 
 async def test_concurrent_websocket_mutations_conflict(
@@ -905,14 +953,19 @@ async def test_service_response_and_unloaded_repository(
     hass, hass_admin_user, entry
 ) -> None:
     repository = entry.runtime_data
-    profile = (await repository.async_load()).default_profile.id
+    profile = (
+        await repository.async_profile_for_user(
+            hass_admin_user.id, hass_admin_user.name or "Admin"
+        )
+    ).id
+    revision = (await repository.async_load()).revision
     response = await hass.services.async_call(
         DOMAIN,
         "add_media",
         {
             "config_entry_id": entry.entry_id,
             "profile_id": profile,
-            "expected_revision": 0,
+            "expected_revision": revision,
             "title": "Film",
             "media_type": "movie",
         },
@@ -920,7 +973,7 @@ async def test_service_response_and_unloaded_repository(
         blocking=True,
         return_response=True,
     )
-    assert response["revision"] == 1
+    assert response["revision"] == revision + 1
     assert response["value"]["title"] == "Film"
     assert await hass.config_entries.async_unload(entry.entry_id)
     with pytest.raises(StorageError, match="reload"):
@@ -932,7 +985,7 @@ async def test_service_response_and_unloaded_repository(
             {
                 "config_entry_id": entry.entry_id,
                 "profile_id": profile,
-                "expected_revision": 1,
+                "expected_revision": revision + 1,
                 "title": "Film",
                 "media_type": "movie",
             },
@@ -951,16 +1004,17 @@ async def test_yearly_sensor_rollover(hass, freezer, request) -> None:
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    profile = (await entry.runtime_data.async_load()).default_profile.id
+    profile = await entry.runtime_data.async_profile_for_user("viewer", "Viewer")
+    revision = (await entry.runtime_data.async_load()).revision
     tracking = TrackingService(entry.runtime_data)
     media = await tracking.async_create_media(
-        MediaType.MOVIE, "Film", expected_revision=0
+        MediaType.MOVIE, "Film", expected_revision=revision
     )
     await tracking.async_record_viewing(
-        profile,
+        profile.id,
         media.value.id,
         datetime(2025, 12, 31, 12, tzinfo=UTC),
-        expected_revision=1,
+        expected_revision=media.revision,
     )
     await hass.async_block_till_done()
     assert hass.states.get("sensor.cinetrack_viewings_this_year").state == "1"

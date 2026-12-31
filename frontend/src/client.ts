@@ -1,6 +1,8 @@
 export interface Hass {
   connected: boolean;
   connection: object;
+  user?: { id: string };
+  language?: string;
   locale?: {
     language: string;
     date_format: "language" | "system" | "DMY" | "MDY" | "YMD";
@@ -41,6 +43,7 @@ export interface MediaCard {
 
 export interface Overview {
   profile: { id: string; name: string };
+  role: "admin" | "user";
   revision: number;
   counts: { library: number; watchlist: number; watched: number; viewings: number };
 }
@@ -327,6 +330,19 @@ export async function searchMetadata(
     media_type: mediaType,
     query: queryText,
     page,
+    ...(hass.language ? { language: hass.language } : {}),
+  });
+  return result.metadata;
+}
+
+export async function discoverMetadata(
+  hass: Hass, entryId: string, mediaType: MediaType, page = 1,
+): Promise<MetadataPage> {
+  const result = await hass.callWS<{ metadata: MetadataPage }>({
+    type: "cinetrack/v1/metadata/discover",
+    config_entry_id: entryId,
+    media_type: mediaType,
+    page,
   });
   return result.metadata;
 }
@@ -339,6 +355,7 @@ export async function getMetadata(
     config_entry_id: entryId,
     media_type: mediaType,
     external_id: externalId,
+    ...(hass.language ? { language: hass.language } : {}),
   });
   return result.metadata;
 }

@@ -54,7 +54,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CineTrackConfigEntry) ->
         sidebar_icon="mdi:movie-open",
         module_url=f"{STATIC_URL}/cinetrack-panel.js",
         config={"config_entry_id": entry.entry_id},
-        require_admin=True,
+        require_admin=False,
     )
     forwarded = False
     try:

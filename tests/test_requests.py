@@ -53,7 +53,7 @@ def _remote_request(
 
 async def _service(hass: HomeAssistant, media_type: MediaType = MediaType.MOVIE):
     repository = LibraryRepository(hass)
-    profile_id = (await repository.async_load()).default_profile.id
+    profile_id = (await repository.async_load()).household_profile.id
     tracking = TrackingService(repository)
     media = await tracking.async_create_media(
         media_type,
@@ -271,7 +271,7 @@ async def test_reconfiguration_keeps_inflight_submissions_serialized(hass):
 
 async def test_missing_tmdb_id_and_wrong_profile_are_rejected(hass):
     repository = LibraryRepository(hass)
-    profile_id = (await repository.async_load()).default_profile.id
+    profile_id = (await repository.async_load()).household_profile.id
     tracking = TrackingService(repository)
     media = await tracking.async_create_media(
         MediaType.MOVIE, "No provider reference", expected_revision=0

@@ -67,6 +67,61 @@ afterEach(() => {
 });
 
 describe("CineTrack Lovelace cards", () => {
+  it("reloads recent viewings when the signed-in user changes", async () => {
+    const connection = {};
+    const forUser = (id: string): Hass => ({
+      connected: true,
+      connection,
+      user: { id },
+      callWS: (async (message: Record<string, unknown>) => {
+        if (message.type === "cinetrack/v1/overview") {
+          return { profile: { id, name: id }, revision: 1, role: "user" };
+        }
+        if (message.type === "cinetrack/v1/history/detailed") {
+          return { items: [{
+            media: { ...film, title: `${id} private title` },
+            viewing: { id, watched_at: "2025-01-01T12:00:00Z", season: null },
+          }] };
+        }
+        return response(message);
+      }) as Hass["callWS"],
+    });
+    const card = await mount(tags[1], forUser("alice"));
+    expect(card.shadowRoot?.textContent).toContain("alice private title");
+    card.hass = forUser("bob");
+    await settled(card);
+    expect(card.shadowRoot?.textContent).not.toContain("alice private title");
+    expect(card.shadowRoot?.textContent).toContain("bob private title");
+  });
+
+  it("uses the Home Assistant language, falls back to English, and preserves custom titles", async () => {
+    const hass = { ...hassFor(), language: "nl-NL" };
+    const card = await mount(tags[0], hass);
+    expect(card.shadowRoot?.textContent).toContain("CineTrack-kijklijst");
+    expect(card.shadowRoot?.textContent).toContain("Serie");
+    expect(card.shadowRoot?.textContent).toContain("CineTrack openen");
+    const calls = vi.mocked(hass.callWS).mock.calls.length;
+    card.hass = { ...hass, language: "fr" };
+    await settled(card);
+    expect(card.shadowRoot?.textContent).toContain("CineTrack Watchlist");
+    expect(card.shadowRoot?.textContent).toContain("TV show");
+    expect(hass.callWS).toHaveBeenCalledTimes(calls);
+
+    const custom = await mount(tags[0], hass, { title: "My own title" });
+    expect(custom.shadowRoot?.textContent).toContain("My own title");
+  });
+
+  it("translates the visual editor using Home Assistant language", async () => {
+    const constructor = customElements.get(tags[0]) as CustomElementConstructor & { getConfigElement(): HTMLElement };
+    const editor = constructor.getConfigElement() as LitElement & { hass: Hass; setConfig(config: Record<string, unknown>): void };
+    editor.hass = { ...hassFor(), language: "nl" };
+    editor.setConfig({ type: `custom:${tags[0]}` });
+    document.body.append(editor);
+    await editor.updateComplete;
+    expect(editor.shadowRoot?.textContent).toContain("Maximumaantal");
+    expect(editor.shadowRoot?.textContent).toContain("Films en series");
+  });
+
   it("registers cards alongside the sidebar and validates configuration", () => {
     for (const tag of tags) {
       expect(customElements.get(tag)).toBeDefined();

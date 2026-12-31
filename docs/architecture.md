@@ -66,8 +66,8 @@ more than this sketch. Avoid importing frontend or HA code into the domain.
 
 ### HA lifecycle and deployment
 
-- Initially one config entry per HA instance (`single_config_entry`); one
-  default local profile. ConfigFlow requires a user-supplied TMDB key; optional
+- One config entry per HA instance (`single_config_entry`); shared household
+  records and HA-user-bound personal profiles. ConfigFlow requires a user-supplied TMDB key; optional
   Jellyseerr settings are separate. OptionsFlow supports TMDB key updates,
   ISO country region, and subscription-provider preferences.
 - Manifest declares custom-integration version, `config_flow`, required
@@ -107,7 +107,7 @@ remain future design work.
 
 | Model | Key fields and relationships | Rules |
 | --- | --- | --- |
-| `Profile` | ID, name | One default profile; every personal record references it. A profile is not an HA user or security boundary. |
+| `Profile` | ID, name, optional HA user ID | The household profile owns shared collections and requests. Each personal profile maps uniquely to an HA user. |
 | `Media` | ID, type (`movie` or `tv`), locally supplied title, optional `ExternalIdentifier` values | References are provider-neutral and unique per `(type, namespace, value)`; they are never primary IDs. The provider metadata cache is separate and in-memory. |
 | `CollectionEntry` | ID, profile ID, media ID, kind (`library` or `watchlist`), added time | At most one entry per profile/media/kind; memberships are independent. |
 | `Viewing` | ID, profile ID, media ID, watched/created/updated timestamps, optional notes, TV season/episode, and imported diary date, rating, URI and year | Multiple distinct viewings and rewatches are valid, including on the same date. Imported ratings are source observations, not the profile's current rating. A TV episode requires both season and episode. |
@@ -118,25 +118,24 @@ remain future design work.
 | `MediaRequest` | ID, profile ID, media ID, request type, provider, server fingerprint, optional external request ID, status, created/updated timestamps | Local provider observation, not a viewing or availability guarantee. The fingerprint isolates server histories and is omitted from API DTOs. Approval and availability are separate. |
 | Diary import preview | transient parsed CSV rows, suggestions and library revision | User confirms selections; no persistent import job or external access. |
 
-One media item can have multiple external references and personal records;
-only the default profile is currently supported. Removing an entry does not
+One media item can have multiple external references and personal records.
+Removing an entry does not
 delete media, viewings, ratings, or progress. Explicit media deletion,
 merge/split semantics, and retention need the decisions in section 11. No
 provider refresh can alter personal fields.
 
 ## 3. Application services
 
-Future exposed commands must accept an authenticated principal or explicitly trusted
-automation context; authorization is enforced server-side, not in Lit.
-Initially the personal API and mutation actions are administrator-only, and
-there is exactly one default profile. M2 exposes the M1 service through
-administrator-only HA interfaces; profile validation is not user authorization.
+Commands resolve the authenticated HA user server-side; an asserted profile ID
+must match that user's profile. User-less action contexts are rejected. The
+overview returns the user's administrator or normal-user role. Jellyseerr
+request mutations remain administrator-only.
 
 | Service | Responsibilities |
 | --- | --- |
 | Catalog | Search and resolve metadata through provider ports; selected references can be attached to a new local media ID. Search results are transient; stale fallback is not implemented. |
 | Tracking (implemented internally) | Create/read media; manage library/watchlist membership, viewing sessions, ratings and TV progress; query memberships, history and watched/unwatched media. Validate invariants and commit without provider calls. |
-| Profiles | Create initial default profile, resolve it explicitly, and reserve profile-scoped repository operations; later enforce a reviewed membership policy. |
+| Profiles | Create a profile for the HA owner at initial startup and resolve or create profiles for authenticated users. |
 | Requests | Check provider capability, require an explicit user action, send a request and reconcile remote status. Do not mutate personal tracking on provider success/failure. |
 | Import/export | Stage a user-provided export, validate and preview matches; commit only confirmed records, with deduplication and per-item errors. Export local personal data in a versioned portable format. |
 | Query/subscription | Read projections with bounded pagination; publish invalidations only after successful commits. |
@@ -167,7 +166,7 @@ login, scraping, private API, diary write, RSS feed, or export.
 ## 4. Storage and migrations
 
 - Use one installation-wide HA `Store` key, independent of config-entry IDs.
-  M1 stores the default profile, revision, media identities, and personal
+  It stores the household and personal profiles, revision, media identities, and personal
   tracking records. Provider snapshots must remain separate from personal
   records; credentials stay in config-entry data. Store files are internal,
   not a public editing interface.
@@ -190,27 +189,16 @@ login, scraping, private API, diary write, RSS feed, or export.
 - Version Store data independently of HA ConfigFlow `VERSION` and
   `MINOR_VERSION`, using the HA Store envelope's `version` and
   `minor_version` (an absent minor version means 1). The current schema is
-  2.4. Required data fields are `revision`, `default_profile`, `media`,
+  3.1. Required data fields are `revision`, `household_profile`, `profiles`, `media`,
   `collections`, `viewings`, `ratings`, `tv_progress`, and `requests`.
   Records require their identity, relationship, and timestamp fields;
   `external_ids` on media and `notes`, `season`, `episode`, and diary fields
   on viewings may be omitted and default to empty or null. Unknown fields, invalid
   records, and missing required fields fail closed rather than being
   discarded.
-- Supported migrations are 1.1 → 2.1, 2.1 → 2.2, 2.2 → 2.3, and 2.3 → 2.4. The first
-  validates the profile-only document, preserves its profile and revision, and
-  adds empty tracking collections. The second validates the 2.1 document and
-  adds an empty `requests` collection. The 2.2 → 2.3 migration preserves
-  request observations and marks their server fingerprint unknown. The last
-  migration adds optional diary evidence to existing viewings.
-  Transitions run sequentially in memory; the complete validated result is
-  saved once, atomically, and verified. Current documents are not migrated or
-  rewritten on load. A migration failure before
-  replacement leaves the original intact; failed verification after
-  replacement may leave the complete new document in place. Reload and
-  inspect or restore from backup when the outcome is uncertain. Back up HA
-  before upgrading: older code cannot read schema 2.4, and no separate
-  migration backup is created. Store does not provide cross-file transactions.
+- Earlier development schemas are not migrated. Back up HA before upgrading;
+  an old Store must be reset explicitly. Older code cannot read schema 3.1.
+  Store does not provide cross-file transactions.
 - HA backups are the primary disaster recovery path; document how the config
   and `.storage` are backed up and restored together. A future portable export
   must include stable IDs, relationships, provenance, and version, exclude
@@ -293,9 +281,9 @@ for an error.
 ## 6. WebSocket API contracts
 
 The implemented local API uses HA's authenticated WebSocket envelopes and
-the `cinetrack/v1/` command prefix. Commands require an administrator; a
-profile ID is not authorization. Every command requires `config_entry_id`.
-Local commands except `overview` also require the default `profile_id` (canonical UUID).
+the `cinetrack/v1/` command prefix. A profile ID is not authorization:
+the server verifies it against the authenticated user. Every command requires
+`config_entry_id`. Local commands except `overview` also require the user's `profile_id` (canonical UUID).
 Mutations require `expected_revision`, a non-negative integer. Unknown fields
 are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 
@@ -321,7 +309,7 @@ are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 | `progress/set` | `media_id`, `season`, `episode` | Mutation result; season >= 0 and episode >= 1 |
 | `jellyseerr/search` | `query` | `{configured, items}`; normalized provider search results, or an empty list when unconfigured |
 | `jellyseerr/status` | `profile_id`, `media_type`, TMDB `external_id` | `{status}`; configured flag, separate library/request status, and matching local request status |
-| `requests` | `profile_id` | `{revision, items}`; default-profile local request observations joined with local media |
+| `requests` | `profile_id` | `{revision, items}`; household request observations joined with local media |
 | `request/create` | `profile_id`, `media_id`, `expected_revision` | Mutation result; checks existing provider state, persists intent, and submits |
 | `requests/refresh` | `profile_id`, `request_id` | Mutation result with `removed`; reconcile or remove a confirmed-missing local request |
 | `requests/remove` | `profile_id`, `request_id`, `expected_revision` | Mutation result with `removed`; cancel the identified remote request and remove its local observation |
@@ -330,7 +318,8 @@ are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 
 Metadata commands do not require a profile or revision and return `{metadata: ...}`.
 Each requires `config_entry_id`, `media_type` (`movie` or `tv`) and optional
-`language` (default `en-US`). `metadata/search` takes `query` and optional
+`language` (default `en-US`). `metadata/discover` takes optional `page` (1–500, default 1) and returns popular
+TMDB titles for the selected movie or TV type. `metadata/search` takes `query` and optional
 `page` (1–500, default 1), returning `items`, `page` and `total_pages`.
 `metadata/details` takes a decimal TMDB `external_id` and optional boolean
 `refresh`, returning a summary, genres, cast, crew, recommendations,
@@ -376,11 +365,11 @@ HA actions `cinetrack.add_media`, `add_to_library`, `add_to_watchlist`,
 `remove_collection_entry`, `mark_watched`, `record_viewing`, `set_rating`,
 and `update_rating` map to the respective WebSocket mutations above and accept
 the same fields. Actions optionally return the mutation result. They require
-an administrator context, reject user-less calls, and remain registered when
+an authenticated user context, reject user-less calls, and remain registered when
 an entry is unloaded; a missing entry fails explicitly. `cinetrack.refresh_metadata`
 accepts the metadata details fields and forces a refresh without changing local
-records. Remote request creation is currently available through the
-administrator-only WebSocket API, not an HA action.
+records. Remote request creation is currently available through the WebSocket
+API to administrators only, not as an HA action.
 
 After a changed successful commit the HA events `cinetrack_media_added`,
 `cinetrack_collection_removed`, `cinetrack_media_watched`,
@@ -398,7 +387,10 @@ titles or notes. HA may expose, record, and retain aggregate sensor states
 beyond the admin panel; users should configure entity and recorder access
 appropriately. A pending-request sensor is not implemented. Sensor entities
 and listeners unload with the entry; actions and WebSocket command
-registrations remain process-wide.
+registrations remain process-wide. Household watched counts use distinct media
+across personal profiles; yearly viewings count each personal viewing record.
+Personal sensors are disabled by default because enabled HA entities can expose
+their names and values to other users.
 
 ## 8. Frontend component architecture
 
@@ -446,8 +438,8 @@ registrations remain process-wide.
 - Dashboard cards validate `setConfig`, receive `hass`, expose appropriate
   sizing, and invalidate in-flight requests when removed. The watchlist,
   recent viewings, subscriptions, random selection and request cards use the
-  existing admin-only WebSocket API. They discover the single loaded config
-  entry through HA, query the default profile, and refresh explicitly or on
+  authenticated WebSocket API. They discover the single loaded config
+  entry through HA, query the current user, and refresh explicitly or on
   reconnection. Subscription checks are limited to 40 distinct titles, with
   four requests at a time; missing IDs, failures and expired results are not
   treated as proof of unavailability. Request states are local observations.
@@ -478,12 +470,10 @@ registrations remain process-wide.
   reauth/reconfigure should update the existing entry rather than recreate it.
   HA configuration storage is sensitive and is not assumed to be encrypted.
   File system and backups require the user's normal HA access controls.
-- Panel visibility is not authorization. Initially require HA administrator
-  permission server-side for personal queries, subscriptions, and mutations;
-  admin-only UI is defense in depth. Check action contexts separately.
-  Future per-user profiles need an explicit membership and automation policy,
-  including no-user contexts, delegation, access revocation, and subscriber
-  invalidation. Do not treat user-supplied profile IDs as proof of ownership.
+- Panel visibility is not authorization. Resolve the authenticated HA user at
+  the command boundary, verify any asserted profile ID and check administrator
+  status for request mutations. Reject user-less action contexts. Do not treat
+  user-supplied profile IDs as proof of ownership.
 - Do not return secrets, raw provider payloads, private URLs, or stack traces
   to the browser. Diagnostics use an allowlist of operational metadata and
   counts, excluding personal history, notes, names, credentials, hosts, and
@@ -502,21 +492,21 @@ registrations remain process-wide.
 ## 10. Testing strategy
 
 Tests cover local domain operations, validation, profile scoping,
-concurrency, real Store persistence and migration, plus M2 WebSocket and
-action authorization, events, aggregate sensors, failures, and lifecycle.
-M7 adds request schema migration, server-instance isolation, mocked API
+concurrency, real Store persistence and unsupported-schema rejection, plus
+WebSocket and action authorization, events, aggregate sensors, failures, and
+lifecycle. Request tests cover server-instance isolation, mocked API
 authentication/search/status/request behavior, duplicate prevention, timeout
 reconciliation, and frontend configured/unconfigured and uncertain-request
-flows. M8 tests diary parsing, matching, per-viewing ratings, duplicate
-checks, storage migration, the WebSocket contract, and frontend confirmation.
+flows. Diary tests cover parsing, matching, per-viewing ratings, duplicate
+checks, the WebSocket contract, and frontend confirmation.
 Future implementation should also provide:
 
 1. **Domain/unit:** duplicate membership, rating bounds/clear, rewatch
    multiplicity, profile scoping, identity uniqueness, ambiguous matches,
    independent delete operations and provider changes preserving all
    personal records.
-2. **Repository/migrations:** realistic old-version fixtures; integrity and
-   forward-version failures; concurrent writes, stale revision, operation
+2. **Repository:** unsupported-version fixtures; integrity and forward-version
+   failures; concurrent writes, stale revision, operation
    replay/payload mismatch, save failures, interrupted writes, restart,
    cache loss and HA backup/restore. Assert no success or invalidation before
    durable save. Test removal/reassociation once specified.
@@ -548,7 +538,7 @@ Future implementation should also provide:
 | Decision | Proposed direction / reason it remains open |
 | --- | --- |
 | Minimum HA version and supported matrix | Select and verify a release before coding; current documentation and APIs can be newer than the eventual minimum. Do not assume latest config-entry signatures or schema helpers exist in older versions. |
-| Profiles, sharing, and automation authorization | One admin-only default profile initially; define HA user bindings, household sharing, explicit service principals and exposure of entities before multi-profile release. |
+| Profiles, sharing, and automation authorization | Personal profiles bind to HA users; household records are shared. Review delegated automation principals and more granular permissions in future. |
 | Removal, recovery and purge | Retain and reopen the installation-wide Store on reinstallation; specify any future user-confirmed purge, cache cleanup and backup implications. |
 | Media granularity and rating policy | M1 records optional episode positions, explicit rewatches and half-star ratings; decide future season/episode entities, completion semantics and rating extensions. |
 | Identity reconciliation | Specify user-confirmed merge/split, provider ID changes, collision handling, orphan cleanup and how they preserve personal record IDs. |

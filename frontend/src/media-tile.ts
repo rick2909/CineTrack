@@ -1,10 +1,12 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { artworkUrl, type MediaCard } from "./client";
+import { artworkUrl, type Hass, type MediaCard } from "./client";
+import { localize, type TranslationKey } from "./localize";
 import { cardSurfaceStyles } from "./theme";
 
 export class CineTrackMediaTile extends LitElement {
   static properties = {
     media: { attribute: false },
+    hass: { attribute: false },
     status: { type: String },
     compact: { type: Boolean },
     posterOnly: { type: Boolean },
@@ -18,6 +20,7 @@ export class CineTrackMediaTile extends LitElement {
     animateAction: { type: String },
   };
   declare media?: MediaCard;
+  declare hass?: Hass;
   declare status?: string;
   declare compact: boolean;
   declare posterOnly: boolean;
@@ -127,38 +130,39 @@ export class CineTrackMediaTile extends LitElement {
     const hasPoster = Boolean(poster && !this.posterFailed);
     const typeIcon = this.media.media_type === "movie" ? "mdi:movie-open-outline" : "mdi:television";
     const year = this.media.release_date?.slice(0, 4);
+    const t = (text: TranslationKey) => localize(this.hass, text);
     if (this.quickActions) return html`<div class="search-card ${this.preview ? "active" : ""}" @pointerenter=${this.inspect} @focusin=${this.inspect}>
       <div class="poster">
         <div class="fallback-icon"><ha-icon icon=${typeIcon}></ha-icon></div>
         ${hasPoster ? html`<img src=${poster} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${() => { this.posterFailed = true; }}>` : nothing}
-        <button class="open-card" type="button" aria-label="View details for ${this.media.title}"
+        <button class="open-card" type="button" aria-label="${t("View details for")} ${this.media.title}"
           @pointerdown=${(event: PointerEvent) => { this.touchPointer = event.pointerType === "touch" || event.pointerType === "pen"; }}
           @click=${this.select}></button>
         <div class="overlay ${this.upcoming ? "upcoming" : ""}" aria-hidden="true">
-          ${this.upcoming ? html`<p>Releases ${this.media.release_date}</p>` : year ? html`<p>${year}</p>` : nothing}
+          ${this.upcoming ? html`<p>${t("Releases")} ${this.media.release_date}</p>` : year ? html`<p>${year}</p>` : nothing}
           <h3>${this.media.title}</h3>
           ${this.media.overview ? html`<p class="overview">${this.media.overview}</p>` : nothing}
         </div>
         <div class="quick-controls">
-          <button type="button" class="icon-action watchlist ${this.inWatchlist ? "marked" : ""} ${this.animateAction === "watchlist" ? "celebrate" : ""}" aria-label="${this.inWatchlist ? "Remove from watchlist" : "Add to watchlist"}: ${this.media.title}" title=${this.inWatchlist ? "Remove from watchlist" : "Add to watchlist"} aria-pressed=${this.inWatchlist} ?disabled=${this.busy} @click=${() => this.quickAction("watchlist")}><ha-icon icon=${this.inWatchlist ? "mdi:bookmark" : "mdi:bookmark-plus-outline"}></ha-icon></button>
+          <button type="button" class="icon-action watchlist ${this.inWatchlist ? "marked" : ""} ${this.animateAction === "watchlist" ? "celebrate" : ""}" aria-label="${t(this.inWatchlist ? "Remove from watchlist" : "Add to watchlist")}: ${this.media.title}" title=${t(this.inWatchlist ? "Remove from watchlist" : "Add to watchlist")} aria-pressed=${this.inWatchlist} ?disabled=${this.busy} @click=${() => this.quickAction("watchlist")}><ha-icon icon=${this.inWatchlist ? "mdi:bookmark" : "mdi:bookmark-plus-outline"}></ha-icon></button>
           ${!this.upcoming ? html`
-            <button type="button" class="icon-action request ${this.requestInfo ? "marked" : ""} ${this.requestInfo?.uncertain ? "uncertain" : ""} ${this.animateAction === "request" ? "celebrate" : ""}" aria-label="${this.requestInfo ? this.requestInfo.label : "Request on Jellyseerr"}: ${this.media.title}" title=${this.requestInfo?.label ?? "Request on Jellyseerr"} ?disabled=${this.busy} @click=${() => this.requestInfo ? this.select() : this.quickAction("request")}><ha-icon icon=${this.requestInfo?.uncertain ? "mdi:help-circle-outline" : this.requestInfo ? "mdi:check-circle" : "mdi:download-outline"}></ha-icon></button>
-            <button type="button" class="log" ?disabled=${this.busy} @click=${() => this.quickAction("log")}><ha-icon icon="mdi:eye-check-outline"></ha-icon>Log viewing</button>
+            <button type="button" class="icon-action request ${this.requestInfo ? "marked" : ""} ${this.requestInfo?.uncertain ? "uncertain" : ""} ${this.animateAction === "request" ? "celebrate" : ""}" aria-label="${this.requestInfo ? this.requestInfo.label : t("Request on Jellyseerr")}: ${this.media.title}" title=${this.requestInfo?.label ?? t("Request on Jellyseerr")} ?disabled=${this.busy} @click=${() => this.requestInfo ? this.select() : this.quickAction("request")}><ha-icon icon=${this.requestInfo?.uncertain ? "mdi:help-circle-outline" : this.requestInfo ? "mdi:check-circle" : "mdi:download-outline"}></ha-icon></button>
+            <button type="button" class="log" ?disabled=${this.busy} @click=${() => this.quickAction("log")}><ha-icon icon="mdi:eye-check-outline"></ha-icon>${t("Log viewing")}</button>
           ` : nothing}
         </div>
       </div>
     </div>`;
-    return html`<button type="button" aria-label="View details for ${this.media.title}" @click=${this.select}>
+    return html`<button type="button" aria-label="${t("View details for")} ${this.media.title}" @click=${this.select}>
       <div class="poster ${this.posterOnly ? "poster-only" : ""} ${this.posterOnly && !hasPoster ? "poster-fallback" : ""}">
         <div class="fallback-icon"><ha-icon icon=${typeIcon}></ha-icon></div>
-        ${hasPoster ? html`<img src=${poster} alt="Poster for ${this.media.title}" loading="lazy" referrerpolicy="no-referrer" @error=${() => { this.posterFailed = true; }}>` : nothing}
-        ${this.posterOnly && hasPoster ? html`<span class="media-type" aria-label=${this.media.media_type === "movie" ? "Movie" : "TV show"} title=${this.media.media_type === "movie" ? "Movie" : "TV show"}><ha-icon icon=${typeIcon}></ha-icon></span>` : nothing}
+        ${hasPoster ? html`<img src=${poster} alt="${t("Poster for")} ${this.media.title}" loading="lazy" referrerpolicy="no-referrer" @error=${() => { this.posterFailed = true; }}>` : nothing}
+        ${this.posterOnly && hasPoster ? html`<span class="media-type" aria-label=${t(this.media.media_type === "movie" ? "Movie" : "TV show")} title=${t(this.media.media_type === "movie" ? "Movie" : "TV show")}><ha-icon icon=${typeIcon}></ha-icon></span>` : nothing}
         ${this.posterOnly && !hasPoster ? html`<h3 class="fallback-title">${this.media.title}</h3>` : nothing}
         ${this.status ? html`<span class="status">${this.status}</span>` : nothing}
       </div>
       ${!this.posterOnly ? html`
         <h3>${this.media.title}</h3>
-        <p>${this.media.media_type === "movie" ? "Movie" : "TV show"}${year ? ` · ${year}` : ""}</p>
+        <p>${t(this.media.media_type === "movie" ? "Movie" : "TV show")}${year ? ` · ${year}` : ""}</p>
         ${!this.compact && this.media.overview ? html`<p class="overview">${this.media.overview}</p>` : nothing}
       ` : nothing}
     </button>`;
