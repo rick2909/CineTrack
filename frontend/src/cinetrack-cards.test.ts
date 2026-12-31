@@ -67,6 +67,33 @@ afterEach(() => {
 });
 
 describe("CineTrack Lovelace cards", () => {
+  it("reloads recent viewings when the signed-in user changes", async () => {
+    const connection = {};
+    const forUser = (id: string): Hass => ({
+      connected: true,
+      connection,
+      user: { id },
+      callWS: (async (message: Record<string, unknown>) => {
+        if (message.type === "cinetrack/v1/overview") {
+          return { profile: { id, name: id }, revision: 1, role: "user" };
+        }
+        if (message.type === "cinetrack/v1/history/detailed") {
+          return { items: [{
+            media: { ...film, title: `${id} private title` },
+            viewing: { id, watched_at: "2025-01-01T12:00:00Z", season: null },
+          }] };
+        }
+        return response(message);
+      }) as Hass["callWS"],
+    });
+    const card = await mount(tags[1], forUser("alice"));
+    expect(card.shadowRoot?.textContent).toContain("alice private title");
+    card.hass = forUser("bob");
+    await settled(card);
+    expect(card.shadowRoot?.textContent).not.toContain("alice private title");
+    expect(card.shadowRoot?.textContent).toContain("bob private title");
+  });
+
   it("uses the Home Assistant language, falls back to English, and preserves custom titles", async () => {
     const hass = { ...hassFor(), language: "nl-NL" };
     const card = await mount(tags[0], hass);

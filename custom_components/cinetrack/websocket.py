@@ -5,7 +5,7 @@ from typing import Any
 from homeassistant.components import websocket_api
 from homeassistant.components.websocket_api import ActiveConnection, messages
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
 from .api import COMMANDS, execute
 from .jellyseerr import (
@@ -28,7 +28,6 @@ from .metadata import (
 from .storage import RevisionConflict
 
 
-@websocket_api.require_admin
 @websocket_api.async_response
 async def _handle(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
@@ -84,6 +83,8 @@ async def _handle(
         connection.send_error(
             msg["id"], "provider_error", "Jellyseerr returned an invalid response"
         )
+    except Unauthorized:
+        connection.send_error(msg["id"], "unauthorized", "Unauthorized")
     except HomeAssistantError:
         connection.send_error(
             msg["id"], "storage_error", "CineTrack storage is unavailable"

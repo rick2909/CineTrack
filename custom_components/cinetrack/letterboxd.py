@@ -150,6 +150,8 @@ class _Index:
 
     def add_viewing(self, viewing: Viewing) -> None:
         media = self.media[viewing.media_id]
+        if viewing.profile_id != self.profile_id:
+            return
         if viewing.diary_year is not None:
             self.years.setdefault(media.id, set()).add(viewing.diary_year)
         if viewing.diary_url and media.media_type is MediaType.MOVIE:
@@ -180,7 +182,9 @@ def preview(
     library: Library, profile_id: str, rows: tuple[DiaryRow, ...], timezone: ZoneInfo
 ) -> list[dict[str, Any]]:
     validate_uuid(profile_id)
-    if profile_id != library.default_profile.id:
+    if profile_id != library.household_profile.id and not any(
+        profile.id == profile_id for profile in library.profiles
+    ):
         raise LookupError("Profile not found")
     index = _Index(library, profile_id, timezone)
     result = []
@@ -223,7 +227,9 @@ async def commit(
         raise ValueError("Invalid diary selection")
 
     def change(library: Library) -> tuple[Library, int]:
-        if profile_id != library.default_profile.id:
+        if profile_id != library.household_profile.id and not any(
+            profile.id == profile_id for profile in library.profiles
+        ):
             raise LookupError("Profile not found")
         viewings = list(library.viewings)
         media_items = list(library.media)

@@ -121,6 +121,7 @@ class CineTrackCard extends LitElement {
   declare private message: string;
   private connection?: object;
   private connected?: boolean;
+  private userId?: string;
   private messageKey?: TranslationKey;
   private messageSummary?: { checked: number; total: number; failures: number };
   private generation = 0;
@@ -162,10 +163,12 @@ class CineTrackCard extends LitElement {
   }
 
   protected updated(): void {
-    if (this.configChanged || this.connection !== this.hass?.connection || this.connected !== this.hass?.connected) {
+    if (this.configChanged || this.connection !== this.hass?.connection ||
+      this.connected !== this.hass?.connected || this.userId !== this.hass?.user?.id) {
       this.configChanged = false;
       this.connection = this.hass?.connection;
       this.connected = this.hass?.connected;
+      this.userId = this.hass?.user?.id;
       void this.load();
     }
   }
