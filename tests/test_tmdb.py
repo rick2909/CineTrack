@@ -111,6 +111,32 @@ async def test_optional_fields_and_invalid_response():
         await client.async_search(MediaType.MOVIE, "bad", "en-US", 1)
 
 
+async def test_tv_details_map_season_episode_counts():
+    client, session = client_response(
+        {
+            "id": 42,
+            "name": "Series",
+            "seasons": [
+                {"season_number": 0, "episode_count": 2},
+                {"season_number": 1, "episode_count": 8},
+                {"season_number": 2, "episode_count": 0},
+            ],
+        }
+    )
+    details = await client.async_get(MediaType.TV, "42", "en-US")
+    assert [(s.season_number, s.episode_count) for s in details.seasons] == [
+        (0, 2),
+        (1, 8),
+        (2, 0),
+    ]
+    response = await session.get.return_value.__aenter__()
+    response.json.return_value["seasons"] = [
+        {"season_number": True, "episode_count": 8}
+    ]
+    with pytest.raises(MetadataResponseError):
+        await client.async_get(MediaType.TV, "42", "en-US")
+
+
 @pytest.mark.parametrize(
     ("kind", "endpoint"),
     [

@@ -175,6 +175,31 @@ async def test_metadata_interfaces_keep_personal_data_separate(
     assert "private-key" not in str(failure)
 
 
+async def test_tv_metadata_serializes_season_episode_counts(
+    hass, hass_ws_client, entry
+) -> None:
+    ws = await hass_ws_client()
+    with patch(
+        "custom_components.cinetrack.tmdb.TMDBClient._request",
+        new_callable=AsyncMock,
+        return_value={
+            "id": 42,
+            "name": "Series",
+            "seasons": [{"season_number": 1, "episode_count": 8}],
+        },
+    ):
+        response = await send(
+            ws,
+            "metadata/details",
+            config_entry_id=entry.entry_id,
+            media_type="tv",
+            external_id="42",
+        )
+    assert response["result"]["metadata"]["seasons"] == [
+        {"season_number": 1, "episode_count": 8}
+    ]
+
+
 async def test_availability_websocket_uses_region_and_subscription_preferences(
     hass, hass_ws_client, entry
 ) -> None:

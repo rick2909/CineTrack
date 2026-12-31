@@ -150,6 +150,12 @@ registered local media. A TV viewing with an episode position records that
 episode but does not mark the entire show watched; a title-wide TV viewing
 without an episode position does. The model has no completed, paused, or
 abandoned state, nor episode-count data to infer completion from progress.
+The TV viewing forms suggest the episode after the most recently watched
+episode, or S1 E1 when none is logged. When TMDB season counts are available,
+the suggestion moves to the next season after its last episode if that season
+has episodes. Otherwise it increments within the current season and can be
+corrected manually. Users can clear both fields to log the whole show; the
+independent TV progress position is not changed by logging.
 
 Letterboxd logging is manual: open the exported film URI when available,
 otherwise the public title search, then complete the diary entry on Letterboxd.
@@ -323,7 +329,8 @@ TMDB titles for the selected movie or TV type. `metadata/search` takes `query` a
 `page` (1–500, default 1), returning `items`, `page` and `total_pages`.
 `metadata/details` takes a decimal TMDB `external_id` and optional boolean
 `refresh`, returning a summary, genres, cast, crew, recommendations,
-`fetched_at` and language. `metadata/genres` returns a genre list. Summaries
+`fetched_at`, language and TV seasons with their episode counts.
+`metadata/genres` returns a genre list. Summaries
 include a provider reference, title, overview, release date and artwork paths.
 Provider references contain `media_type` and an `external_id` object, not a local
 media UUID.

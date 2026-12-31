@@ -79,6 +79,26 @@ export interface Viewing {
   diary_year?: number | null;
 }
 
+export function nextEpisode(
+  viewings: Viewing[], seasons: MetadataDetails["seasons"] = [],
+): { season: number; episode: number } {
+  const latest = viewings
+    .filter((viewing) => viewing.season !== null && viewing.episode !== null)
+    .reduce<Viewing | undefined>((current, viewing) =>
+      !current || new Date(viewing.watched_at).getTime() > new Date(current.watched_at).getTime()
+        ? viewing : current, undefined);
+  if (!latest || latest.season === null || latest.episode === null) {
+    return { season: 1, episode: 1 };
+  }
+  const { season: latestSeason, episode: latestEpisode } = latest;
+  const current = seasons.find((season) => season.season_number === latestSeason);
+  const next = seasons.find((season) => season.season_number === latestSeason + 1 && season.episode_count > 0);
+  if (current && next && current.episode_count > 0 && latestEpisode === current.episode_count) {
+    return { season: next.season_number, episode: 1 };
+  }
+  return { season: latestSeason, episode: latestEpisode + 1 };
+}
+
 export interface LocalDetails {
   revision: number;
   media: Media;
@@ -173,6 +193,7 @@ export interface MetadataDetails {
   recommendations: MetadataSummary[];
   fetched_at: string;
   language: string;
+  seasons?: { season_number: number; episode_count: number }[];
 }
 
 export type AvailabilityCategory =

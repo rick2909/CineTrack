@@ -7,6 +7,7 @@ import {
   dateTimeLocal,
   letterboxdLink,
   metadataMediaCard,
+  nextEpisode,
   type AvailabilityDetails,
   type AvailabilityProvider,
   type LocalDetails,
@@ -190,6 +191,7 @@ export class CineTrackMediaDetail extends LitElement {
           (viewing) => viewing.season === null && viewing.episode === null,
         ));
     const progress = this.local?.progress;
+    const suggestedEpisode = nextEpisode(this.local?.viewings ?? [], this.metadata?.seasons);
     const hasSubscription = this.availability?.providers.some(
       (provider) => provider.categories.includes("subscription"),
     );
@@ -392,8 +394,8 @@ export class CineTrackMediaDetail extends LitElement {
               <div class="fields">
                 <label>${t("Watched at")}<input name="watched_at" type="datetime-local" required .value=${dateTimeLocal(new Date().toISOString())}></label>
                 ${this.media.media_type === "tv" ? html`
-                  <label>${t("Season")}<input name="season" type="number" min="0" max="10000"></label>
-                  <label>${t("Episode")}<input name="episode" type="number" min="1" max="10000"></label>` : nothing}
+                  <label>${t("Season")}<input name="season" type="number" min="0" max="10000" .value=${String(suggestedEpisode.season)}></label>
+                  <label>${t("Episode")}<input name="episode" type="number" min="1" max="10000" .value=${String(suggestedEpisode.episode)}></label>` : nothing}
                 <button class="action primary" ?disabled=${this.busy} type="submit">${t("Record viewing")}</button>
               </div>
             </form>

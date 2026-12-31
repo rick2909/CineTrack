@@ -10,6 +10,7 @@ export class CineTrackQuickLog extends LitElement {
     busy: { type: Boolean },
     result: { type: String },
     message: { type: String },
+    suggestedEpisode: { attribute: false },
   };
 
   declare media: MediaCard;
@@ -17,6 +18,7 @@ export class CineTrackQuickLog extends LitElement {
   declare busy: boolean;
   declare result: "form" | "saved" | "uncertain";
   declare message: string;
+  declare suggestedEpisode?: { season: number; episode: number };
   private readonly now = dateTimeLocal(new Date().toISOString());
 
   constructor() {
@@ -98,8 +100,8 @@ export class CineTrackQuickLog extends LitElement {
         </label>
         <p>${t("Choosing a rating replaces any existing personal rating for this title.")}</p>
         ${this.media.media_type === "tv" ? html`<div class="episodes">
-          <label>${t("Season")}<input name="season" type="number" min="0" max="10000" ?disabled=${this.busy}></label>
-          <label>${t("Episode")}<input name="episode" type="number" min="1" max="10000" ?disabled=${this.busy}></label>
+          <label>${t("Season")}<input name="season" type="number" min="0" max="10000" .value=${String(this.suggestedEpisode?.season ?? 1)} ?disabled=${this.busy}></label>
+          <label>${t("Episode")}<input name="episode" type="number" min="1" max="10000" .value=${String(this.suggestedEpisode?.episode ?? 1)} ?disabled=${this.busy}></label>
         </div><p>${t("Enter both to log an episode, or leave both blank to log the whole show.")}</p>` : nothing}
         <div class="actions">
           <button type="submit" class="primary" ?disabled=${this.busy}>${t(this.busy ? "Saving…" : "Save viewing")}</button>

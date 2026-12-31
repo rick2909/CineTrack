@@ -336,6 +336,7 @@ describe("CineTrack panel", () => {
     const season = dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="season"]')!;
     const episode = dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="episode"]')!;
     season.value = "1";
+    episode.value = "";
     const report = vi.spyOn(episode, "reportValidity").mockReturnValue(false);
     const validity = vi.spyOn(episode, "setCustomValidity");
     dialog.shadowRoot!.querySelector<HTMLFormElement>("form")!.dispatchEvent(
@@ -1306,9 +1307,11 @@ describe("CineTrack panel", () => {
     const panel = await mount(makeHass(callWS));
     const tile = await searchResult(panel);
     tile.shadowRoot!.querySelector<HTMLButtonElement>(".log")!.click();
-    await panel.updateComplete;
+    await settled(panel);
     const dialog = panel.shadowRoot!.querySelector<CineTrackQuickLog>("cinetrack-quick-log")!;
     await dialog.updateComplete;
+    expect(dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="season"]')!.value).toBe("1");
+    expect(dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="episode"]')!.value).toBe("1");
     dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="season"]')!.value = "2";
     dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="episode"]')!.value = "3";
     const form = dialog.shadowRoot!.querySelector<HTMLFormElement>("form")!;
@@ -1325,6 +1328,111 @@ describe("CineTrack panel", () => {
     expect(dialog.shadowRoot?.textContent).toContain("Viewing saved");
     expect(dialog.shadowRoot?.textContent).not.toContain("Letterboxd");
     expect(callWS.mock.calls.some(([message]) => String(message.type).includes("rating/"))).toBe(false);
+  });
+
+  it("suggests the episode after the latest watched episode in both logging forms", async () => {
+    const show = {
+      ...metadataSummary,
+      reference: { media_type: "tv" as const, external_id: { namespace: "tmdb", value: "43" } },
+      title: "A series",
+    };
+    const series: Media = { ...localMedia, media_type: "tv", title: "A series" };
+    const viewing = (id: string, watched_at: string, season: number | null, episode: number | null) => ({
+      id, profile_id: "profile", media_id: "local-id", watched_at,
+      created_at: watched_at, updated_at: watched_at, notes: null, season, episode,
+    });
+    const viewings = [
+      viewing("older", "2025-01-01T00:00:00Z", 5, 9),
+      viewing("latest", "2025-02-01T00:00:00Z", 2, 3),
+      viewing("whole", "2025-03-01T00:00:00Z", null, null),
+    ];
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") return { metadata: { items: [show], page: 1, total_pages: 1 } };
+      if (message.type === "cinetrack/v1/media/lookup") return { revision: 1, media: series };
+      if (message.type === "cinetrack/v1/details") return { ...localDetails, media: series, viewings, revision: 1 };
+      if (message.type === "cinetrack/v1/metadata/details") return {
+        metadata: { ...metadataDetails, seasons: [
+          { season_number: 2, episode_count: 3 },
+          { season_number: 3, episode_count: 10 },
+        ] },
+      };
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    tile.shadowRoot!.querySelector<HTMLButtonElement>(".log")!.click();
+    await settled(panel);
+    const dialog = panel.shadowRoot!.querySelector<CineTrackQuickLog>("cinetrack-quick-log")!;
+    await dialog.updateComplete;
+    expect(dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="season"]')!.value).toBe("3");
+    expect(dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="episode"]')!.value).toBe("1");
+
+    const detail = document.createElement("cinetrack-media-detail") as CineTrackMediaDetail;
+    detail.media = { media_type: "tv", title: "A series" };
+    detail.local = { ...localDetails, revision: 1, media: series, viewings };
+    detail.metadata = { ...metadataDetails, seasons: [
+      { season_number: 2, episode_count: 3 },
+      { season_number: 3, episode_count: 10 },
+    ] };
+    document.body.append(detail);
+    await detail.updateComplete;
+    const form = detail.shadowRoot!.querySelector<HTMLInputElement>('[name="watched_at"]')!.closest("form")!;
+    expect(form.querySelector<HTMLInputElement>('[name="season"]')!.value).toBe("3");
+    expect(form.querySelector<HTMLInputElement>('[name="episode"]')!.value).toBe("1");
+    detail.metadata = { ...metadataDetails, seasons: [{ season_number: 2, episode_count: 3 }] };
+    await detail.updateComplete;
+    expect(form.querySelector<HTMLInputElement>('[name="season"]')!.value).toBe("2");
+    expect(form.querySelector<HTMLInputElement>('[name="episode"]')!.value).toBe("4");
+    detail.remove();
+  });
+
+  it("does not suggest a first episode when quick-log history cannot be loaded", async () => {
+    const show = {
+      ...metadataSummary,
+      reference: { media_type: "tv" as const, external_id: { namespace: "tmdb", value: "43" } },
+      title: "A series",
+    };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") return { metadata: { items: [show], page: 1, total_pages: 1 } };
+      if (message.type === "cinetrack/v1/media/lookup") throw new Error("offline");
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    tile.shadowRoot!.querySelector<HTMLButtonElement>(".log")!.click();
+    await settled(panel);
+    expect(panel.shadowRoot!.querySelector("cinetrack-quick-log")).toBeNull();
+    expect(panel.shadowRoot!.textContent).toContain("Could not prepare this title for logging");
+  });
+
+  it("allows logging with a warning when season metadata is unavailable", async () => {
+    const show = {
+      ...metadataSummary,
+      reference: { media_type: "tv" as const, external_id: { namespace: "tmdb", value: "43" } },
+      title: "A series",
+    };
+    const series: Media = { ...localMedia, media_type: "tv", title: "A series" };
+    const watched = {
+      id: "v1", profile_id: "profile", media_id: "local-id",
+      watched_at: "2025-01-01T00:00:00Z", created_at: "2025-01-01T00:00:00Z",
+      updated_at: "2025-01-01T00:00:00Z", notes: null, season: 1, episode: 7,
+    };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") return { metadata: { items: [show], page: 1, total_pages: 1 } };
+      if (message.type === "cinetrack/v1/media/lookup") return { revision: 1, media: series };
+      if (message.type === "cinetrack/v1/details") return { ...localDetails, media: series, viewings: [watched], revision: 1 };
+      if (message.type === "cinetrack/v1/metadata/details") throw new Error("offline");
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const tile = await searchResult(panel);
+    tile.shadowRoot!.querySelector<HTMLButtonElement>(".log")!.click();
+    await settled(panel);
+    const dialog = panel.shadowRoot!.querySelector<CineTrackQuickLog>("cinetrack-quick-log")!;
+    await dialog.updateComplete;
+    expect(dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="season"]')!.value).toBe("1");
+    expect(dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="episode"]')!.value).toBe("8");
+    expect(dialog.shadowRoot!.textContent).toContain("TMDB details are unavailable");
   });
 
   it("groups provider icons by subscription, free, rental, and purchase offers", async () => {
@@ -1625,6 +1733,8 @@ describe("CineTrack panel", () => {
         'input[name="season"], input[name="episode"]',
       );
       expect(episodeInputs).toHaveLength(2);
+      expect(episodeInputs![0].value).toBe("1");
+      expect(episodeInputs![1].value).toBe("1");
       episodeInputs![0].value = "1";
       episodeInputs![1].value = "2";
       viewingForm?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));

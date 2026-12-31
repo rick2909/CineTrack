@@ -21,6 +21,7 @@ import {
   localMediaCard,
   metadataMediaCard,
   mutate,
+  nextEpisode,
   refreshRequest,
   removeRequest,
   searchJellyseerr,
@@ -155,6 +156,7 @@ export class CineTrackPanel extends LitElement {
     quickLogMedia: { state: true },
     quickLogResult: { state: true },
     quickLogMessage: { state: true },
+    quickLogEpisode: { state: true },
     requestChecks: { state: true },
     animatedQuickAction: { state: true },
   };
@@ -211,6 +213,7 @@ export class CineTrackPanel extends LitElement {
   declare private quickLogMedia?: MediaCard;
   declare private quickLogResult: "form" | "saved" | "uncertain";
   declare private quickLogMessage: string;
+  declare private quickLogEpisode?: { season: number; episode: number };
   declare private requestChecks: Record<string, JellyseerrStatus | "loading" | "error">;
   declare private animatedQuickAction?: { key: string; action: "watchlist" | "request" };
 
@@ -1067,9 +1070,47 @@ export class CineTrackPanel extends LitElement {
     }>).detail;
     if (this.busy || (action !== "watchlist" && this.isUpcoming(media))) return;
     if (action === "log") {
+      let metadataWarning = "";
+      if (media.media_type === "tv") {
+        const hass = this.hass;
+        const entryId = this.panel?.config?.config_entry_id;
+        const profileId = this.profileId;
+        if (!hass?.connected || !entryId || !profileId) {
+          this.notice = localize(this.hass, "Home Assistant is disconnected. Reconnect and try again.");
+          return;
+        }
+        const generation = this.sessionGeneration;
+        this.busy = true;
+        try {
+          let mediaId = media.id;
+          const external = media.external_ids?.find((id) => id.namespace === "tmdb")
+            ?? (media.external_id ? { namespace: "tmdb", value: media.external_id } : undefined);
+          if (!mediaId && external) {
+            const found = await findLocalMedia(hass, entryId, profileId, media.media_type, external);
+            mediaId = found.media?.id;
+          }
+          const local = mediaId ? await getLocalDetails(hass, entryId, profileId, mediaId) : undefined;
+          let metadata: MetadataDetails | undefined;
+          if (external && local?.viewings.some((viewing) => viewing.season !== null)) {
+            try {
+              metadata = await getMetadata(hass, entryId, media.media_type, external.value);
+            } catch {
+              metadataWarning = localize(this.hass, "TMDB details are unavailable. Your local tracking data is still available.");
+            }
+          }
+          if (generation !== this.sessionGeneration) return;
+          this.quickLogEpisode = nextEpisode(local?.viewings ?? [], metadata?.seasons);
+        } catch {
+          if (generation !== this.sessionGeneration) return;
+          this.notice = localize(this.hass, "Could not prepare this title for logging. Check the connection and try again.");
+          return;
+        } finally {
+          if (generation === this.sessionGeneration) this.busy = false;
+        }
+      }
       this.quickLogMedia = media;
       this.quickLogResult = "form";
-      this.quickLogMessage = "";
+      this.quickLogMessage = metadataWarning;
       return;
     }
     const hass = this.hass;
@@ -2032,6 +2073,7 @@ export class CineTrackPanel extends LitElement {
       </div>
       ${this.quickLogMedia ? html`<cinetrack-quick-log
         .hass=${this.hass} .media=${this.quickLogMedia} .busy=${this.busy}
+        .suggestedEpisode=${this.quickLogEpisode}
         .result=${this.quickLogResult} .message=${this.quickLogMessage}
         @quick-log-save=${this.saveQuickLog}
         @quick-close=${() => { this.quickLogMedia = undefined; }}

@@ -38,6 +38,7 @@ from .metadata import (
     MetadataReference,
     MetadataSummary,
     ProviderAvailability,
+    Season,
     WatchProvider,
     WatchProviderOption,
     validate_region,
@@ -279,6 +280,7 @@ _DTO_FIELDS = {
         "backdrop_path",
     ),
     MetadataPage: ("items", "page", "total_pages"),
+    Season: ("season_number", "episode_count"),
     WatchProviderOption: ("provider_id", "name", "logo_path"),
     WatchProvider: ("provider_id", "name", "logo_path", "categories"),
     ProviderAvailability: ("region", "fetched_at", "link", "providers"),
@@ -298,6 +300,7 @@ _DTO_FIELDS = {
         "recommendations",
         "fetched_at",
         "language",
+        "seasons",
     ),
 }
 
