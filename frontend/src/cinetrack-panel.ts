@@ -964,6 +964,11 @@ export class CineTrackPanel extends LitElement {
       )));
   }
 
+  private isWatched(media: MediaCard): boolean {
+    return this.history.some((entry) => this.matchesMedia(entry.media, media) &&
+      (media.media_type === "movie" || (entry.viewing.season === null && entry.viewing.episode === null)));
+  }
+
   private requestStatusLabel(status: string): string {
     const labels: Record<string, TranslationKey> = {
       pending: "pending", approved: "approved", declined: "declined",
@@ -1550,15 +1555,8 @@ export class CineTrackPanel extends LitElement {
     const items = this.collectionItems().filter((media) => {
       if (this.filterType !== "all" && media.media_type !== this.filterType) return false;
       if (this.filterQuery && !media.title.toLocaleLowerCase().includes(this.filterQuery.toLocaleLowerCase())) return false;
-      const watched = this.history.some((entry) => entry.media.id === media.id);
-      const isWatched = media.media_type === "movie"
-        ? watched
-        : this.history.some(
-            (entry) => entry.media.id === media.id &&
-              entry.viewing.season === null && entry.viewing.episode === null,
-          );
       return this.filterStatus === "all" ||
-        (this.filterStatus === "watched" ? isWatched : !isWatched);
+        (this.filterStatus === "watched" ? this.isWatched(media) : !this.isWatched(media));
     });
     const added = new Map(
       (this.section === "library" ? this.recentLibrary : this.recentWatchlist)
@@ -1574,12 +1572,9 @@ export class CineTrackPanel extends LitElement {
   private statusFor(media: Media): string {
     if (this.section === "watchlist") return localize(this.hass, "Watchlist");
     if (media.media_type === "tv") {
-      return this.history.some(
-        (entry) => entry.media.id === media.id &&
-          entry.viewing.season === null && entry.viewing.episode === null,
-      ) ? localize(this.hass, "Watched") : localize(this.hass, this.history.some((entry) => entry.media.id === media.id) ? "Episode logged" : "Unstarted");
+      return this.isWatched(media) ? localize(this.hass, "Watched") : localize(this.hass, this.history.some((entry) => entry.media.id === media.id) ? "Episode logged" : "Unstarted");
     }
-    return localize(this.hass, this.history.some((entry) => entry.media.id === media.id) ? "Watched" : "Unwatched");
+    return localize(this.hass, this.isWatched(media) ? "Watched" : "Unwatched");
   }
 
   private cardFromSummary(summary: MetadataPage["items"][number]): MediaCard {
@@ -1674,6 +1669,8 @@ export class CineTrackPanel extends LitElement {
             return html`<cinetrack-media-tile .hass=${this.hass} .media=${media} .quickActions=${true}
               .preview=${this.previewKey === this.mediaKey(media)} .busy=${this.busy}
               .inWatchlist=${this.watchlist.some((local) => this.matchesMedia(local, media))}
+              .inLibrary=${this.library.some((local) => this.matchesMedia(local, media))}
+              .seen=${this.isWatched(media)}
               .upcoming=${this.isUpcoming(media)} .requestInfo=${this.requestInfo(media)}
               .animateAction=${this.animatedQuickAction?.key === this.mediaKey(media) ? this.animatedQuickAction.action : undefined}
               @inspect-media=${this.inspectMedia}

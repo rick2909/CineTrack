@@ -732,6 +732,7 @@ describe("CineTrack panel", () => {
         : responseFor(message));
     const panel = await mount(makeHass(callWS));
     const tile = await searchResult(panel);
+    expect(tile.shadowRoot?.querySelector(".poster.tracked")).toBeNull();
     tile.shadowRoot!.querySelector<HTMLButtonElement>(".watchlist")!.click();
     await settled(panel);
     expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
@@ -773,6 +774,7 @@ describe("CineTrack panel", () => {
     expect(bookmark.classList.contains("celebrate")).toBe(true);
     expect(bookmark.getAttribute("aria-label")).toContain("Remove from watchlist");
     expect(bookmark.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:bookmark");
+    expect(tile.shadowRoot?.querySelector(".poster.glow-watchlist")).not.toBeNull();
     bookmark.click();
     await settled(panel);
     await tile.updateComplete;
@@ -782,7 +784,82 @@ describe("CineTrack panel", () => {
     }));
     expect(bookmark.getAttribute("aria-label")).toContain("Add to watchlist");
     expect(bookmark.getAttribute("aria-pressed")).toBe("false");
+    expect(tile.shadowRoot?.querySelector(".poster.tracked")).toBeNull();
     expect(panel.shadowRoot?.textContent).toContain("removed from your watchlist");
+  });
+
+  it("highlights Discover items in the local library without matching another media type", async () => {
+    const film: Media = { ...localMedia, external_ids: [{ namespace: "tmdb", value: "42" }] };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [
+          metadataSummary,
+          { ...metadataSummary, reference: { ...metadataSummary.reference, media_type: "tv" } },
+        ], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/library") return { items: [film] };
+      if (message.type === "cinetrack/v1/watchlist") return { items: [film] };
+      if (message.type === "cinetrack/v1/requests") {
+        return { items: [{ media: film, request: { provider: "jellyseerr", status: "pending" } }] };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    await searchResult(panel);
+    const tiles = Array.from(panel.shadowRoot!.querySelectorAll<CineTrackMediaTile>(".discover-grid cinetrack-media-tile"));
+    await Promise.all(tiles.map((tile) => tile.updateComplete));
+    expect(tiles[0].shadowRoot?.querySelector(".poster.glow-library")).not.toBeNull();
+    expect(tiles[1].shadowRoot?.querySelector(".poster.tracked")).toBeNull();
+    tiles[0].inLibrary = false;
+    await tiles[0].updateComplete;
+    expect(tiles[0].shadowRoot?.querySelector(".poster.glow-request")).not.toBeNull();
+    tiles[0].requestInfo = undefined;
+    await tiles[0].updateComplete;
+    expect(tiles[0].shadowRoot?.querySelector(".poster.glow-watchlist")).not.toBeNull();
+  });
+
+  it("prioritizes watched titles and only marks a series watched when the whole show was logged", async () => {
+    let movieWatched = true;
+    const film: Media = { ...localMedia, external_ids: [{ namespace: "tmdb", value: "42" }] };
+    const episodeOnly: Media = {
+      id: "series-episode", title: "Series with an episode", media_type: "tv",
+      external_ids: [{ namespace: "tmdb", value: "42" }],
+    };
+    const wholeSeries: Media = {
+      id: "series-watched", title: "Watched series", media_type: "tv",
+      external_ids: [{ namespace: "tmdb", value: "43" }],
+    };
+    const summary = (mediaType: "movie" | "tv", id: string) => ({
+      ...metadataSummary,
+      reference: { media_type: mediaType, external_id: { namespace: "tmdb", value: id } },
+    });
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [summary("movie", "42"), summary("tv", "42"), summary("tv", "43")], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/library") return { items: [film] };
+      if (message.type === "cinetrack/v1/history/detailed") return { items: [
+        ...(movieWatched ? [{ media: film, viewing: { season: null, episode: null, watched_at: "2025-01-01T00:00:00Z" } }] : []),
+        { media: episodeOnly, viewing: { season: 1, episode: 1, watched_at: "2025-01-01T00:00:00Z" } },
+        { media: wholeSeries, viewing: { season: null, episode: null, watched_at: "2025-01-01T00:00:00Z" } },
+      ] };
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    await searchResult(panel);
+    const getTiles = () => Array.from(panel.shadowRoot!.querySelectorAll<CineTrackMediaTile>(".discover-grid cinetrack-media-tile"));
+    let tiles = getTiles();
+    await Promise.all(tiles.map((tile) => tile.updateComplete));
+    expect(tiles[0].shadowRoot?.querySelector(".poster.glow-seen")).not.toBeNull();
+    expect(tiles[1].shadowRoot?.querySelector(".poster.tracked")).toBeNull();
+    expect(tiles[2].shadowRoot?.querySelector(".poster.glow-seen")).not.toBeNull();
+
+    movieWatched = false;
+    panel.shadowRoot!.querySelector<HTMLButtonElement>(".discover-refresh")!.click();
+    await settled(panel);
+    tiles = getTiles();
+    await Promise.all(tiles.map((tile) => tile.updateComplete));
+    expect(tiles[0].shadowRoot?.querySelector(".poster.glow-library")).not.toBeNull();
   });
 
   it.each([false, true])("reconciles an absent request when inspecting a Discover card (in library: %s)", async (inLibrary) => {
@@ -838,6 +915,7 @@ describe("CineTrack panel", () => {
     const request = tile.shadowRoot!.querySelector<HTMLButtonElement>(".request")!;
     expect(request.classList.contains("marked")).toBe(true);
     expect(request.getAttribute("title")).toContain("pending");
+    expect(tile.shadowRoot?.querySelector(".poster.glow-request")).not.toBeNull();
     panel.hass = { ...hass, language: "nl" };
     await settled(panel);
     await tile.updateComplete;
@@ -873,6 +951,7 @@ describe("CineTrack panel", () => {
     expect(button.classList.contains("marked")).toBe(true);
     expect(button.classList.contains("celebrate")).toBe(true);
     expect(button.getAttribute("title")).toContain("pending");
+    expect(tile.shadowRoot?.querySelector(".poster.glow-request")).not.toBeNull();
     expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/request/create")).toHaveLength(1);
   });
 
@@ -895,11 +974,16 @@ describe("CineTrack panel", () => {
     const tile = await searchResult(panel);
     expect(tile.shadowRoot?.querySelector(".watchlist.marked")).not.toBeNull();
     expect(tile.shadowRoot?.querySelector(".request")?.getAttribute("title")).toContain("Last CineTrack request: pending");
+    expect(tile.shadowRoot?.querySelector(".poster.glow-request")).not.toBeNull();
     tile.shadowRoot!.querySelector(".search-card")!.dispatchEvent(new Event("pointerenter"));
     await settled(panel);
     await tile.updateComplete;
     expect(tile.shadowRoot?.querySelector(".request")?.getAttribute("title")).toContain("unknown");
     expect(tile.shadowRoot?.querySelector(".request.uncertain")).not.toBeNull();
+    expect(tile.shadowRoot?.querySelector(".poster.glow-watchlist")).not.toBeNull();
+    tile.inWatchlist = false;
+    await tile.updateComplete;
+    expect(tile.shadowRoot?.querySelector(".poster.tracked")).toBeNull();
   });
 
   it("hides request and log actions only for titles with a known future release date", async () => {
