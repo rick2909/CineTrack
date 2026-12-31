@@ -1581,12 +1581,12 @@ export class CineTrackPanel extends LitElement {
   }
 
   private statusFor(media: Media): string {
+    const viewing = this.latestViewing(media)?.viewing;
+    if (media.media_type === "tv" && viewing && viewing.season !== null && viewing.episode !== null) {
+      return `S${viewing.season} E${viewing.episode}`;
+    }
     if (this.section === "watchlist") {
-      const viewing = this.latestViewing(media)?.viewing;
       if (!viewing) return "";
-      if (media.media_type === "tv" && viewing.season !== null && viewing.episode !== null) {
-        return `S${viewing.season} E${viewing.episode}`;
-      }
       return localize(this.hass, "Watched");
     }
     if (media.media_type === "tv") {
