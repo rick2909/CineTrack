@@ -267,6 +267,10 @@ per-user sensors for non-system HA users are disabled by default: if enabled, th
 may be visible to other users who can read Home Assistant entities. HA
 administrators can also access stored data and backups.
 
+Household watched-title sensors count unique media titles. Household viewing
+sensors count actual viewing records, so if two household members watch the
+same film, the title is counted once while both viewing sessions are counted.
+
 The multi-user Store schema does not migrate earlier development data. Back up
 Home Assistant before upgrading; an older CineTrack Store must be reset before
 this version can start.

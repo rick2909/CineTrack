@@ -110,6 +110,54 @@ async def test_personal_tracking_and_household_counts(hass):
     assert bob_count.native_value == 2
 
 
+async def test_household_watched_title_is_unique_but_viewings_are_aggregated(hass):
+    repo = LibraryRepository(hass)
+    await repo.async_load()
+    alice = await repo.async_profile_for_user("alice", "Alice")
+    bob = await repo.async_profile_for_user("bob", "Bob")
+    service = TrackingService(repo)
+
+    revision = (await repo.async_load()).revision
+    movie = await service.async_create_media(
+        MediaType.MOVIE, "Shared Film", expected_revision=revision
+    )
+    alice_viewing = await service.async_record_viewing(
+        alice.id,
+        movie.value.id,
+        datetime(2025, 1, 2, tzinfo=UTC),
+        expected_revision=movie.revision,
+    )
+    await service.async_record_viewing(
+        bob.id,
+        movie.value.id,
+        datetime(2025, 1, 3, tzinfo=UTC),
+        expected_revision=alice_viewing.revision,
+    )
+
+    snapshot = await repo.async_load()
+    household_watched = CineTrackSensor("entry", "watched", snapshot, repo)
+    household_viewings = CineTrackSensor("entry", "viewings", snapshot, repo)
+    alice_watched = CineTrackSensor(
+        "entry",
+        "watched_movies",
+        snapshot,
+        repo,
+        SimpleNamespace(id="alice", name="Alice"),
+    )
+    bob_watched = CineTrackSensor(
+        "entry",
+        "watched_movies",
+        snapshot,
+        repo,
+        SimpleNamespace(id="bob", name="Bob"),
+    )
+
+    assert household_watched.native_value == 1
+    assert household_viewings.native_value == 2
+    assert alice_watched.native_value == 1
+    assert bob_watched.native_value == 1
+
+
 async def test_household_profile_cannot_own_personal_tracking(hass):
     repo = LibraryRepository(hass)
     household = (await repo.async_load()).household_profile.id
