@@ -969,6 +969,17 @@ export class CineTrackPanel extends LitElement {
       (media.media_type === "movie" || (entry.viewing.season === null && entry.viewing.episode === null)));
   }
 
+  private latestViewing(media: MediaCard): ViewingHistoryItem | undefined {
+    let latest: ViewingHistoryItem | undefined;
+    for (const entry of this.history) {
+      if (!this.matchesMedia(entry.media, media)) continue;
+      if (!latest || Date.parse(entry.viewing.watched_at) > Date.parse(latest.viewing.watched_at)) {
+        latest = entry;
+      }
+    }
+    return latest;
+  }
+
   private requestStatusLabel(status: string): string {
     const labels: Record<string, TranslationKey> = {
       pending: "pending", approved: "approved", declined: "declined",
@@ -1570,7 +1581,14 @@ export class CineTrackPanel extends LitElement {
   }
 
   private statusFor(media: Media): string {
-    if (this.section === "watchlist") return localize(this.hass, "Watchlist");
+    if (this.section === "watchlist") {
+      const viewing = this.latestViewing(media)?.viewing;
+      if (!viewing) return "";
+      if (media.media_type === "tv" && viewing.season !== null && viewing.episode !== null) {
+        return `S${viewing.season} E${viewing.episode}`;
+      }
+      return localize(this.hass, "Watched");
+    }
     if (media.media_type === "tv") {
       return this.isWatched(media) ? localize(this.hass, "Watched") : localize(this.hass, this.history.some((entry) => entry.media.id === media.id) ? "Episode logged" : "Unstarted");
     }

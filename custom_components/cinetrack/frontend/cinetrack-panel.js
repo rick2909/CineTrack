@@ -2611,6 +2611,12 @@ class Ce extends q {
   isWatched(e) {
     return this.history.some((t) => this.matchesMedia(t.media, e) && (e.media_type === "movie" || t.viewing.season === null && t.viewing.episode === null));
   }
+  latestViewing(e) {
+    let t;
+    for (const a of this.history)
+      this.matchesMedia(a.media, e) && (!t || Date.parse(a.viewing.watched_at) > Date.parse(t.viewing.watched_at)) && (t = a);
+    return t;
+  }
   requestStatusLabel(e) {
     const a = {
       pending: "pending",
@@ -3096,7 +3102,12 @@ class Ce extends q {
     return e.sort((a, s) => this.sortOrder === "title" ? a.title.localeCompare(s.title) : this.sortOrder === "type" ? a.media_type.localeCompare(s.media_type) || a.title.localeCompare(s.title) : (t.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (t.get(s.id) ?? Number.MAX_SAFE_INTEGER));
   }
   statusFor(e) {
-    return this.section === "watchlist" ? g(this.hass, "Watchlist") : e.media_type === "tv" ? this.isWatched(e) ? g(this.hass, "Watched") : g(this.hass, this.history.some((t) => t.media.id === e.id) ? "Episode logged" : "Unstarted") : g(this.hass, this.isWatched(e) ? "Watched" : "Unwatched");
+    var t;
+    if (this.section === "watchlist") {
+      const a = (t = this.latestViewing(e)) == null ? void 0 : t.viewing;
+      return a ? e.media_type === "tv" && a.season !== null && a.episode !== null ? `S${a.season} E${a.episode}` : g(this.hass, "Watched") : "";
+    }
+    return e.media_type === "tv" ? this.isWatched(e) ? g(this.hass, "Watched") : g(this.hass, this.history.some((a) => a.media.id === e.id) ? "Episode logged" : "Unstarted") : g(this.hass, this.isWatched(e) ? "Watched" : "Unwatched");
   }
   cardFromSummary(e) {
     return At(e);

@@ -818,6 +818,41 @@ describe("CineTrack panel", () => {
     expect(tiles[0].shadowRoot?.querySelector(".poster.glow-watchlist")).not.toBeNull();
   });
 
+  it("shows watched and latest episode statuses in the watchlist", async () => {
+    const watchedFilm: Media = { ...localMedia, id: "watched-film" };
+    const unwatchedFilm: Media = { ...localMedia, id: "unwatched-film", title: "Another film" };
+    const series: Media = { ...localMedia, id: "series", title: "A series", media_type: "tv" };
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/watchlist") return { items: [watchedFilm, unwatchedFilm, series] };
+      if (message.type === "cinetrack/v1/history/detailed") return { items: [
+        {
+          media: watchedFilm,
+          viewing: { season: null, episode: null, watched_at: "2025-01-01T00:00:00Z" },
+        },
+        {
+          media: series,
+          viewing: { season: 1, episode: 3, watched_at: "2025-01-02T00:00:00Z" },
+        },
+        {
+          media: series,
+          viewing: { season: 2, episode: 5, watched_at: "2025-01-03T00:00:00Z" },
+        },
+      ] };
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    click(panel, "Watchlist");
+    await settled(panel);
+
+    const tiles = Array.from(panel.shadowRoot!.querySelectorAll<CineTrackMediaTile>(".media-grid cinetrack-media-tile"));
+    await Promise.all(tiles.map((tile) => tile.updateComplete));
+    expect(tiles.map((tile) => tile.shadowRoot?.querySelector(".status")?.textContent ?? "")).toEqual([
+      "Watched",
+      "",
+      "S2 E5",
+    ]);
+  });
+
   it("prioritizes watched titles and only marks a series watched when the whole show was logged", async () => {
     let movieWatched = true;
     const film: Media = { ...localMedia, external_ids: [{ namespace: "tmdb", value: "42" }] };
