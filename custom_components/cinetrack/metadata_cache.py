@@ -75,20 +75,6 @@ class CachedMetadataProvider:
             lambda: self._provider.async_search(media_type, query, language, page),
         )
 
-    async def async_discover(
-        self, media_type: MediaType, language: str, page: int
-    ) -> MetadataPage:
-        if not isinstance(media_type, MediaType):
-            raise ValueError("Invalid media type")
-        if type(page) is not int or not 1 <= page <= 500:
-            raise ValueError("Invalid search page")
-        validate_language(language)
-        return await self._cached(
-            ("discover", media_type, language, page),
-            15 * 60,
-            lambda: self._provider.async_discover(media_type, language, page),
-        )
-
     async def async_get(
         self,
         media_type: MediaType,

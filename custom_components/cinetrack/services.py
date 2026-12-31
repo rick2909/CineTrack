@@ -13,6 +13,7 @@ from homeassistant.exceptions import (
     ServiceValidationError,
     Unauthorized,
 )
+from homeassistant.helpers import service
 
 from .api import COMMANDS, execute
 from .const import DOMAIN
@@ -43,27 +44,18 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 data["refresh"] = True
             result = await execute(hass, SERVICES[call.service], data, call.context)
         except RevisionConflict:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="revision_changed"
-            ) from None
-        except Unauthorized:
-            raise
+            raise ServiceValidationError("CineTrack revision has changed") from None
         except HomeAssistantError:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="storage_unavailable"
-            ) from None
+            raise HomeAssistantError("CineTrack storage is unavailable") from None
         except MetadataError:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="metadata_refresh_failed"
-            ) from None
+            raise HomeAssistantError("CineTrack metadata refresh failed") from None
         except (ValueError, LookupError):
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="invalid_item"
-            ) from None
+            raise ServiceValidationError("Invalid CineTrack item or request") from None
         return result if call.return_response else None
 
     for name, command in SERVICES.items():
-        hass.services.async_register(
+        service.async_register_admin_service(
+            hass,
             DOMAIN,
             name,
             handle,

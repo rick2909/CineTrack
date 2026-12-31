@@ -51,11 +51,10 @@ class Media:
 
 @dataclass(frozen=True, slots=True)
 class Profile:
-    """A local profile, optionally associated with a Home Assistant user."""
+    """The initial local profile."""
 
     id: str
     name: str
-    user_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,14 +129,13 @@ class Library:
     """A consistent snapshot of local data."""
 
     revision: int
-    household_profile: Profile
+    default_profile: Profile
     media: tuple[Media, ...] = ()
     collections: tuple[CollectionEntry, ...] = ()
     viewings: tuple[Viewing, ...] = ()
     ratings: tuple[Rating, ...] = ()
     tv_progress: tuple[TVProgress, ...] = ()
     requests: tuple[MediaRequest, ...] = ()
-    profiles: tuple[Profile, ...] = ()
 
 
 def validate_uuid(value: str) -> None:
@@ -168,29 +166,12 @@ def validate_library(library: Library) -> None:
     """Enforce identity, ownership, uniqueness and reference invariants."""
     if type(library.revision) is not int or library.revision < 0:
         raise ValueError("Revision must be a non-negative integer")
-    validate_uuid(library.household_profile.id)
+    validate_uuid(library.default_profile.id)
     if (
-        not isinstance(library.household_profile.name, str)
-        or not library.household_profile.name.strip()
+        not isinstance(library.default_profile.name, str)
+        or not library.default_profile.name.strip()
     ):
         raise ValueError("Profile name must not be empty")
-    if library.household_profile.user_id is not None:
-        raise ValueError("The household profile cannot belong to a user")
-    profile_ids = {library.household_profile.id}
-    user_ids: set[str] = set()
-    for profile in library.profiles:
-        validate_uuid(profile.id)
-        if (
-            profile.id in profile_ids
-            or not isinstance(profile.name, str)
-            or not profile.name.strip()
-            or not isinstance(profile.user_id, str)
-            or not profile.user_id
-            or profile.user_id in user_ids
-        ):
-            raise ValueError("Duplicate or invalid personal profile")
-        profile_ids.add(profile.id)
-        user_ids.add(profile.user_id)
 
     media_by_id: dict[str, Media] = {}
     external_keys: set[tuple[MediaType, str, str]] = set()
@@ -221,15 +202,9 @@ def validate_library(library: Library) -> None:
     record_ids: set[str] = set()
 
     def check_owner(profile_id: str, media_id: str) -> Media:
-        if profile_id not in profile_ids or media_id not in media_by_id:
+        if profile_id != library.default_profile.id or media_id not in media_by_id:
             raise ValueError("Unknown profile or media")
         return media_by_id[media_id]
-
-    def check_personal_owner(profile_id: str, media_id: str) -> Media:
-        media = check_owner(profile_id, media_id)
-        if profile_id == library.household_profile.id:
-            raise ValueError("Personal tracking requires a user profile")
-        return media
 
     for entry in library.collections:
         validate_uuid(entry.id)
@@ -237,8 +212,6 @@ def validate_library(library: Library) -> None:
             raise ValueError("Duplicate or invalid collection entry")
         record_ids.add(entry.id)
         check_owner(entry.profile_id, entry.media_id)
-        if entry.profile_id != library.household_profile.id:
-            raise ValueError("Collections require the household profile")
         validate_timestamp(entry.added_at)
         membership_key = (entry.profile_id, entry.media_id, entry.kind)
         if membership_key in membership_keys:
@@ -250,7 +223,7 @@ def validate_library(library: Library) -> None:
         if viewing.id in record_ids:
             raise ValueError("Duplicate record ID")
         record_ids.add(viewing.id)
-        media = check_personal_owner(viewing.profile_id, viewing.media_id)
+        media = check_owner(viewing.profile_id, viewing.media_id)
         for timestamp in (viewing.watched_at, viewing.created_at, viewing.updated_at):
             validate_timestamp(timestamp)
         if viewing.notes is not None and not isinstance(viewing.notes, str):
@@ -284,7 +257,7 @@ def validate_library(library: Library) -> None:
 
     rating_keys: set[tuple[str, str]] = set()
     for rating in library.ratings:
-        check_personal_owner(rating.profile_id, rating.media_id)
+        check_owner(rating.profile_id, rating.media_id)
         if type(rating.value) is not int or not 1 <= rating.value <= 10:
             raise ValueError("Rating must be an integer from 1 to 10")
         validate_timestamp(rating.updated_at)
@@ -295,7 +268,7 @@ def validate_library(library: Library) -> None:
 
     progress_keys: set[tuple[str, str]] = set()
     for progress in library.tv_progress:
-        media = check_personal_owner(progress.profile_id, progress.media_id)
+        media = check_owner(progress.profile_id, progress.media_id)
         if media.media_type is not MediaType.TV:
             raise ValueError("TV progress requires a TV show")
         validate_position(progress.season, progress.episode)
@@ -315,8 +288,6 @@ def validate_library(library: Library) -> None:
         request_ids.add(request.id)
         record_ids.add(request.id)
         media = check_owner(request.profile_id, request.media_id)
-        if request.profile_id != library.household_profile.id:
-            raise ValueError("Requests require the household profile")
         if (
             not isinstance(request.request_type, MediaType)
             or request.request_type is not media.media_type

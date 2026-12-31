@@ -63,9 +63,7 @@ def _utc(value: datetime) -> datetime:
 
 def _profile(library: Library, profile_id: str) -> None:
     validate_uuid(profile_id)
-    if profile_id != library.household_profile.id and not any(
-        profile.id == profile_id for profile in library.profiles
-    ):
+    if profile_id != library.default_profile.id:
         raise LookupError("Profile not found")
 
 
@@ -91,7 +89,7 @@ def _membership(
     ids = {
         e.media_id
         for e in library.collections
-        if e.profile_id == library.household_profile.id and e.kind is kind
+        if e.profile_id == profile_id and e.kind is kind
     }
     return tuple(media for media in library.media if media.id in ids)
 
@@ -139,14 +137,10 @@ class TrackingService:
     ) -> tuple[int, object]:
         """Read a projection and its revision from the same immutable snapshot."""
         library = await self.async_snapshot(profile_id)
-        profile = library.household_profile.id if profile_id is None else profile_id
+        profile = library.default_profile.id if profile_id is None else profile_id
         if command == "overview":
-            selected_profile = next(
-                (item for item in library.profiles if item.id == profile),
-                library.household_profile,
-            )
             value: object = {
-                "profile": selected_profile,
+                "profile": library.default_profile,
                 "counts": {
                     "library": len(
                         _membership(library, profile, CollectionKind.LIBRARY)
@@ -189,7 +183,7 @@ class TrackingService:
                 (
                     request
                     for request in library.requests
-                    if request.profile_id == library.household_profile.id
+                    if request.profile_id == profile
                 ),
                 key=lambda request: (request.created_at, request.id),
                 reverse=True,
@@ -205,8 +199,7 @@ class TrackingService:
                 (
                     entry
                     for entry in library.collections
-                    if entry.profile_id == library.household_profile.id
-                    and entry.kind is kind
+                    if entry.profile_id == profile and entry.kind is kind
                 ),
                 key=lambda entry: (entry.added_at, entry.id),
                 reverse=True,
@@ -236,13 +229,13 @@ class TrackingService:
                     None,
                 ),
                 "in_library": any(
-                    entry.profile_id == library.household_profile.id
+                    entry.profile_id == profile
                     and entry.media_id == media.id
                     and entry.kind is CollectionKind.LIBRARY
                     for entry in library.collections
                 ),
                 "in_watchlist": any(
-                    entry.profile_id == library.household_profile.id
+                    entry.profile_id == profile
                     and entry.media_id == media.id
                     and entry.kind is CollectionKind.WATCHLIST
                     for entry in library.collections
@@ -321,19 +314,20 @@ class TrackingService:
         def change(library: Library) -> tuple[Library, CollectionEntry | None]:
             _profile(library, profile_id)
             _media(library, media_id)
-            household = library.household_profile.id
             existing = next(
                 (
                     entry
                     for entry in library.collections
-                    if entry.profile_id == household
+                    if entry.profile_id == profile_id
                     and entry.media_id == media_id
                     and entry.kind is kind
                 ),
                 None,
             )
             if present and existing is None:
-                entry = CollectionEntry(str(uuid4()), household, media_id, kind, _now())
+                entry = CollectionEntry(
+                    str(uuid4()), profile_id, media_id, kind, _now()
+                )
                 return replace(
                     library, collections=(*library.collections, entry)
                 ), entry

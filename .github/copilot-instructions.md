@@ -129,25 +129,6 @@ After implementation, report:
 - Remaining limitations
 - Recommended next task
 
-## Required checks before committing or pushing
-
-Run the full CI checks from the repository root:
-
-```powershell
-.\scripts\check.ps1
-```
-
-- Do not commit or push while it fails. A targeted test run is not enough.
-- Home Assistant tests do not run natively on Windows; the script runs them
-  in WSL. Do not skip them for that reason. If WSL is unavailable, say so.
-- On Linux, run the commands listed in `docs/development.md`.
-- When behaviour changes intentionally (permissions, error codes, public
-  interfaces), search `tests/` and `docs/` for the old behaviour and update
-  them in the same change.
-- Commit the rebuilt bundles whenever frontend source changes.
-- Pin any dependency that breaks CI through a new upstream release in
-  `requirements-dev.txt`.
-
 Never claim tests passed without actually running them.
 Never invent Home Assistant APIs or provider endpoints.
 Verify unfamiliar APIs against official documentation.

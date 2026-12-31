@@ -27,7 +27,7 @@ docs/                         Technical and contributor documentation
 ```
 
 The integration currently uses Home Assistant Store-based local persistence,
-authenticated per-user WebSocket and action access, TMDB, optional Jellyseerr,
+administrator-only WebSocket and action access, TMDB, optional Jellyseerr,
 and an assisted Letterboxd CSV workflow. Provider details and secrets remain
 outside frontend responses and local personal records.
 
@@ -116,17 +116,9 @@ hassfest
 HACS validation
 ```
 
-Before pushing, run the test, lint and build checks. On Windows, one script
-runs them all, using WSL (Ubuntu with Python 3.14) for the Python checks
-because Home Assistant tests need Linux:
-
-```powershell
-.\scripts\check.ps1
-```
-
-Use `-Distro <name>` for another WSL distribution. Hassfest and HACS validation
-only run in CI. The committed frontend bundles must have no uncommitted build
-differences.
+Before a pull request, run the smallest relevant test set first, then the
+checks above for affected areas. The committed frontend bundles must have no
+uncommitted build differences.
 
 ## Publishing a release
 

@@ -140,10 +140,6 @@ class ProviderAvailability:
 class MetadataProvider(Protocol):
     """Operations offered by a metadata provider."""
 
-    async def async_discover(
-        self, media_type: MediaType, language: str, page: int
-    ) -> MetadataPage: ...
-
     async def async_search(
         self, media_type: MediaType, query: str, language: str, page: int
     ) -> MetadataPage: ...

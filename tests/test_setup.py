@@ -19,7 +19,7 @@ async def test_setup_unload_and_reload(
 
     assert await hass.config_entries.async_setup(entry.entry_id)
     panel = hass.data[DATA_PANELS][DOMAIN]
-    assert not panel.require_admin
+    assert panel.require_admin
     assert panel.config["config_entry_id"] == entry.entry_id
     assert panel.config["_panel_custom"]["module_url"] == (
         "/cinetrack_static/cinetrack-panel.js"
@@ -62,7 +62,7 @@ async def test_data_survives_removal_and_reinstallation(
     entry = MockConfigEntry(domain=DOMAIN, data={CONF_TMDB_API_KEY: "first-key"})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    saved = await entry.runtime_data.async_set_household_name(
+    saved = await entry.runtime_data.async_set_profile_name(
         "Household", expected_revision=0
     )
     assert await hass.config_entries.async_unload(entry.entry_id)

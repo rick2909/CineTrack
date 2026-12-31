@@ -6,11 +6,11 @@
 
 CineTrack is a community-built Home Assistant integration for keeping track of what you watch, what you want to watch, and where your favourite titles are available.
 
-Your household library and personal viewing history are stored locally in Home Assistant. TMDB provides movie and TV information, while Jellyseerr can optionally be used to request media from your server.
+Your personal library and viewing history are stored locally in Home Assistant. TMDB provides movie and TV information, while Jellyseerr can optionally be used to request media from your server.
 
 ## Features
 
-- **Household library** – Keep track of movies and TV shows in your shared collection.
+- **Your personal library** – Keep track of movies and TV shows in your collection.
 - **Watchlist** – Save titles you want to watch later.
 - **Viewing history** – Record multiple viewings and keep track of when you watched something.
 - **Ratings** – Give titles your own personal ratings.
@@ -23,16 +23,6 @@ Your household library and personal viewing history are stored locally in Home A
 - **Home Assistant themes** – The CineTrack interface automatically follows your active Home Assistant theme.
 
 The CineTrack sidebar is the main interface. Dashboard cards are optional additions.
-
-### Language
-
-CineTrack follows the language selected in Home Assistant. The integration,
-sidebar and dashboard cards support English and Dutch; unsupported languages
-fall back to English. Home Assistant's custom-card picker uses static English
-names and descriptions; card configuration errors may also be in English.
-TMDB searches and details request the selected
-language, but provider translations may not always be available. Existing
-local titles and custom card titles are not changed.
 
 ## Screenshots
 
@@ -73,8 +63,6 @@ In a Home Assistant installation that supports Marketplace custom repositories:
 6. Follow any restart instructions shown by Home Assistant.
 
 CineTrack is not yet included in the default Marketplace catalogue. Until it is accepted, you need to add it as a custom repository.
-The Marketplace's pre-install icon depends on Home Assistant's brands catalogue;
-the bundled icon is available to Home Assistant once CineTrack is installed.
 
 ### HACS
 
@@ -150,17 +138,13 @@ Removing a title from your library or watchlist does not delete its viewing hist
 
 Record viewings whenever you watch a movie or TV show. CineTrack supports multiple viewing sessions for the same title.
 
-Viewing history, watched indicators, episode logs, TV progress and ratings belong
-to the signed-in Home Assistant account. The media catalog, library, watchlist
-and Jellyseerr requests are shared with the household.
-
 Your personal rating is stored separately from your viewing sessions. A viewing does not automatically create a separate rating for that particular session.
 
 For TV shows, you can record episode progress. Recording an individual episode does not automatically mark the entire show as watched.
 
 ### Discover
 
-Use Discover to browse preloaded popular movies and TV shows, search TMDB for specific titles, explore recommendations and quickly add titles to your library or watchlist.
+Use Discover to search TMDB for movies and TV shows, explore recommendations and quickly add titles to your library or watchlist.
 
 Depending on the title and your configuration, you can also record a viewing or submit a Jellyseerr request directly from the discovery interface.
 
@@ -252,28 +236,13 @@ media_type: movie
 
 The `limit` setting accepts values from 1 to 20. The `media_type` setting can be `all`, `movie` or `tv`.
 
-The recently watched card uses the signed-in user's history. Jellyseerr request
-creation, refresh and removal require an administrator. Home Assistant actions
-require an authenticated user context; user-less automation calls are rejected.
+**Important:** CineTrack's personal-data actions and dashboard cards require an administrator user context. Non-administrator users cannot use these features. Do not rely on hiding a dashboard as an access-control mechanism.
 
 Cards refresh when Home Assistant reconnects or when you use their Refresh button. They do not continuously refresh in the background.
 
 A continue-watching card is not currently available.
 
 ## Your data and privacy
-
-CineTrack's existing aggregate sensors report household statistics. Optional
-per-user sensors for non-system HA users are disabled by default: if enabled, their names and values
-may be visible to other users who can read Home Assistant entities. HA
-administrators can also access stored data and backups.
-
-Household watched-title sensors count unique media titles. Household viewing
-sensors count actual viewing records, so if two household members watch the
-same film, the title is counted once while both viewing sessions are counted.
-
-The multi-user Store schema does not migrate earlier development data. Back up
-Home Assistant before upgrading; an older CineTrack Store must be reset before
-this version can start.
 
 CineTrack keeps your personal tracking data in Home Assistant. Your library, watchlist, viewing sessions, ratings and TV progress do not require TMDB or Jellyseerr to be online.
 
@@ -299,7 +268,7 @@ CineTrack does not automatically reset your library if it encounters corrupted o
 
 ### The sidebar or dashboard cards do not load
 
-- Make sure you are signed in to Home Assistant.
+- Make sure you are signed in as an administrator.
 - Check that the dashboard resource `/cinetrack_static/cinetrack-cards.js` has been added as a JavaScript module.
 - Refresh your browser after installing or updating CineTrack.
 - Custom dashboard resources are not loaded in Home Assistant safe mode.
@@ -335,9 +304,6 @@ Please check existing issues before opening a new one. When reporting a problem,
 **Before sharing logs or screenshots, remove API keys, tokens and personal information.**
 
 ## Credits
-
-I'm primarily a C# developer, not a Python or TypeScript developer. I use AI
-to help set up and maintain CineTrack.
 
 CineTrack uses the following independent services:
 

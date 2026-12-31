@@ -9,7 +9,6 @@ import pytest
 from custom_components.cinetrack.metadata import (
     MetadataAuthenticationError,
     MetadataNotFoundError,
-    MetadataPage,
     MetadataRateLimitError,
     MetadataResponseError,
     MetadataUnavailableError,
@@ -57,43 +56,6 @@ async def test_search_details_and_genres(kind, title_key):
     assert details.fetched_at.utcoffset() is not None
     response.json.return_value = {"genres": [{"id": 1, "name": "Drama"}]}
     assert (await client.async_genres(kind, "en-US"))[0].name == "Drama"
-
-
-@pytest.mark.parametrize(
-    ("kind", "title_key", "endpoint"),
-    [
-        (MediaType.MOVIE, "title", "/3/discover/movie"),
-        (MediaType.TV, "name", "/3/discover/tv"),
-    ],
-)
-async def test_discover(kind, title_key, endpoint):
-    item = {"id": 42, title_key: "Popular title", "poster_path": "/poster.jpg"}
-    client, session = client_response({"page": 1, "total_pages": 3, "results": [item]})
-
-    page = await client.async_discover(kind, "en-US", 1)
-
-    assert page.items[0].title == "Popular title"
-    assert page.page == 1
-    assert page.total_pages == 3
-    assert session.get.call_args.args[0].endswith(endpoint)
-    assert session.get.call_args.kwargs["params"]["sort_by"] == "popularity.desc"
-
-
-async def test_discover_cache_coalesces_duplicate_requests():
-    client, _ = client_response({"page": 1, "total_pages": 1, "results": []})
-    cache = CachedMetadataProvider(client)
-
-    with patch.object(
-        client,
-        "async_discover",
-        new_callable=AsyncMock,
-        return_value=MetadataPage((), 1, 1),
-    ) as discover:
-        first = asyncio.create_task(cache.async_discover(MediaType.MOVIE, "en-US", 1))
-        second = asyncio.create_task(cache.async_discover(MediaType.MOVIE, "en-US", 1))
-        await asyncio.gather(first, second)
-
-    assert discover.await_count == 1
 
 
 async def test_optional_fields_and_invalid_response():

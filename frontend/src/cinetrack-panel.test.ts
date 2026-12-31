@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CineTrackPanel } from "./cinetrack-panel";
-import { availabilityIsStale, dateTimeLocal, formatHassDateTime, getMetadata, searchMetadata } from "./client";
+import { availabilityIsStale, dateTimeLocal, formatHassDateTime } from "./client";
 import type { AvailabilityDetails, Hass, Media, MetadataDetails, ViewingHistoryItem } from "./client";
 import { CineTrackLetterboxdImport } from "./letterboxd-import";
 import { CineTrackMediaDetail } from "./media-detail";
@@ -197,174 +197,10 @@ async function searchResult(panel: CineTrackPanel): Promise<CineTrackMediaTile> 
 }
 
 describe("CineTrack panel", () => {
-  it("clears personal history and reloads when the HA user changes", async () => {
-    const connection = {};
-    const makeUser = (id: string): Hass => ({
-      connected: true,
-      connection,
-      user: { id },
-      callWS: (async (message: Record<string, unknown>) => {
-        if (message.type === "cinetrack/v1/overview") {
-          return { ...overview, profile: { id, name: id }, role: "user" };
-        }
-        if (message.type === "cinetrack/v1/history/detailed") {
-          return { items: [{
-            media: { id, media_type: "movie", title: `${id} private title`, external_ids: [] },
-            viewing: { id, watched_at: "2025-01-01T12:00:00Z", season: null, episode: null },
-          }] };
-        }
-        return responseFor(message);
-      }) as Hass["callWS"],
-    });
-    const panel = await mount(makeUser("alice"));
-    expect(panel.shadowRoot?.querySelector<CineTrackMediaTile>(".rail cinetrack-media-tile")?.media?.title)
-      .toBe("alice private title");
-    panel.hass = makeUser("bob");
-    await panel.updateComplete;
-    await settled(panel);
-    expect(panel.shadowRoot?.querySelector<CineTrackMediaTile>(".rail cinetrack-media-tile")?.media?.title)
-      .toBe("bob private title");
-  });
-
-  it("ignores an earlier user's pending history mutation after an account switch", async () => {
-    let rejectRemove!: (reason: Error) => void;
-    const pending = new Promise((_, reject) => { rejectRemove = reject; });
-    const connection = {};
-    const makeUser = (id: string): Hass => ({
-      connected: true,
-      connection,
-      user: { id },
-      callWS: (async (message: Record<string, unknown>) => {
-        if (message.type === "cinetrack/v1/overview") {
-          return { ...overview, profile: { id, name: id }, role: "user" };
-        }
-        if (message.type === "cinetrack/v1/history/detailed") {
-          return { items: id === "alice" ? [{
-            media: { id, media_type: "movie", title: "Alice private title", external_ids: [] },
-            viewing: { id, watched_at: "2025-01-01T12:00:00Z", season: null, episode: null },
-            rating: null,
-          }] : [] };
-        }
-        if (message.type === "cinetrack/v1/viewing/remove") return pending;
-        return responseFor(message);
-      }) as Hass["callWS"],
-    });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    const panel = await mount(makeUser("alice"));
-    click(panel, "History");
-    await settled(panel);
-    const row = panel.shadowRoot!.querySelector<CineTrackViewingRow>("cinetrack-viewing-row")!;
-    row.dispatchEvent(new CustomEvent("remove-viewing", { detail: { viewingId: "alice" } }));
-    panel.hass = makeUser("bob");
-    await panel.updateComplete;
-    await settled(panel);
-    rejectRemove(new Error("old session failed"));
-    await settled(panel);
-    expect(panel.shadowRoot?.textContent).not.toContain("Could not remove the viewing");
-    expect(panel.shadowRoot?.textContent).not.toContain("Alice private title");
-  });
-
   afterEach(() => {
     document.body.replaceChildren();
     vi.restoreAllMocks();
     vi.useRealTimers();
-  });
-
-  it("translates navigation and overview when the HA language changes", async () => {
-    const hass = makeHass();
-    const panel = await mount({ ...hass, language: "nl" });
-    expect(panel.shadowRoot?.querySelector(".nav-items")?.textContent).toContain("Mijn bibliotheek");
-    expect(panel.shadowRoot?.querySelector("h1")?.textContent).toBe("Overzicht");
-    expect(panel.shadowRoot?.textContent).toContain("Recent bekeken");
-    panel.hass = { ...hass, language: "en" };
-    await panel.updateComplete;
-    expect(panel.shadowRoot?.querySelector("h1")?.textContent).toBe("Overview");
-  });
-
-  it("translates collection, discovery, detail and history controls", async () => {
-    const hass = { ...makeHass(), language: "nl" };
-    const panel = await mount(hass);
-    click(panel, "Mijn bibliotheek");
-    await settled(panel);
-    expect(panel.shadowRoot?.textContent).toContain("Doorzoek deze verzameling");
-    const tile = panel.shadowRoot!.querySelector<CineTrackMediaTile>("cinetrack-media-tile")!;
-    await tile.updateComplete;
-    expect(tile.shadowRoot?.querySelector("button")?.getAttribute("aria-label")).toBe("Details bekijken voor A film");
-    click(panel, "Ontdekken");
-    await settled(panel);
-    expect(panel.shadowRoot?.textContent).toContain("Zoek films en series");
-    click(panel, "Geschiedenis");
-    await settled(panel);
-    const importer = panel.shadowRoot!.querySelector<CineTrackLetterboxdImport>("cinetrack-letterboxd-import")!;
-    await importer.updateComplete;
-    expect(importer.shadowRoot?.textContent).toContain("Letterboxd-dagboek importeren");
-
-    const detail = document.createElement("cinetrack-media-detail") as CineTrackMediaDetail;
-    detail.hass = hass;
-    detail.media = { media_type: "movie", title: "Test", overview: "", release_date: null, poster_path: null };
-    detail.local = { ...localDetails, revision: 1 };
-    document.body.append(detail);
-    await detail.updateComplete;
-    expect(detail.shadowRoot?.textContent).toContain("Aan kijklijst toevoegen");
-    expect(detail.shadowRoot?.textContent).toContain("Kijkbeurt vastleggen");
-    detail.hass = { ...hass, language: "en" };
-    await detail.updateComplete;
-    expect(detail.shadowRoot?.textContent).toContain("Add to watchlist");
-  });
-
-  it("requests metadata in the current HA language, retaining the server default without one", async () => {
-    const hass = makeHass();
-    await searchMetadata({ ...hass, language: "nl" }, "entry", "movie", "Film");
-    expect(hass.callWS).toHaveBeenLastCalledWith(expect.objectContaining({
-      type: "cinetrack/v1/metadata/search", language: "nl",
-    }));
-    await getMetadata({ ...hass, language: "nl-NL" }, "entry", "movie", "42");
-    expect(hass.callWS).toHaveBeenLastCalledWith(expect.objectContaining({
-      type: "cinetrack/v1/metadata/details", language: "nl-NL",
-    }));
-    await getMetadata(hass, "entry", "movie", "42");
-    expect(vi.mocked(hass.callWS).mock.lastCall?.[0]).not.toHaveProperty("language");
-  });
-
-  it("uses Dutch in the quick-log dialog and its validation message", async () => {
-    const dialog = document.createElement("cinetrack-quick-log") as CineTrackQuickLog;
-    dialog.hass = { ...makeHass(), language: "nl" };
-    dialog.media = { media_type: "tv", title: "Test", overview: "", release_date: null, poster_path: null };
-    document.body.append(dialog);
-    await dialog.updateComplete;
-    expect(dialog.shadowRoot?.textContent).toContain("Kijkbeurt opslaan");
-    const season = dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="season"]')!;
-    const episode = dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="episode"]')!;
-    season.value = "1";
-    const report = vi.spyOn(episode, "reportValidity").mockReturnValue(false);
-    const validity = vi.spyOn(episode, "setCustomValidity");
-    dialog.shadowRoot!.querySelector<HTMLFormElement>("form")!.dispatchEvent(
-      new Event("submit", { bubbles: true, cancelable: true }),
-    );
-    expect(report).toHaveBeenCalled();
-    expect(validity).toHaveBeenCalledWith("Vul zowel seizoen als aflevering in, of laat beide leeg.");
-  });
-
-  it("refreshes discovery results when the Home Assistant language changes", async () => {
-    const hass = { ...makeHass(), language: "nl" };
-    const panel = await mount(hass);
-    click(panel, "Ontdekken");
-    await settled(panel);
-    const input = panel.shadowRoot!.querySelector<HTMLInputElement>("#discover-search")!;
-    input.value = "Film";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    panel.shadowRoot!.querySelector<HTMLFormElement>("form.search-form")!.dispatchEvent(
-      new Event("submit", { bubbles: true, cancelable: true }),
-    );
-    await settled(panel);
-    expect(hass.callWS).toHaveBeenCalledWith(expect.objectContaining({
-      type: "cinetrack/v1/metadata/search", query: "Film", language: "nl",
-    }));
-    panel.hass = { ...hass, language: "en" };
-    await settled(panel);
-    expect(hass.callWS).toHaveBeenCalledWith(expect.objectContaining({
-      type: "cinetrack/v1/metadata/search", query: "Film", language: "en",
-    }));
   });
 
   it("marks invalid and expired availability timestamps as stale", () => {
@@ -828,8 +664,7 @@ describe("CineTrack panel", () => {
       }
       return responseFor(message);
     });
-    const hass = makeHass(callWS);
-    const panel = await mount(hass);
+    const panel = await mount(makeHass(callWS));
     const tile = await searchResult(panel);
     expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/jellyseerr/status")).toHaveLength(0);
     tile.shadowRoot!.querySelector(".search-card")!.dispatchEvent(new Event("pointerenter"));
@@ -838,10 +673,6 @@ describe("CineTrack panel", () => {
     const request = tile.shadowRoot!.querySelector<HTMLButtonElement>(".request")!;
     expect(request.classList.contains("marked")).toBe(true);
     expect(request.getAttribute("title")).toContain("pending");
-    panel.hass = { ...hass, language: "nl" };
-    await settled(panel);
-    await tile.updateComplete;
-    expect(tile.shadowRoot!.querySelector<HTMLButtonElement>(".request")!.getAttribute("title")).toContain("wacht op goedkeuring");
     request.click();
     await settled(panel);
     expect(panel.shadowRoot?.querySelector("cinetrack-media-detail")).not.toBeNull();
@@ -926,50 +757,6 @@ describe("CineTrack panel", () => {
     }
   });
 
-  it("preloads popular movies and TV shows on Discover", async () => {
-    const callWS = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === "cinetrack/v1/metadata/discover") {
-        return {
-          metadata: {
-            items: [{
-              ...metadataSummary,
-              title: message.media_type === "tv" ? "Recommended series" : "Recommended movie",
-              reference: {
-                media_type: message.media_type,
-                external_id: { namespace: "tmdb", value: message.media_type === "tv" ? "50" : "49" },
-              },
-            }],
-            page: 1,
-            total_pages: 1,
-          },
-        };
-      }
-      return responseFor(message);
-    });
-    const panel = await mount(makeHass(callWS));
-    click(panel, "Discover");
-    await settled(panel);
-    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
-      type: "cinetrack/v1/metadata/discover",
-      media_type: "movie",
-    }));
-    expect(panel.shadowRoot?.textContent).toContain("Recommended movies");
-    expect(panel.shadowRoot?.textContent).toContain("Recommended movie");
-    panel.shadowRoot!.querySelectorAll<HTMLButtonElement>(".search-type button")[1].click();
-    await settled(panel);
-    await vi.waitFor(() => {
-      expect(panel.shadowRoot?.querySelector("cinetrack-media-tile")).not.toBeNull();
-    });
-    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
-      type: "cinetrack/v1/metadata/discover",
-      media_type: "tv",
-    }));
-    expect(panel.shadowRoot?.textContent).toContain("Recommended TV shows");
-    const tile = panel.shadowRoot!.querySelector<CineTrackMediaTile>("cinetrack-media-tile")!;
-    await tile.updateComplete;
-    expect(tile.media?.title).toBe("Recommended series");
-  });
-
   it("debounces typing, searches on type switch, and clears results immediately", async () => {
     const callWS = vi.fn(async (message: Record<string, unknown>) =>
       message.type === "cinetrack/v1/metadata/search"
@@ -1052,7 +839,7 @@ describe("CineTrack panel", () => {
     await Promise.resolve();
     await panel.updateComplete;
     expect(panel.shadowRoot?.querySelector(".discover-grid")).toBeNull();
-    expect(panel.shadowRoot?.textContent).not.toContain("A film");
+    expect(panel.shadowRoot?.textContent).toContain("Search TMDB to find a movie or TV show");
   });
 
   it("handles unconfigured Jellyseerr and preserves unknown request outcomes", async () => {
@@ -1579,7 +1366,7 @@ describe("CineTrack panel", () => {
     expect(panel.shadowRoot?.textContent).toContain("Your watchlist is empty");
     click(panel, "Discover");
     await settled(panel);
-    expect(panel.shadowRoot?.textContent).toContain("No recommendations available");
+    expect(panel.shadowRoot?.textContent).toContain("Search TMDB to find");
     expect(panel.shadowRoot?.querySelector("cinetrack-media-tile")).toBeNull();
   });
 
@@ -1818,18 +1605,6 @@ describe("CineTrack panel", () => {
     expect(handler.mock.calls[0][0].composed).toBe(true);
   });
 
-  it("keeps wide navigation anchored and Discover labels unwrapped", () => {
-    const rules = CineTrackPanel.styles[1].cssText.split("}");
-    const layout = rules.find((rule) => rule.trimStart().startsWith(".layout {"));
-    const main = rules.find((rule) => rule.trimStart().startsWith("main {"));
-    const mediaButton = rules.find((rule) => rule.trimStart().startsWith(".search-type button {"));
-    expect(layout).toContain("grid-template-columns: 220px minmax(0, 1fr)");
-    expect(layout).not.toContain("max-width");
-    expect(layout).not.toContain("margin: auto");
-    expect(main).toContain("max-width: 1220px");
-    expect(mediaButton).toContain("white-space: nowrap");
-  });
-
   it("uses inherited HA tokens and responsive styles", () => {
     expect(themeStyles.cssText).toContain("var(--primary-background-color)");
     expect(themeStyles.cssText).toContain("var(--primary-text-color)");
@@ -1892,23 +1667,9 @@ describe("CineTrack panel", () => {
     expect(credits.textContent).toContain(
       "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     );
-    expect(credits.textContent).toContain("I use AI to help set up and maintain CineTrack.");
     expect(credits.querySelector('a[href="https://www.justwatch.com/"]')?.textContent)
       .toBe("JustWatch");
-    for (const url of ["https://github.com/rick2909/CineTrack", "https://github.com/rick2909/CineTrack/issues"]) {
-      const link = credits.querySelector<HTMLAnchorElement>(`a[href="${url}"]`);
-      expect(link?.target).toBe("_blank");
-      expect(link?.rel).toBe("noopener noreferrer");
-    }
     expect(root.querySelector(".refresh")).toBeNull();
-  });
-
-  it("does not offer a data refresh on the settings page", async () => {
-    const panel = await mount();
-    click(panel, "Settings");
-    await settled(panel);
-    expect(panel.shadowRoot?.textContent).toContain("Manage integration options in Home Assistant");
-    expect(panel.shadowRoot?.querySelector(".refresh")).toBeNull();
   });
 
   it("uses consistent refresh buttons and full-width icon media filters", async () => {

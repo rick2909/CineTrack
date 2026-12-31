@@ -97,7 +97,7 @@ def _latest_request(
 def _media(library: Library, profile_id: str, media_id: str) -> Media:
     validate_uuid(profile_id)
     validate_uuid(media_id)
-    if profile_id != library.household_profile.id:
+    if profile_id != library.default_profile.id:
         raise LookupError("Profile not found")
     media = next((item for item in library.media if item.id == media_id), None)
     if media is None:
@@ -460,7 +460,7 @@ class RequestService:
         validate_uuid(request_id)
         async with self._lock:
             library = await self._repository.async_load()
-            if profile_id != library.household_profile.id:
+            if profile_id != library.default_profile.id:
                 raise LookupError("Profile not found")
             record = next(
                 (
@@ -488,7 +488,7 @@ class RequestService:
                 or expected_revision != library.revision
             ):
                 raise RevisionConflict("CineTrack library revision has changed")
-            if profile_id != library.household_profile.id:
+            if profile_id != library.default_profile.id:
                 raise LookupError("Profile not found")
             record = next(
                 (

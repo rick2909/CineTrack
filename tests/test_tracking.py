@@ -18,10 +18,9 @@ WATCHED_AT = datetime(2025, 1, 2, 20, tzinfo=UTC)
 @pytest.fixture
 async def tracking(
     hass: HomeAssistant,
-    hass_owner_user,
 ) -> tuple[TrackingService, LibraryRepository, str]:
     repository = LibraryRepository(hass)
-    profile = (await repository.async_load()).profiles[0].id
+    profile = (await repository.async_load()).default_profile.id
     return TrackingService(repository), repository, profile
 
 

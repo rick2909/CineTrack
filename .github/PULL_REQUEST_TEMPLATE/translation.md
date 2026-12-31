@@ -14,13 +14,10 @@ List the translation files or interface areas changed.
 
 ## Translation review
 
-- [ ] Relevant Home Assistant and frontend catalogs were updated.
 - [ ] Existing translation keys and placeholders were preserved.
 - [ ] Formatting and punctuation were preserved.
-- [ ] Frontend tests, type checking and production builds were run if the frontend catalog changed.
-- [ ] Generated frontend bundles were included if needed.
-- [ ] The translated text was reviewed in context, or limitations are noted below.
-- [ ] Translation files are valid JSON.
+- [ ] The translated text was reviewed in context.
+- [ ] The JSON or source file is valid.
 
 ## Screenshots
 
@@ -29,5 +26,4 @@ easily shown.
 
 ## Testing or validation performed
 
-List commands and results, the locale tested, and any checks not performed.
-See the [translation guide](https://github.com/rick2909/CineTrack/blob/main/docs/contributing.md#translations).
+Describe the relevant locale and JSON validation performed.

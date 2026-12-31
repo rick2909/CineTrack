@@ -178,33 +178,6 @@ class TMDBClient:
         data = await self._request("/configuration")
         _object(data.get("images"))
 
-    async def async_discover(
-        self, media_type: MediaType, language: str, page: int
-    ) -> MetadataPage:
-        if not isinstance(media_type, MediaType):
-            raise ValueError("Invalid media type")
-        if type(page) is not int or not 1 <= page <= 500:
-            raise ValueError("Invalid search page")
-        validate_language(language)
-        data = await self._request(
-            f"/discover/{media_type}",
-            {"language": language, "page": page, "sort_by": "popularity.desc"},
-        )
-        total_pages = data.get("total_pages")
-        response_page = data.get("page")
-        if (
-            type(total_pages) is not int
-            or total_pages < 0
-            or type(response_page) is not int
-            or response_page != page
-        ):
-            raise MetadataResponseError("Invalid TMDB discover response")
-        return MetadataPage(
-            tuple(_summary(item, media_type) for item in _list(data.get("results"))),
-            response_page,
-            total_pages,
-        )
-
     async def async_search(
         self, media_type: MediaType, query: str, language: str, page: int
     ) -> MetadataPage:

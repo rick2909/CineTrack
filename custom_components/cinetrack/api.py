@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Context, HomeAssistant
-from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.exceptions import HomeAssistantError
 
 from .availability import AvailabilityProvider, AvailabilityResult, match_subscriptions
 from .const import (
@@ -212,10 +212,6 @@ COMMANDS: dict[str, dict] = {
         vol.Required("query"): TEXT,
         vol.Optional("page", default=1): vol.All(strict_int, vol.Range(min=1, max=500)),
     },
-    "metadata/discover": {
-        **METADATA_COMMON,
-        vol.Optional("page", default=1): vol.All(strict_int, vol.Range(min=1, max=500)),
-    },
     "metadata/details": {
         **METADATA_COMMON,
         vol.Required("external_id"): vol.All(str, vol.Length(min=1, max=12)),
@@ -330,24 +326,7 @@ async def execute(
     hass: HomeAssistant, command: str, data: dict[str, Any], context: Context
 ) -> dict[str, Any]:
     """Execute a validated request and emit events only after a changed commit."""
-    if not context.user_id:
-        raise Unauthorized(context=context)
-    user = await hass.auth.async_get_user(context.user_id)
-    if user is None or not user.is_active:
-        raise Unauthorized(context=context)
-    repository = repository_for(hass, data["config_entry_id"])
-    profile = await repository.async_profile_for_user(user.id, user.name or "User")
-    supplied_profile = data.get("profile_id")
-    if supplied_profile is not None and supplied_profile != profile.id:
-        raise Unauthorized(context=context)
-    if (
-        command in {"request/create", "requests/remove", "requests/refresh"}
-        and not user.is_admin
-    ):
-        raise Unauthorized(context=context)
-    data = dict(data)
-    data["profile_id"] = profile.id
-    service = TrackingService(repository)
+    service = TrackingService(repository_for(hass, data["config_entry_id"]))
     if command in {"letterboxd/preview", "letterboxd/import"}:
         rows = await hass.async_add_executor_job(parse_diary, data["csv"])
         profile = data["profile_id"]
@@ -439,7 +418,7 @@ async def execute(
                 (
                     request
                     for request in snapshot.requests
-                    if request.profile_id == snapshot.household_profile.id
+                    if request.profile_id == data["profile_id"]
                     and request.media_id == media.id
                     and request.provider == "jellyseerr"
                     and request.provider_instance == request_service.provider_instance
@@ -496,9 +475,7 @@ async def execute(
         kind = MediaType(data["media_type"])
         language = data["language"]
         metadata_value: MetadataPage | MetadataDetails | tuple[Genre, ...]
-        if command == "metadata/discover":
-            metadata_value = await provider.async_discover(kind, language, data["page"])
-        elif command == "metadata/search":
+        if command == "metadata/search":
             metadata_value = await provider.async_search(
                 kind, data["query"], language, data["page"]
             )
@@ -537,14 +514,11 @@ async def execute(
             data.get("kind", data.get("query", data.get("media_id", ""))),
         )
         if command in {"overview", "details"}:
-            result = {"revision": revision, **serialize(value)}
-            if command == "overview":
-                result["role"] = "admin" if user.is_admin else "user"
-            return result
+            return {"revision": revision, **serialize(value)}
         return {"revision": revision, "items": serialize(value)}
 
     if command in {"requests/refresh", "requests/remove"}:
-        profile = (await repository.async_load()).household_profile.id
+        profile = data["profile_id"]
         requests = get_request_service(hass, data["config_entry_id"])
         if command == "requests/refresh":
             result = await requests.async_refresh_request(profile, data["request_id"])
@@ -590,7 +564,6 @@ async def execute(
         )
         event, media_id = "media_added", result.value.id
     elif command == "request/create":
-        profile = (await repository.async_load()).household_profile.id
         result = await get_request_service(
             hass, data["config_entry_id"]
         ).async_create_request(profile, media_id, expected_revision=revision)

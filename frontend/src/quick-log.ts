@@ -1,19 +1,16 @@
 import { LitElement, css, html, nothing } from "lit";
 import { cardSurfaceStyles } from "./theme";
-import { dateTimeLocal, letterboxdLink, type Hass, type MediaCard } from "./client";
-import { localize, type TranslationKey } from "./localize";
+import { dateTimeLocal, letterboxdLink, type MediaCard } from "./client";
 
 export class CineTrackQuickLog extends LitElement {
   static properties = {
     media: { attribute: false },
-    hass: { attribute: false },
     busy: { type: Boolean },
     result: { type: String },
     message: { type: String },
   };
 
   declare media: MediaCard;
-  declare hass?: Hass;
   declare busy: boolean;
   declare result: "form" | "saved" | "uncertain";
   declare message: string;
@@ -62,7 +59,7 @@ export class CineTrackQuickLog extends LitElement {
     const episode = String(values.get("episode") ?? "");
     if ((season === "") !== (episode === "")) {
       const input = form.querySelector<HTMLInputElement>(season === "" ? '[name="season"]' : '[name="episode"]')!;
-      input.setCustomValidity(localize(this.hass, "Enter both season and episode, or leave both blank."));
+      input.setCustomValidity("Enter both season and episode, or leave both blank.");
       input.reportValidity();
       input.setCustomValidity("");
       return;
@@ -84,32 +81,31 @@ export class CineTrackQuickLog extends LitElement {
   }
 
   protected render() {
-    const t = (text: TranslationKey) => localize(this.hass, text);
     return html`<dialog aria-labelledby="quick-log-title" @cancel=${(event: Event) => { event.preventDefault(); this.close(); }}>
-      <h2 id="quick-log-title">${this.result === "form" ? `${t("Log")} ${this.media.title}` : t(this.result === "saved" ? "Viewing saved" : "Viewing not confirmed")}</h2>
+      <h2 id="quick-log-title">${this.result === "form" ? `Log ${this.media.title}` : this.result === "saved" ? "Viewing saved" : "Viewing not confirmed"}</h2>
       ${this.message ? html`<p role="status">${this.message}</p>` : nothing}
       ${this.result === "form" ? html`<form @submit=${this.submit}>
-        <label>${t("Watched at")}<input name="watched_at" type="datetime-local" required .value=${this.now} ?disabled=${this.busy}></label>
-        <label>${t("Personal rating for this title")}
+        <label>Watched at<input name="watched_at" type="datetime-local" required .value=${this.now} ?disabled=${this.busy}></label>
+        <label>Personal rating for this title
           <select name="rating" ?disabled=${this.busy}>
-            <option value="">${t("Leave rating unchanged")}</option>
+            <option value="">Leave rating unchanged</option>
             ${Array.from({ length: 10 }, (_, index) => index + 1).map((value) => html`<option value=${value}>${value / 2} / 5</option>`)}
           </select>
         </label>
-        <p>${t("Choosing a rating replaces any existing personal rating for this title.")}</p>
+        <p>Choosing a rating replaces any existing personal rating for this title.</p>
         ${this.media.media_type === "tv" ? html`<div class="episodes">
-          <label>${t("Season")}<input name="season" type="number" min="0" max="10000" ?disabled=${this.busy}></label>
-          <label>${t("Episode")}<input name="episode" type="number" min="1" max="10000" ?disabled=${this.busy}></label>
-        </div><p>${t("Enter both to log an episode, or leave both blank to log the whole show.")}</p>` : nothing}
+          <label>Season<input name="season" type="number" min="0" max="10000" ?disabled=${this.busy}></label>
+          <label>Episode<input name="episode" type="number" min="1" max="10000" ?disabled=${this.busy}></label>
+        </div><p>Enter both to log an episode, or leave both blank to log the whole show.</p>` : nothing}
         <div class="actions">
-          <button type="submit" class="primary" ?disabled=${this.busy}>${t(this.busy ? "Saving…" : "Save viewing")}</button>
-          <button type="button" ?disabled=${this.busy} @click=${this.close}>${t("Cancel")}</button>
+          <button type="submit" class="primary" ?disabled=${this.busy}>${this.busy ? "Saving…" : "Save viewing"}</button>
+          <button type="button" ?disabled=${this.busy} @click=${this.close}>Cancel</button>
         </div>
       </form>` : html`
         ${this.result === "saved" && this.media.media_type === "movie" ? html`
-          <p>${t("Would you also like to log this on Letterboxd? Open it and complete the diary entry there; CineTrack cannot post it for you.")}</p>
-          <div class="actions"><a class="link primary" href=${letterboxdLink(this.media.title)} target="_blank" rel="noopener noreferrer">${t("Open Letterboxd ↗")}</a><button type="button" @click=${this.close}>${t("Done")}</button></div>
-        ` : html`<button type="button" @click=${this.close}>${t("Done")}</button>`}
+          <p>Would you also like to log this on Letterboxd? Open it and complete the diary entry there; CineTrack cannot post it for you.</p>
+          <div class="actions"><a class="link primary" href=${letterboxdLink(this.media.title)} target="_blank" rel="noopener noreferrer">Open Letterboxd ↗</a><button type="button" @click=${this.close}>Done</button></div>
+        ` : html`<button type="button" @click=${this.close}>Done</button>`}
       `}
     </dialog>`;
   }
