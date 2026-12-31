@@ -548,7 +548,7 @@ async def test_websocket_tracking_and_validation(hass, hass_ws_client, entry) ->
         title="Bad",
         media_type="movie",
     )
-    assert bad_profile["error"]["code"] == "not_found"
+    assert bad_profile["error"]["code"] == "unauthorized"
     assert "private-key" not in str(details)
     with patch.object(
         entry.runtime_data, "async_load", side_effect=StorageError("secret details")

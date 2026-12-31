@@ -116,9 +116,17 @@ hassfest
 HACS validation
 ```
 
-Before a pull request, run the smallest relevant test set first, then the
-checks above for affected areas. The committed frontend bundles must have no
-uncommitted build differences.
+Before pushing, run the test, lint and build checks. On Windows, one script
+runs them all, using WSL (Ubuntu with Python 3.14) for the Python checks
+because Home Assistant tests need Linux:
+
+```powershell
+.\scripts\check.ps1
+```
+
+Use `-Distro <name>` for another WSL distribution. Hassfest and HACS validation
+only run in CI. The committed frontend bundles must have no uncommitted build
+differences.
 
 ## Publishing a release
 
