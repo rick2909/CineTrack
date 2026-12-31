@@ -13,7 +13,6 @@ from homeassistant.exceptions import (
     ServiceValidationError,
     Unauthorized,
 )
-from homeassistant.helpers import service
 
 from .api import COMMANDS, execute
 from .const import DOMAIN
@@ -47,6 +46,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="revision_changed"
             ) from None
+        except Unauthorized:
+            raise
         except HomeAssistantError:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="storage_unavailable"
@@ -62,8 +63,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         return result if call.return_response else None
 
     for name, command in SERVICES.items():
-        service.async_register_admin_service(
-            hass,
+        hass.services.async_register(
             DOMAIN,
             name,
             handle,

@@ -27,7 +27,7 @@ docs/                         Technical and contributor documentation
 ```
 
 The integration currently uses Home Assistant Store-based local persistence,
-administrator-only WebSocket and action access, TMDB, optional Jellyseerr,
+authenticated per-user WebSocket and action access, TMDB, optional Jellyseerr,
 and an assisted Letterboxd CSV workflow. Provider details and secrets remain
 outside frontend responses and local personal records.
 

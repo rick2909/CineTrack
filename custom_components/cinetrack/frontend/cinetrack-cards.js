@@ -1,6 +1,6 @@
 var Me = Object.defineProperty;
 var Le = (r, e, t) => e in r ? Me(r, e, { enumerable: !0, configurable: !0, writable: !0, value: t }) : r[e] = t;
-var y = (r, e, t) => Le(r, typeof e != "symbol" ? e + "" : e, t);
+var m = (r, e, t) => Le(r, typeof e != "symbol" ? e + "" : e, t);
 /**
  * @license
  * Copyright 2019 Google LLC
@@ -197,8 +197,8 @@ let _ = class extends HTMLElement {
     if (n !== void 0 && this._$Em !== n) {
       const l = i.getPropertyOptions(n), s = typeof l.converter == "function" ? { fromAttribute: l.converter } : ((a = l.converter) == null ? void 0 : a.fromAttribute) !== void 0 ? l.converter : Q;
       this._$Em = n;
-      const h = s.fromAttribute(t, l.type);
-      this[n] = h ?? ((o = this._$Ej) == null ? void 0 : o.get(n)) ?? h, this._$Em = null;
+      const d = s.fromAttribute(t, l.type);
+      this[n] = d ?? ((o = this._$Ej) == null ? void 0 : o.get(n)) ?? d, this._$Em = null;
     }
   }
   requestUpdate(e, t, i, n = !1, a) {
@@ -289,7 +289,7 @@ _.elementStyles = [], _.shadowRootOptions = { mode: "open" }, _[P("elementProper
  */
 const J = globalThis, he = (r) => r, z = J.trustedTypes, ge = z ? z.createPolicy("lit-html", { createHTML: (r) => r }) : void 0, $e = "$lit$", k = `lit$${Math.random().toFixed(9).slice(2)}$`, Ae = "?" + k, He = `<${Ae}>`, $ = document, V = () => $.createComment(""), B = (r) => r === null || typeof r != "object" && typeof r != "function", re = Array.isArray, Ie = (r) => re(r) || typeof (r == null ? void 0 : r[Symbol.iterator]) == "function", F = `[ 	
 \f\r]`, x = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ue = /-->/g, ve = />/g, w = RegExp(`>|${F}(?:([^\\s"'>=/]+)(${F}*=${F}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), be = /'/g, pe = /"/g, je = /^(?:script|style|textarea|title)$/i, ze = (r) => (e, ...t) => ({ _$litType$: r, strings: e, values: t }), b = ze(1), M = Symbol.for("lit-noChange"), c = Symbol.for("lit-nothing"), me = /* @__PURE__ */ new WeakMap(), C = $.createTreeWalker($, 129);
+\f\r"'\`<>=]|("|')|))|$)`, "g"), be = /'/g, pe = /"/g, je = /^(?:script|style|textarea|title)$/i, ze = (r) => (e, ...t) => ({ _$litType$: r, strings: e, values: t }), b = ze(1), M = Symbol.for("lit-noChange"), h = Symbol.for("lit-nothing"), me = /* @__PURE__ */ new WeakMap(), C = $.createTreeWalker($, 129);
 function Se(r, e) {
   if (!re(r) || !r.hasOwnProperty("raw")) throw Error("invalid template strings array");
   return ge !== void 0 ? ge.createHTML(e) : e;
@@ -299,10 +299,10 @@ const We = (r, e) => {
   let n, a = e === 2 ? "<svg>" : e === 3 ? "<math>" : "", o = x;
   for (let l = 0; l < t; l++) {
     const s = r[l];
-    let h, u, g = -1, p = 0;
-    for (; p < s.length && (o.lastIndex = p, u = o.exec(s), u !== null); ) p = o.lastIndex, o === x ? u[1] === "!--" ? o = ue : u[1] !== void 0 ? o = ve : u[2] !== void 0 ? (je.test(u[2]) && (n = RegExp("</" + u[2], "g")), o = w) : u[3] !== void 0 && (o = w) : o === w ? u[0] === ">" ? (o = n ?? x, g = -1) : u[1] === void 0 ? g = -2 : (g = o.lastIndex - u[2].length, h = u[1], o = u[3] === void 0 ? w : u[3] === '"' ? pe : be) : o === pe || o === be ? o = w : o === ue || o === ve ? o = x : (o = w, n = void 0);
-    const m = o === w && r[l + 1].startsWith("/>") ? " " : "";
-    a += o === x ? s + He : g >= 0 ? (i.push(h), s.slice(0, g) + $e + s.slice(g) + k + m) : s + k + (g === -2 ? l : m);
+    let d, u, g = -1, p = 0;
+    for (; p < s.length && (o.lastIndex = p, u = o.exec(s), u !== null); ) p = o.lastIndex, o === x ? u[1] === "!--" ? o = ue : u[1] !== void 0 ? o = ve : u[2] !== void 0 ? (je.test(u[2]) && (n = RegExp("</" + u[2], "g")), o = w) : u[3] !== void 0 && (o = w) : o === w ? u[0] === ">" ? (o = n ?? x, g = -1) : u[1] === void 0 ? g = -2 : (g = o.lastIndex - u[2].length, d = u[1], o = u[3] === void 0 ? w : u[3] === '"' ? pe : be) : o === pe || o === be ? o = w : o === ue || o === ve ? o = x : (o = w, n = void 0);
+    const y = o === w && r[l + 1].startsWith("/>") ? " " : "";
+    a += o === x ? s + He : g >= 0 ? (i.push(d), s.slice(0, g) + $e + s.slice(g) + k + y) : s + k + (g === -2 ? l : y);
   }
   return [Se(r, a + (r[t] || "<?>") + (e === 2 ? "</svg>" : e === 3 ? "</math>" : "")), i];
 };
@@ -311,22 +311,22 @@ class E {
     let n;
     this.parts = [];
     let a = 0, o = 0;
-    const l = e.length - 1, s = this.parts, [h, u] = We(e, t);
-    if (this.el = E.createElement(h, i), C.currentNode = this.el.content, t === 2 || t === 3) {
+    const l = e.length - 1, s = this.parts, [d, u] = We(e, t);
+    if (this.el = E.createElement(d, i), C.currentNode = this.el.content, t === 2 || t === 3) {
       const g = this.el.content.firstChild;
       g.replaceWith(...g.childNodes);
     }
     for (; (n = C.nextNode()) !== null && s.length < l; ) {
       if (n.nodeType === 1) {
         if (n.hasAttributes()) for (const g of n.getAttributeNames()) if (g.endsWith($e)) {
-          const p = u[o++], m = n.getAttribute(g).split(k), v = /([.?@])?(.*)/.exec(p);
-          s.push({ type: 1, index: a, name: v[2], strings: m, ctor: v[1] === "." ? Ke : v[1] === "?" ? Ye : v[1] === "@" ? Fe : W }), n.removeAttribute(g);
+          const p = u[o++], y = n.getAttribute(g).split(k), v = /([.?@])?(.*)/.exec(p);
+          s.push({ type: 1, index: a, name: v[2], strings: y, ctor: v[1] === "." ? Ke : v[1] === "?" ? Ye : v[1] === "@" ? Fe : W }), n.removeAttribute(g);
         } else g.startsWith(k) && (s.push({ type: 6, index: a }), n.removeAttribute(g));
         if (je.test(n.tagName)) {
           const g = n.textContent.split(k), p = g.length - 1;
           if (p > 0) {
             n.textContent = z ? z.emptyScript : "";
-            for (let m = 0; m < p; m++) n.append(g[m], V()), C.nextNode(), s.push({ type: 2, index: ++a });
+            for (let y = 0; y < p; y++) n.append(g[y], V()), C.nextNode(), s.push({ type: 2, index: ++a });
             n.append(g[p], V());
           }
         }
@@ -366,8 +366,8 @@ class Ue {
     let a = C.nextNode(), o = 0, l = 0, s = i[0];
     for (; s !== void 0; ) {
       if (o === s.index) {
-        let h;
-        s.type === 2 ? h = new N(a, a.nextSibling, this, e) : s.type === 1 ? h = new s.ctor(a, s.name, s.strings, this, e) : s.type === 6 && (h = new Ge(a, this, e)), this._$AV.push(h), s = i[++l];
+        let d;
+        s.type === 2 ? d = new N(a, a.nextSibling, this, e) : s.type === 1 ? d = new s.ctor(a, s.name, s.strings, this, e) : s.type === 6 && (d = new Ge(a, this, e)), this._$AV.push(d), s = i[++l];
       }
       o !== (s == null ? void 0 : s.index) && (a = C.nextNode(), o++);
     }
@@ -384,7 +384,7 @@ class N {
     return ((e = this._$AM) == null ? void 0 : e._$AU) ?? this._$Cv;
   }
   constructor(e, t, i, n) {
-    this.type = 2, this._$AH = c, this._$AN = void 0, this._$AA = e, this._$AB = t, this._$AM = i, this.options = n, this._$Cv = (n == null ? void 0 : n.isConnected) ?? !0;
+    this.type = 2, this._$AH = h, this._$AN = void 0, this._$AA = e, this._$AB = t, this._$AM = i, this.options = n, this._$Cv = (n == null ? void 0 : n.isConnected) ?? !0;
   }
   get parentNode() {
     let e = this._$AA.parentNode;
@@ -398,7 +398,7 @@ class N {
     return this._$AB;
   }
   _$AI(e, t = this) {
-    e = L(this, e, t), B(e) ? e === c || e == null || e === "" ? (this._$AH !== c && this._$AR(), this._$AH = c) : e !== this._$AH && e !== M && this._(e) : e._$litType$ !== void 0 ? this.$(e) : e.nodeType !== void 0 ? this.T(e) : Ie(e) ? this.k(e) : this._(e);
+    e = L(this, e, t), B(e) ? e === h || e == null || e === "" ? (this._$AH !== h && this._$AR(), this._$AH = h) : e !== this._$AH && e !== M && this._(e) : e._$litType$ !== void 0 ? this.$(e) : e.nodeType !== void 0 ? this.T(e) : Ie(e) ? this.k(e) : this._(e);
   }
   O(e) {
     return this._$AA.parentNode.insertBefore(e, this._$AB);
@@ -407,7 +407,7 @@ class N {
     this._$AH !== e && (this._$AR(), this._$AH = this.O(e));
   }
   _(e) {
-    this._$AH !== c && B(this._$AH) ? this._$AA.nextSibling.data = e : this.T($.createTextNode(e)), this._$AH = e;
+    this._$AH !== h && B(this._$AH) ? this._$AA.nextSibling.data = e : this.T($.createTextNode(e)), this._$AH = e;
   }
   $(e) {
     var a;
@@ -449,7 +449,7 @@ class W {
     return this._$AM._$AU;
   }
   constructor(e, t, i, n, a) {
-    this.type = 1, this._$AH = c, this._$AN = void 0, this.element = e, this.name = t, this._$AM = n, this.options = a, i.length > 2 || i[0] !== "" || i[1] !== "" ? (this._$AH = Array(i.length - 1).fill(new String()), this.strings = i) : this._$AH = c;
+    this.type = 1, this._$AH = h, this._$AN = void 0, this.element = e, this.name = t, this._$AM = n, this.options = a, i.length > 2 || i[0] !== "" || i[1] !== "" ? (this._$AH = Array(i.length - 1).fill(new String()), this.strings = i) : this._$AH = h;
   }
   _$AI(e, t = this, i, n) {
     const a = this.strings;
@@ -457,13 +457,13 @@ class W {
     if (a === void 0) e = L(this, e, t, 0), o = !B(e) || e !== this._$AH && e !== M, o && (this._$AH = e);
     else {
       const l = e;
-      let s, h;
-      for (e = a[0], s = 0; s < a.length - 1; s++) h = L(this, l[i + s], t, s), h === M && (h = this._$AH[s]), o || (o = !B(h) || h !== this._$AH[s]), h === c ? e = c : e !== c && (e += (h ?? "") + a[s + 1]), this._$AH[s] = h;
+      let s, d;
+      for (e = a[0], s = 0; s < a.length - 1; s++) d = L(this, l[i + s], t, s), d === M && (d = this._$AH[s]), o || (o = !B(d) || d !== this._$AH[s]), d === h ? e = h : e !== h && (e += (d ?? "") + a[s + 1]), this._$AH[s] = d;
     }
     o && !n && this.j(e);
   }
   j(e) {
-    e === c ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
+    e === h ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
   }
 }
 class Ke extends W {
@@ -471,7 +471,7 @@ class Ke extends W {
     super(...arguments), this.type = 3;
   }
   j(e) {
-    this.element[this.name] = e === c ? void 0 : e;
+    this.element[this.name] = e === h ? void 0 : e;
   }
 }
 class Ye extends W {
@@ -479,7 +479,7 @@ class Ye extends W {
     super(...arguments), this.type = 4;
   }
   j(e) {
-    this.element.toggleAttribute(this.name, !!e && e !== c);
+    this.element.toggleAttribute(this.name, !!e && e !== h);
   }
 }
 class Fe extends W {
@@ -487,8 +487,8 @@ class Fe extends W {
     super(e, t, i, n, a), this.type = 5;
   }
   _$AI(e, t = this) {
-    if ((e = L(this, e, t, 0) ?? c) === M) return;
-    const i = this._$AH, n = e === c && i !== c || e.capture !== i.capture || e.once !== i.once || e.passive !== i.passive, a = e !== c && (i === c || n);
+    if ((e = L(this, e, t, 0) ?? h) === M) return;
+    const i = this._$AH, n = e === h && i !== h || e.capture !== i.capture || e.once !== i.once || e.passive !== i.passive, a = e !== h && (i === h || n);
     n && this.element.removeEventListener(this.name, this, i), a && this.element.addEventListener(this.name, this, e), this._$AH = e;
   }
   handleEvent(e) {
@@ -1351,12 +1351,12 @@ class ee extends R {
     }));
   }
   render() {
-    if (!this.config) return c;
+    if (!this.config) return h;
     const e = this.config.type === `custom:${D.random.tag}`, t = (i) => ae(this.hass, i);
     return b`
       <label>${t("Title")}<input .value=${this.config.title ?? ""} maxlength="100"
         @change=${(i) => this.updateField("title", i.target.value)}></label>
-      ${e ? c : b`<label>${t("Maximum items")}<input type="number" min="1" max="20" .value=${String(this.config.limit ?? 5)}
+      ${e ? h : b`<label>${t("Maximum items")}<input type="number" min="1" max="20" .value=${String(this.config.limit ?? 5)}
         @change=${(i) => this.updateField("limit", i.target.value)}></label>`}
       <label>${t("Media type")}<select .value=${this.config.media_type ?? "all"}
         @change=${(i) => this.updateField("media_type", i.target.value)}>
@@ -1365,23 +1365,24 @@ class ee extends R {
       ${e ? b`<label>${t("Choose from")}<select .value=${this.config.source ?? "both"}
         @change=${(i) => this.updateField("source", i.target.value)}>
         <option value="both">${t("Library and watchlist")}</option><option value="library">${t("Library")}</option><option value="watchlist">${t("Watchlist")}</option>
-      </select></label>` : c}
+      </select></label>` : h}
     `;
   }
 }
-y(ee, "properties", { config: { state: !0 }, hass: { attribute: !1 } }), y(ee, "styles", Ce`
+m(ee, "properties", { config: { state: !0 }, hass: { attribute: !1 } }), m(ee, "styles", Ce`
     label { display: grid; gap: 5px; margin: 12px 0; color: var(--secondary-text-color); }
     input, select { font: inherit; color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 6px; padding: 8px; }
   `);
 class te extends R {
   constructor() {
     super();
-    y(this, "connection");
-    y(this, "connected");
-    y(this, "messageKey");
-    y(this, "messageSummary");
-    y(this, "generation", 0);
-    y(this, "configChanged", !1);
+    m(this, "connection");
+    m(this, "connected");
+    m(this, "userId");
+    m(this, "messageKey");
+    m(this, "messageSummary");
+    m(this, "generation", 0);
+    m(this, "configChanged", !1);
     this.state = "loading", this.rows = [], this.message = "";
   }
   static getConfigElement() {
@@ -1406,8 +1407,8 @@ class te extends R {
     this.generation++, super.disconnectedCallback();
   }
   updated() {
-    var t, i, n, a;
-    (this.configChanged || this.connection !== ((t = this.hass) == null ? void 0 : t.connection) || this.connected !== ((i = this.hass) == null ? void 0 : i.connected)) && (this.configChanged = !1, this.connection = (n = this.hass) == null ? void 0 : n.connection, this.connected = (a = this.hass) == null ? void 0 : a.connected, this.load());
+    var t, i, n, a, o, l, s, d;
+    (this.configChanged || this.connection !== ((t = this.hass) == null ? void 0 : t.connection) || this.connected !== ((i = this.hass) == null ? void 0 : i.connected) || this.userId !== ((a = (n = this.hass) == null ? void 0 : n.user) == null ? void 0 : a.id)) && (this.configChanged = !1, this.connection = (o = this.hass) == null ? void 0 : o.connection, this.connected = (l = this.hass) == null ? void 0 : l.connected, this.userId = (d = (s = this.hass) == null ? void 0 : s.user) == null ? void 0 : d.id, this.load());
   }
   get kind() {
     return Object.keys(D).find((t) => {
@@ -1439,36 +1440,36 @@ class te extends R {
         if (o.length !== 1) throw new Error("CineTrack is not loaded");
         const l = o[0].entry_id, s = await on(i, l);
         if (t !== this.generation || !this.isConnected) return;
-        const h = s.profile.id;
-        let u = [], g = "", p, m;
+        const d = s.profile.id;
+        let u = [], g = "", p, y;
         if (this.kind === "watchlist")
-          u = (await dn(i, l, h, "watchlist")).filter((d) => this.matchesFilter(d.media)).map((d) => ({
-            key: d.media.id,
-            title: d.media.title,
+          u = (await dn(i, l, d, "watchlist")).filter((c) => this.matchesFilter(c.media)).map((c) => ({
+            key: c.media.id,
+            title: c.media.title,
             subtitle: "",
-            subtitleKey: d.media.media_type === "tv" ? "TV show" : "Movie"
+            subtitleKey: c.media.media_type === "tv" ? "TV show" : "Movie"
           }));
         else if (this.kind === "recent")
-          u = (await ln(i, l, h)).filter((d) => this.matchesFilter(d.media)).map((d) => {
+          u = (await ln(i, l, d)).filter((c) => this.matchesFilter(c.media)).map((c) => {
             var A;
             return {
-              key: d.viewing.id,
-              title: d.media.title,
-              subtitle: `${d.viewing.diary_date ?? new Date(d.viewing.watched_at).toLocaleDateString(((A = i.locale) == null ? void 0 : A.language) ?? i.language)}${d.viewing.season !== null ? ` · S${d.viewing.season} E${d.viewing.episode}` : ""}`
+              key: c.viewing.id,
+              title: c.media.title,
+              subtitle: `${c.viewing.diary_date ?? new Date(c.viewing.watched_at).toLocaleDateString(((A = i.locale) == null ? void 0 : A.language) ?? i.language)}${c.viewing.season !== null ? ` · S${c.viewing.season} E${c.viewing.episode}` : ""}`
             };
           });
         else if (this.kind === "requests")
-          u = (await sn(i, l, h)).filter((d) => this.matchesFilter(d.media) && ["pending", "approved", "unknown"].includes(d.request.status)).map((d) => ({
-            key: d.request.id,
-            title: d.media.title,
+          u = (await sn(i, l, d)).filter((c) => this.matchesFilter(c.media) && ["pending", "approved", "unknown"].includes(c.request.status)).map((c) => ({
+            key: c.request.id,
+            title: c.media.title,
             subtitle: "",
-            subtitleKey: { pending: "Pending approval", approved: "Approved · availability not confirmed", unknown: "Outcome not confirmed" }[d.request.status]
+            subtitleKey: { pending: "Pending approval", approved: "Approved · availability not confirmed", unknown: "Outcome not confirmed" }[c.request.status]
           })), p = "Last known local request status. Refresh in CineTrack to reconcile with Jellyseerr.";
         else {
-          const v = await this.collections(i, l, h, this.kind === "random" ? n.source ?? "both" : "both");
+          const v = await this.collections(i, l, d, this.kind === "random" ? n.source ?? "both" : "both");
           if (this.kind === "random") {
-            const d = v[Math.floor(Math.random() * v.length)];
-            u = d ? [{ key: d.id, title: d.title, subtitle: "", subtitleKey: d.media_type === "tv" ? "TV show" : "Movie" }] : [];
+            const c = v[Math.floor(Math.random() * v.length)];
+            u = c ? [{ key: c.id, title: c.title, subtitle: "", subtitleKey: c.media_type === "tv" ? "TV show" : "Movie" }] : [];
           } else {
             const A = v.filter((j) => j.external_ids.some((K) => K.namespace === "tmdb")).slice(0, 40);
             let U = 0;
@@ -1488,11 +1489,11 @@ class te extends R {
               }));
               u.push(...K.filter((S) => S !== null));
             }
-            m = { checked: A.length, total: v.length, failures: U };
+            y = { checked: A.length, total: v.length, failures: U };
           }
         }
         if (t !== this.generation || !this.isConnected) return;
-        this.rows = u.slice(0, n.limit ?? 5), this.messageKey = p, this.messageSummary = m, this.message = g, this.state = "ready";
+        this.rows = u.slice(0, n.limit ?? 5), this.messageKey = p, this.messageSummary = y, this.message = g, this.state = "ready";
       } catch {
         if (t !== this.generation || !this.isConnected) return;
         this.state = "error", this.messageKey = "CineTrack could not be loaded. Check the integration and administrator access.", this.message = this.messageKey;
@@ -1500,23 +1501,23 @@ class te extends R {
     }
   }
   render() {
-    if (!this.config) return c;
+    if (!this.config) return h;
     const t = (a) => ae(this.hass, a), i = this.config.title || t(D[this.kind].name), n = this.messageKey ? t(this.messageKey) : this.messageSummary ? rn(this.hass, this.messageSummary.checked, this.messageSummary.total, this.messageSummary.failures) : this.message;
     return b`<ha-card>
       <h2>${i}</h2>
-      ${this.state === "loading" ? b`<p role="status">${t("Loading CineTrack…")}</p>` : c}
-      ${this.state === "offline" ? b`<p role="status">${t("Home Assistant is disconnected.")}</p>` : c}
-      ${this.state === "error" ? b`<p role="alert">${n}</p>` : c}
+      ${this.state === "loading" ? b`<p role="status">${t("Loading CineTrack…")}</p>` : h}
+      ${this.state === "offline" ? b`<p role="status">${t("Home Assistant is disconnected.")}</p>` : h}
+      ${this.state === "error" ? b`<p role="alert">${n}</p>` : h}
       ${this.state === "ready" ? b`
         ${this.rows.length ? b`<ul>${this.rows.map((a) => b`<li><strong>${a.title}</strong><span class="subtitle">${a.subtitleKey ? t(a.subtitleKey) : a.subtitle}</span></li>`)}</ul>` : b`<p>${t(this.kind === "available" ? "No confirmed subscription matches to show." : "No matching titles to show.")}</p>`}
-        ${n ? b`<p>${n}</p>` : c}
-        ${this.kind === "available" ? b`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${hn} alt="The Movie Database"></a> · ${t("This product uses the TMDB API but is not endorsed or certified by TMDB.")} ${t("Powered by")} <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.</p>` : c}
-      ` : c}
+        ${n ? b`<p>${n}</p>` : h}
+        ${this.kind === "available" ? b`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${hn} alt="The Movie Database"></a> · ${t("This product uses the TMDB API but is not endorsed or certified by TMDB.")} ${t("Powered by")} <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.</p>` : h}
+      ` : h}
       <div class="actions"><a href="/cinetrack">${t("Open CineTrack")}</a><button type="button" @click=${this.load}>${t(this.kind === "random" ? "Choose again" : "Refresh")}</button></div>
     </ha-card>`;
   }
 }
-y(te, "properties", { hass: { attribute: !1 }, config: { state: !0 }, state: { state: !0 }, rows: { state: !0 }, message: { state: !0 } }), y(te, "styles", Ce`
+m(te, "properties", { hass: { attribute: !1 }, config: { state: !0 }, state: { state: !0 }, rows: { state: !0 }, message: { state: !0 } }), m(te, "styles", Ce`
     :host { display: block; color: var(--primary-text-color); font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif); }
     ha-card { padding: 16px; }
     h2 { font-size: 1.1rem; margin: 0 0 12px; }

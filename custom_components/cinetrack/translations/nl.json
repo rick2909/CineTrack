@@ -237,10 +237,14 @@
   },
   "entity": {
     "sensor": {
-      "library": { "name": "Aantal titels in CineTrack-bibliotheek" },
-      "watchlist": { "name": "Aantal titels op CineTrack-kijklijst" },
-      "watched": { "name": "Aantal bekeken CineTrack-titels" },
-      "viewings_this_year": { "name": "CineTrack-kijkbeurten dit jaar" }
+      "library": { "name": "Aantal titels in de CineTrack-huishoudbibliotheek" },
+      "watchlist": { "name": "Aantal titels op de CineTrack-huishoudkijklijst" },
+      "watched": { "name": "Aantal bekeken CineTrack-titels van het huishouden" },
+      "viewings_this_year": { "name": "CineTrack-kijkbeurten van het huishouden dit jaar" },
+      "personal_watched_movies": { "name": "Bekeken films van {user}" },
+      "personal_watched_tv": { "name": "Bekeken series van {user}" },
+      "personal_viewings": { "name": "Kijkbeurten van {user}" },
+      "personal_viewings_this_year": { "name": "Kijkbeurten van {user} dit jaar" }
     }
   },
   "options": {

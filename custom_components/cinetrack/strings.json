@@ -237,10 +237,14 @@
   },
   "entity": {
     "sensor": {
-      "library": { "name": "CineTrack library count" },
-      "watchlist": { "name": "CineTrack watchlist count" },
-      "watched": { "name": "CineTrack watched count" },
-      "viewings_this_year": { "name": "CineTrack viewings this year" }
+      "library": { "name": "CineTrack household library count" },
+      "watchlist": { "name": "CineTrack household watchlist count" },
+      "watched": { "name": "CineTrack household watched count" },
+      "viewings_this_year": { "name": "CineTrack household viewings this year" },
+      "personal_watched_movies": { "name": "{user} watched movies" },
+      "personal_watched_tv": { "name": "{user} watched TV shows" },
+      "personal_viewings": { "name": "{user} viewing sessions" },
+      "personal_viewings_this_year": { "name": "{user} viewings this year" }
     }
   },
   "options": {

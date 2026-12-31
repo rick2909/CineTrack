@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -45,34 +45,6 @@ class RevisionConflict(StorageError):
     """A write was based on an outdated library revision."""
 
 
-def _decode_legacy(data: Any) -> Library:
-    """Validate the original profile-only schema."""
-    if not isinstance(data, dict) or set(data) != {"revision", "default_profile"}:
-        raise StorageError("Invalid CineTrack storage data; restore a backup")
-    revision = data["revision"]
-    profile = data["default_profile"]
-    if (
-        type(revision) is not int
-        or revision < 0
-        or not isinstance(profile, dict)
-        or set(profile) != {"id", "name"}
-        or not isinstance(profile["id"], str)
-        or not isinstance(profile["name"], str)
-        or not profile["name"].strip()
-    ):
-        raise StorageError("Invalid CineTrack storage data; restore a backup")
-    try:
-        UUID(profile["id"])
-    except ValueError:
-        raise StorageError("Invalid CineTrack profile ID; restore a backup") from None
-    library = Library(revision, Profile(profile["id"], profile["name"]))
-    try:
-        validate_library(library)
-    except ValueError:
-        raise StorageError("Invalid CineTrack storage data; restore a backup") from None
-    return library
-
-
 def _record(
     data: Any, keys: set[str], optional: set[str] | None = None
 ) -> dict[str, Any]:
@@ -100,16 +72,17 @@ def _decode(data: Any) -> Library:
             data,
             {
                 "revision",
-                "default_profile",
+                "household_profile",
                 "media",
                 "collections",
                 "viewings",
                 "ratings",
                 "tv_progress",
                 "requests",
+                "profiles",
             },
         )
-        profile = _record(root["default_profile"], {"id", "name"})
+        profile = _record(root["household_profile"], {"id", "name", "user_id"})
         for key in (
             "media",
             "collections",
@@ -117,6 +90,7 @@ def _decode(data: Any) -> Library:
             "ratings",
             "tv_progress",
             "requests",
+            "profiles",
         ):
             if not isinstance(root[key], list):
                 raise ValueError("Expected record list")
@@ -242,13 +216,17 @@ def _decode(data: Any) -> Library:
             )
         library = Library(
             root["revision"],
-            Profile(profile["id"], profile["name"]),
+            Profile(profile["id"], profile["name"], profile["user_id"]),
             tuple(media),
             tuple(collections),
             tuple(viewings),
             tuple(ratings),
             tuple(progress),
             tuple(requests),
+            tuple(
+                Profile(**_record(item, {"id", "name", "user_id"}))
+                for item in root["profiles"]
+            ),
         )
         validate_library(library)
         return library
@@ -273,100 +251,6 @@ type SchemaVersion = tuple[int, int]
 _CURRENT_SCHEMA: SchemaVersion = (STORAGE_VERSION, STORAGE_MINOR_VERSION)
 
 
-def _migrate_1_1_to_2_1(data: Any) -> dict[str, Any]:
-    """Convert the validated profile-only schema to tracking schema 2.1."""
-    encoded = _encode(_decode_legacy(data))
-    encoded.pop("requests")
-    return encoded
-
-
-def _migrate_2_1_to_2_2(data: Any) -> dict[str, Any]:
-    """Add the empty request collection while validating existing records."""
-    root = _record(
-        data,
-        {
-            "revision",
-            "default_profile",
-            "media",
-            "collections",
-            "viewings",
-            "ratings",
-            "tv_progress",
-        },
-    )
-    return _encode(_decode({**root, "requests": []}))
-
-
-def _migrate_2_2_to_2_3(data: Any) -> dict[str, Any]:
-    """Associate existing request observations with no specific server."""
-    root = _record(
-        data,
-        {
-            "revision",
-            "default_profile",
-            "media",
-            "collections",
-            "viewings",
-            "ratings",
-            "tv_progress",
-            "requests",
-        },
-    )
-    requests = []
-    for item in root["requests"]:
-        record = _record(
-            item,
-            {
-                "id",
-                "profile_id",
-                "media_id",
-                "request_type",
-                "provider",
-                "external_request_id",
-                "status",
-                "created_at",
-                "updated_at",
-            },
-        )
-        requests.append({**record, "provider_instance": None})
-    return _encode(_decode({**root, "requests": requests}))
-
-
-_MIGRATIONS: dict[
-    SchemaVersion, tuple[SchemaVersion, Callable[[Any], dict[str, Any]]]
-] = {
-    (1, 1): ((2, 1), _migrate_1_1_to_2_1),
-    (2, 1): ((2, 2), _migrate_2_1_to_2_2),
-    (2, 2): ((2, 3), _migrate_2_2_to_2_3),
-    (2, 3): ((2, 4), lambda data: _encode(_decode(data))),
-}
-
-
-def _migrate(version: SchemaVersion, data: Any) -> Library:
-    """Apply each defined transition in memory before any Store write."""
-    seen: set[SchemaVersion] = set()
-    while version != _CURRENT_SCHEMA:
-        if version in seen or version not in _MIGRATIONS:
-            raise StorageError("Unsupported CineTrack storage migration")
-        seen.add(version)
-        next_version, migrate = _MIGRATIONS[version]
-        try:
-            data = migrate(data)
-        except (StorageError, ValueError, TypeError, KeyError):
-            raise StorageError(
-                "CineTrack storage migration failed; restore a backup"
-            ) from None
-        version = next_version
-    try:
-        return _decode(data)
-    except StorageError:
-        if seen:
-            raise StorageError(
-                "CineTrack storage migration failed; restore a backup"
-            ) from None
-        raise
-
-
 def _check_file(path: str) -> tuple[SchemaVersion | None, Library | None]:
     """Reject corrupt or unsupported envelopes before Store can replace them."""
     if not Path(path).exists():
@@ -381,7 +265,7 @@ def _check_file(path: str) -> tuple[SchemaVersion | None, Library | None]:
             "or restore a backup"
         )
     version = (major, minor)
-    if version != _CURRENT_SCHEMA and version not in _MIGRATIONS:
+    if version != _CURRENT_SCHEMA:
         raise StorageError(
             "Unsupported CineTrack storage version; use a compatible version "
             "or restore a backup"
@@ -392,7 +276,7 @@ def _check_file(path: str) -> tuple[SchemaVersion | None, Library | None]:
         or ("key" in envelope and envelope["key"] != STORAGE_KEY)
     ):
         raise StorageError("Invalid CineTrack storage file; restore a backup")
-    return version, _migrate(version, envelope["data"])
+    return version, _decode(envelope["data"])
 
 
 class _LibraryStore(Store[dict[str, Any]]):
@@ -468,27 +352,45 @@ class LibraryRepository:
                 async_dispatcher_send(self._hass, SIGNAL_LIBRARY_UPDATED, None)
 
     async def async_load(self) -> Library:
-        """Load the library or create the initial default profile."""
+        """Load the library or create its household and owner profiles."""
         async with self._lock:
             if self._closed or not self._healthy:
                 raise StorageError("CineTrack storage requires a reload")
             if self._library is not None:
                 return self._library
-            version, migrated = await self._hass.async_add_executor_job(
-                _check_file, self._store.path
-            )
-            if version is not None and version != _CURRENT_SCHEMA:
-                if migrated is None:
-                    raise StorageError("CineTrack storage migration is invalid")
-                await self._persist(migrated)
-                return migrated
             library = await self._read(self._store)
             if library is None:
-                library = Library(0, Profile(str(uuid4()), "Default"))
+                owner = await self._hass.auth.async_get_owner()
+                profiles = (
+                    (Profile(str(uuid4()), owner.name or "Owner", owner.id),)
+                    if owner is not None
+                    else ()
+                )
+                library = Library(
+                    0, Profile(str(uuid4()), "Household"), profiles=profiles
+                )
                 await self._persist(library)
             else:
                 self._library = library
             return library
+
+    async def async_profile_for_user(self, user_id: str, name: str) -> Profile:
+        """Resolve or create a personal profile under the repository lock."""
+        async with self._lock:
+            if self._closed or not self._healthy or self._library is None:
+                raise StorageError("CineTrack storage is not available; reload it")
+            for profile in self._library.profiles:
+                if profile.user_id == user_id:
+                    return profile
+            profile = Profile(str(uuid4()), name, user_id)
+            updated = replace(
+                self._library,
+                revision=self._library.revision + 1,
+                profiles=(*self._library.profiles, profile),
+            )
+            await self._persist(updated)
+            async_dispatcher_send(self._hass, SIGNAL_LIBRARY_UPDATED, updated)
+            return profile
 
     async def async_apply[T](
         self,
@@ -522,17 +424,17 @@ class LibraryRepository:
         async with self._lock:
             self._closed = True
 
-    async def async_set_profile_name(
+    async def async_set_household_name(
         self, name: str, *, expected_revision: int
     ) -> Library:
-        """Save a default-profile name using optimistic revision checking."""
+        """Save the household name using optimistic revision checking."""
         if not isinstance(name, str) or not name.strip():
             raise ValueError("Profile name must not be empty")
 
         def change(library: Library) -> tuple[Library, Library]:
             updated = replace(
                 library,
-                default_profile=Profile(library.default_profile.id, name.strip()),
+                household_profile=Profile(library.household_profile.id, name.strip()),
             )
             return updated, updated
 

@@ -6,11 +6,11 @@
 
 CineTrack is a community-built Home Assistant integration for keeping track of what you watch, what you want to watch, and where your favourite titles are available.
 
-Your personal library and viewing history are stored locally in Home Assistant. TMDB provides movie and TV information, while Jellyseerr can optionally be used to request media from your server.
+Your household library and personal viewing history are stored locally in Home Assistant. TMDB provides movie and TV information, while Jellyseerr can optionally be used to request media from your server.
 
 ## Features
 
-- **Your personal library** – Keep track of movies and TV shows in your collection.
+- **Household library** – Keep track of movies and TV shows in your shared collection.
 - **Watchlist** – Save titles you want to watch later.
 - **Viewing history** – Record multiple viewings and keep track of when you watched something.
 - **Ratings** – Give titles your own personal ratings.
@@ -150,6 +150,10 @@ Removing a title from your library or watchlist does not delete its viewing hist
 
 Record viewings whenever you watch a movie or TV show. CineTrack supports multiple viewing sessions for the same title.
 
+Viewing history, watched indicators, episode logs, TV progress and ratings belong
+to the signed-in Home Assistant account. The media catalog, library, watchlist
+and Jellyseerr requests are shared with the household.
+
 Your personal rating is stored separately from your viewing sessions. A viewing does not automatically create a separate rating for that particular session.
 
 For TV shows, you can record episode progress. Recording an individual episode does not automatically mark the entire show as watched.
@@ -248,13 +252,24 @@ media_type: movie
 
 The `limit` setting accepts values from 1 to 20. The `media_type` setting can be `all`, `movie` or `tv`.
 
-**Important:** CineTrack's personal-data actions and dashboard cards require an administrator user context. Non-administrator users cannot use these features. Do not rely on hiding a dashboard as an access-control mechanism.
+The recently watched card uses the signed-in user's history. Jellyseerr request
+creation, refresh and removal require an administrator. Home Assistant actions
+require an authenticated user context; user-less automation calls are rejected.
 
 Cards refresh when Home Assistant reconnects or when you use their Refresh button. They do not continuously refresh in the background.
 
 A continue-watching card is not currently available.
 
 ## Your data and privacy
+
+CineTrack's existing aggregate sensors report household statistics. Optional
+per-user sensors for non-system HA users are disabled by default: if enabled, their names and values
+may be visible to other users who can read Home Assistant entities. HA
+administrators can also access stored data and backups.
+
+The multi-user Store schema does not migrate earlier development data. Back up
+Home Assistant before upgrading; an older CineTrack Store must be reset before
+this version can start.
 
 CineTrack keeps your personal tracking data in Home Assistant. Your library, watchlist, viewing sessions, ratings and TV progress do not require TMDB or Jellyseerr to be online.
 
@@ -280,7 +295,7 @@ CineTrack does not automatically reset your library if it encounters corrupted o
 
 ### The sidebar or dashboard cards do not load
 
-- Make sure you are signed in as an administrator.
+- Make sure you are signed in to Home Assistant.
 - Check that the dashboard resource `/cinetrack_static/cinetrack-cards.js` has been added as a JavaScript module.
 - Refresh your browser after installing or updating CineTrack.
 - Custom dashboard resources are not loaded in Home Assistant safe mode.

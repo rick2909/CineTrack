@@ -43,9 +43,11 @@ def test_rejects_malformed_diary(contents):
         parse_diary(contents)
 
 
-async def test_preview_commit_preserves_ratings_and_dates_without_overwrite(hass):
+async def test_preview_commit_preserves_ratings_and_dates_without_overwrite(
+    hass, hass_owner_user
+):
     repo = LibraryRepository(hass)
-    profile = (await repo.async_load()).default_profile.id
+    profile = (await repo.async_load()).profiles[0].id
     tracking = TrackingService(repo)
     media = await tracking.async_create_media(
         MediaType.MOVIE, "Film, One", expected_revision=0
@@ -75,9 +77,11 @@ async def test_preview_commit_preserves_ratings_and_dates_without_overwrite(hass
         await commit(repo, profile, rows, {0: media.value.id}, ZONE, 2)
 
 
-async def test_create_new_movie_and_detect_duplicates_in_same_batch(hass):
+async def test_create_new_movie_and_detect_duplicates_in_same_batch(
+    hass, hass_owner_user
+):
     repo = LibraryRepository(hass)
-    profile = (await repo.async_load()).default_profile.id
+    profile = (await repo.async_load()).profiles[0].id
     rows = parse_diary(CSV)
     with pytest.raises(ValueError, match="already exists"):
         await commit(repo, profile, (rows[0], rows[0]), {0: "new", 1: "new"}, ZONE, 0)
@@ -97,9 +101,9 @@ async def test_create_new_movie_and_detect_duplicates_in_same_batch(hass):
         )
 
 
-async def test_existing_viewing_same_local_date_blocks_import(hass):
+async def test_existing_viewing_same_local_date_blocks_import(hass, hass_owner_user):
     repo = LibraryRepository(hass)
-    profile = (await repo.async_load()).default_profile.id
+    profile = (await repo.async_load()).profiles[0].id
     tracking = TrackingService(repo)
     media = await tracking.async_create_media(
         MediaType.MOVIE, "Film, One", expected_revision=0
@@ -118,9 +122,9 @@ async def test_existing_viewing_same_local_date_blocks_import(hass):
         await commit(repo, profile, rows, {0: media.value.id}, ZONE, 2)
 
 
-async def test_matching_uses_prior_year_and_exact_uri_as_hints(hass):
+async def test_matching_uses_prior_year_and_exact_uri_as_hints(hass, hass_owner_user):
     repo = LibraryRepository(hass)
-    profile = (await repo.async_load()).default_profile.id
+    profile = (await repo.async_load()).profiles[0].id
     tracking = TrackingService(repo)
     media = await tracking.async_create_media(
         MediaType.MOVIE, "Film, One", expected_revision=0

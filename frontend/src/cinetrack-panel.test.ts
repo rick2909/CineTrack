@@ -197,6 +197,73 @@ async function searchResult(panel: CineTrackPanel): Promise<CineTrackMediaTile> 
 }
 
 describe("CineTrack panel", () => {
+  it("clears personal history and reloads when the HA user changes", async () => {
+    const connection = {};
+    const makeUser = (id: string): Hass => ({
+      connected: true,
+      connection,
+      user: { id },
+      callWS: (async (message: Record<string, unknown>) => {
+        if (message.type === "cinetrack/v1/overview") {
+          return { ...overview, profile: { id, name: id }, role: "user" };
+        }
+        if (message.type === "cinetrack/v1/history/detailed") {
+          return { items: [{
+            media: { id, media_type: "movie", title: `${id} private title`, external_ids: [] },
+            viewing: { id, watched_at: "2025-01-01T12:00:00Z", season: null, episode: null },
+          }] };
+        }
+        return responseFor(message);
+      }) as Hass["callWS"],
+    });
+    const panel = await mount(makeUser("alice"));
+    expect(panel.shadowRoot?.querySelector<CineTrackMediaTile>(".rail cinetrack-media-tile")?.media?.title)
+      .toBe("alice private title");
+    panel.hass = makeUser("bob");
+    await panel.updateComplete;
+    await settled(panel);
+    expect(panel.shadowRoot?.querySelector<CineTrackMediaTile>(".rail cinetrack-media-tile")?.media?.title)
+      .toBe("bob private title");
+  });
+
+  it("ignores an earlier user's pending history mutation after an account switch", async () => {
+    let rejectRemove!: (reason: Error) => void;
+    const pending = new Promise((_, reject) => { rejectRemove = reject; });
+    const connection = {};
+    const makeUser = (id: string): Hass => ({
+      connected: true,
+      connection,
+      user: { id },
+      callWS: (async (message: Record<string, unknown>) => {
+        if (message.type === "cinetrack/v1/overview") {
+          return { ...overview, profile: { id, name: id }, role: "user" };
+        }
+        if (message.type === "cinetrack/v1/history/detailed") {
+          return { items: id === "alice" ? [{
+            media: { id, media_type: "movie", title: "Alice private title", external_ids: [] },
+            viewing: { id, watched_at: "2025-01-01T12:00:00Z", season: null, episode: null },
+            rating: null,
+          }] : [] };
+        }
+        if (message.type === "cinetrack/v1/viewing/remove") return pending;
+        return responseFor(message);
+      }) as Hass["callWS"],
+    });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const panel = await mount(makeUser("alice"));
+    click(panel, "History");
+    await settled(panel);
+    const row = panel.shadowRoot!.querySelector<CineTrackViewingRow>("cinetrack-viewing-row")!;
+    row.dispatchEvent(new CustomEvent("remove-viewing", { detail: { viewingId: "alice" } }));
+    panel.hass = makeUser("bob");
+    await panel.updateComplete;
+    await settled(panel);
+    rejectRemove(new Error("old session failed"));
+    await settled(panel);
+    expect(panel.shadowRoot?.textContent).not.toContain("Could not remove the viewing");
+    expect(panel.shadowRoot?.textContent).not.toContain("Alice private title");
+  });
+
   afterEach(() => {
     document.body.replaceChildren();
     vi.restoreAllMocks();

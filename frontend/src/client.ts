@@ -1,6 +1,7 @@
 export interface Hass {
   connected: boolean;
   connection: object;
+  user?: { id: string };
   language?: string;
   locale?: {
     language: string;
@@ -42,6 +43,7 @@ export interface MediaCard {
 
 export interface Overview {
   profile: { id: string; name: string };
+  role: "admin" | "user";
   revision: number;
   counts: { library: number; watchlist: number; watched: number; viewings: number };
 }

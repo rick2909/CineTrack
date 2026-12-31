@@ -227,6 +227,8 @@ export class CineTrackPanel extends LitElement {
   private availabilityServerCheckIds = new Map<string, number>();
   private connection?: Hass["connection"];
   private connected?: boolean;
+  private sessionGeneration = 0;
+  private userId?: string;
   private metadataLanguage?: string;
   private entryId?: string;
   private profileId?: string;
@@ -400,20 +402,38 @@ export class CineTrackPanel extends LitElement {
     const connection = this.hass?.connection;
     const connected = this.hass?.connected;
     const entryId = this.panel?.config?.config_entry_id;
+    const userId = this.hass?.user?.id;
     const metadataLanguage = this.hass?.language;
     const languageChanged = this.metadataLanguage !== metadataLanguage;
     this.metadataLanguage = metadataLanguage;
     if (
       connection !== this.connection ||
       connected !== this.connected ||
+      userId !== this.userId ||
       entryId !== this.entryId
     ) {
+      this.sessionGeneration++;
+      this.requestId++;
+      this.detailRequestId++;
+      this.availabilityRequestId++;
+      this.overview = undefined;
+      this.profileId = undefined;
+      this.history = [];
+      this.suggestions = [];
+      this.selected = undefined;
+      this.localDetails = undefined;
+      this.quickLogMedia = undefined;
+      this.quickLogMessage = "";
+      this.notice = "";
+      this.busy = false;
+      this.historyBusy = false;
       this.cancelPendingSearch();
       this.requestCheckGeneration++;
       this.requestChecks = {};
       this.jellyseerrUnconfigured = false;
       this.connection = connection;
       this.connected = connected;
+      this.userId = userId;
       this.entryId = entryId;
       void this.loadWorkspace().then(() => {
         if (this.state === "ready" && this.section === "discover" && this.discoverQuery.trim()) {
@@ -435,6 +455,9 @@ export class CineTrackPanel extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.sessionGeneration++;
+    this.busy = false;
+    this.historyBusy = false;
     this.requestId++;
     this.availabilityRequestId++;
     this.detailRequestId++;
@@ -531,6 +554,7 @@ export class CineTrackPanel extends LitElement {
   private async loadSuggestions(
     hass: Hass, entryId: string, history: ViewingHistoryItem[],
   ): Promise<void> {
+    const requestId = this.requestId;
     const latest = history?.[0]?.media;
     const tmdb = latest?.external_ids.find((id) => id.namespace === "tmdb");
     if (!latest || !tmdb) {
@@ -539,11 +563,12 @@ export class CineTrackPanel extends LitElement {
     }
     try {
       const details = await getMetadata(hass, entryId, latest.media_type, tmdb.value);
-      if (this.section === "overview" && this.isConnected && hass.language === this.hass?.language) {
+      if (requestId === this.requestId && this.section === "overview" && this.isConnected &&
+        hass.language === this.hass?.language) {
         this.suggestions = details.recommendations;
       }
     } catch {
-      if (hass.language === this.hass?.language) this.suggestions = [];
+      if (requestId === this.requestId && hass.language === this.hass?.language) this.suggestions = [];
     }
   }
 
@@ -1038,6 +1063,7 @@ export class CineTrackPanel extends LitElement {
       this.notice = localize(this.hass, "Home Assistant is disconnected. Reconnect and try again.");
       return;
     }
+    const generation = this.sessionGeneration;
     this.busy = true;
     this.notice = "";
     let requestAttempted = false;
@@ -1049,6 +1075,7 @@ export class CineTrackPanel extends LitElement {
       if (action === "request") {
         if (!media.external_id) throw new Error("Missing TMDB reference");
         const status = await getJellyseerrStatus(hass, entryId, profileId, media.media_type, media.external_id);
+        if (generation !== this.sessionGeneration) return;
         if (!status.configured) {
           this.notice = localize(this.hass, "Jellyseerr is not configured. Configure it in CineTrack options to request titles.");
           return;
@@ -1065,15 +1092,18 @@ export class CineTrackPanel extends LitElement {
       } else {
         target = await this.resolveLocalMedia(hass, entryId, profileId, media);
       }
+      if (generation !== this.sessionGeneration) return;
       if (action === "watchlist") {
         await mutate(hass, existing ? "collection/remove" : "watchlist/add", entryId, profileId, target.revision, {
           media_id: target.mediaId, ...(existing ? { kind: "watchlist" } : {}),
         });
+        if (generation !== this.sessionGeneration) return;
         this.notice = localizeFormat(this.hass, existing ? "{title} was removed from your watchlist." : "{title} is on your watchlist.", { title: media.title });
         shouldCelebrate = true;
       } else {
         requestAttempted = true;
         const result = await createRequest(hass, entryId, profileId, target.revision, target.mediaId);
+        if (generation !== this.sessionGeneration) return;
         const status = result.value?.status ?? "unknown";
         this.notice = status === "unknown"
           ? localize(this.hass, "The request outcome is unknown. Check Requests and refresh its status before trying again.")
@@ -1083,15 +1113,17 @@ export class CineTrackPanel extends LitElement {
       this.requestCheckGeneration++;
       this.requestChecks = {};
       await this.loadWorkspace(true);
+      if (generation !== this.sessionGeneration) return;
       if (shouldCelebrate) this.celebrateQuickAction(media, action);
     } catch {
+      if (generation !== this.sessionGeneration) return;
       this.notice = localize(this.hass, action === "request"
         ? requestAttempted
           ? "Could not confirm the Jellyseerr request. Check Requests and refresh its status before retrying."
           : "Jellyseerr could not be reached or the title could not be prepared. No request was submitted."
         : "Could not update your watchlist. Refresh and try again.");
     } finally {
-      this.busy = false;
+      if (generation === this.sessionGeneration) this.busy = false;
     }
   }
 
@@ -1101,6 +1133,7 @@ export class CineTrackPanel extends LitElement {
     const entryId = this.panel?.config?.config_entry_id;
     const profileId = this.profileId;
     if (!media || !hass || !entryId || !profileId || this.busy) return;
+    const generation = this.sessionGeneration;
     const detail = (event as CustomEvent<{
       watchedAt: string; rating?: number; season?: number; episode?: number;
     }>).detail;
@@ -1110,13 +1143,16 @@ export class CineTrackPanel extends LitElement {
     let saved = false;
     try {
       const target = await this.resolveLocalMedia(hass, entryId, profileId, media);
+      if (generation !== this.sessionGeneration) return;
       const local = await getLocalDetails(hass, entryId, profileId, target.mediaId);
+      if (generation !== this.sessionGeneration) return;
       attempted = true;
       const viewing = await mutate(hass, "viewing/record", entryId, profileId, local.revision, {
         media_id: target.mediaId,
         watched_at: detail.watchedAt,
         ...(detail.season !== undefined ? { season: detail.season, episode: detail.episode } : {}),
       });
+      if (generation !== this.sessionGeneration) return;
       saved = true;
       this.quickLogResult = "saved";
       this.quickLogMessage = localize(this.hass, "Viewing saved in CineTrack.");
@@ -1124,10 +1160,12 @@ export class CineTrackPanel extends LitElement {
         await mutate(hass, local.rating ? "rating/update" : "rating/set", entryId, profileId, viewing.revision, {
           media_id: target.mediaId, value: detail.rating,
         });
+        if (generation !== this.sessionGeneration) return;
         this.quickLogMessage = localize(this.hass, "Viewing and personal rating saved in CineTrack.");
       }
       await this.loadWorkspace();
     } catch {
+      if (generation !== this.sessionGeneration) return;
       if (saved) {
         this.quickLogMessage = localize(this.hass, "The viewing was saved, but the rating could not be confirmed. Check your personal rating before changing it again.");
         await this.loadWorkspace();
@@ -1138,13 +1176,14 @@ export class CineTrackPanel extends LitElement {
         this.quickLogMessage = localize(this.hass, "Could not prepare this title for logging. Check the connection and try again.");
       }
     } finally {
-      this.busy = false;
+      if (generation === this.sessionGeneration) this.busy = false;
     }
   }
 
   private async handleTrackingAction(event: Event): Promise<void> {
     const detail = (event as CustomEvent<Record<string, unknown>>).detail;
     if (!detail || !this.selected || this.busy) return;
+    const generation = this.sessionGeneration;
     if (detail.action === "availability-refresh") {
       await this.refreshSelectedAvailability();
       return;
@@ -1157,16 +1196,20 @@ export class CineTrackPanel extends LitElement {
       this.busy = true;
       try {
         const result = await refreshRequest(hass, entryId, this.profileId, requestId);
+        if (generation !== this.sessionGeneration) return;
         const message = localize(this.hass, result.removed
           ? "The deleted Jellyseerr request was removed from CineTrack."
           : "Jellyseerr request status refreshed.");
         await this.loadWorkspace();
+        if (generation !== this.sessionGeneration) return;
         if (this.selected) await this.openMedia(this.selected);
+        if (generation !== this.sessionGeneration) return;
         this.notice = message;
       } catch {
+        if (generation !== this.sessionGeneration) return;
         this.notice = localize(this.hass, "Could not confirm the request status. Do not retry until Jellyseerr has been checked.");
       } finally {
-        this.busy = false;
+        if (generation === this.sessionGeneration) this.busy = false;
       }
       return;
     }
@@ -1193,6 +1236,7 @@ export class CineTrackPanel extends LitElement {
       if (detail.action === "collection") {
         const kind = detail.kind as CollectionKind;
         const target = await this.ensureLocalMedia(hass, entryId, profileId);
+        if (generation !== this.sessionGeneration) return;
         if (detail.present === true) {
           await mutate(
             hass, `${kind}/add`, entryId, profileId, target.revision,
@@ -1206,9 +1250,11 @@ export class CineTrackPanel extends LitElement {
         }
       } else if (detail.action === "request") {
         const target = await this.ensureLocalMedia(hass, entryId, profileId);
+        if (generation !== this.sessionGeneration) return;
         const result = await createRequest(
           hass, entryId, profileId, target.revision, target.mediaId,
         );
+        if (generation !== this.sessionGeneration) return;
         const status = result.value?.status ?? "unknown";
         this.notice = status === "unknown"
           ? localize(this.hass, "The request outcome is unknown. Refresh its status before trying again.")
@@ -1231,6 +1277,7 @@ export class CineTrackPanel extends LitElement {
         }
       } else if (detail.action === "record-viewing") {
         const target = await this.ensureLocalMedia(hass, entryId, profileId);
+        if (generation !== this.sessionGeneration) return;
         await mutate(
           hass, "viewing/record", entryId, profileId, target.revision,
           {
@@ -1261,17 +1308,20 @@ export class CineTrackPanel extends LitElement {
           { viewing_id: detail.viewingId },
         );
       }
+      if (generation !== this.sessionGeneration) return;
       this.notice = localize(this.hass, detail.action === "record-viewing" && this.selected?.media_type === "movie"
         ? "Viewing saved in CineTrack. To log it on Letterboxd, use the Letterboxd link and complete the entry there."
         : "Your changes have been saved.");
       await this.loadWorkspace();
+      if (generation !== this.sessionGeneration) return;
       if (this.selected) await this.openMedia(this.selected);
     } catch {
+      if (generation !== this.sessionGeneration) return;
       this.notice = localize(this.hass, detail.action === "request"
         ? "Could not confirm the Jellyseerr request. Refresh request status before retrying."
         : "Could not save your change. Your data may have changed; refresh and try again.");
     } finally {
-      this.busy = false;
+      if (generation === this.sessionGeneration) this.busy = false;
     }
   }
 
@@ -1448,6 +1498,7 @@ export class CineTrackPanel extends LitElement {
     const hass = this.hass;
     const entryId = this.panel?.config?.config_entry_id;
     if (!hass || !entryId || this.historyBusy) return;
+    const generation = this.sessionGeneration;
     this.historyBusy = true;
     this.notice = "";
     try {
@@ -1455,12 +1506,14 @@ export class CineTrackPanel extends LitElement {
         hass, "viewing/remove", entryId, this.profileId, this.overview.revision,
         { viewing_id: detail.viewingId },
       );
+      if (generation !== this.sessionGeneration) return;
       this.notice = localize(this.hass, "Viewing session removed.");
       await this.loadWorkspace();
     } catch {
+      if (generation !== this.sessionGeneration) return;
       this.notice = localize(this.hass, "Could not remove the viewing. Refresh and try again.");
     } finally {
-      this.historyBusy = false;
+      if (generation === this.sessionGeneration) this.historyBusy = false;
     }
   }
 
@@ -1470,6 +1523,7 @@ export class CineTrackPanel extends LitElement {
     const hass = this.hass;
     const entryId = this.panel?.config?.config_entry_id;
     if (!hass || !entryId || this.historyBusy) return;
+    const generation = this.sessionGeneration;
     this.historyBusy = true;
     this.notice = "";
     try {
@@ -1477,12 +1531,14 @@ export class CineTrackPanel extends LitElement {
         hass, "viewing/update", entryId, this.profileId, this.overview.revision,
         { viewing_id: detail.viewingId, watched_at: detail.watchedAt },
       );
+      if (generation !== this.sessionGeneration) return;
       this.notice = localize(this.hass, "Viewing session updated.");
       await this.loadWorkspace();
     } catch {
+      if (generation !== this.sessionGeneration) return;
       this.notice = localize(this.hass, "Could not update the viewing. Refresh and try again.");
     } finally {
-      this.historyBusy = false;
+      if (generation === this.sessionGeneration) this.historyBusy = false;
     }
   }
 

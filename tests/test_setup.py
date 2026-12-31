@@ -62,7 +62,7 @@ async def test_data_survives_removal_and_reinstallation(
     entry = MockConfigEntry(domain=DOMAIN, data={CONF_TMDB_API_KEY: "first-key"})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    saved = await entry.runtime_data.async_set_profile_name(
+    saved = await entry.runtime_data.async_set_household_name(
         "Household", expected_revision=0
     )
     assert await hass.config_entries.async_unload(entry.entry_id)
