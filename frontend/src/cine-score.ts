@@ -29,7 +29,7 @@ export class CineTrackCineScore extends LitElement {
   }
 
   static styles = css`
-    :host { display: block; min-width: 0; max-width: 440px; }
+    :host { display: block; min-width: 0; }
     .heading { color: var(--secondary-text-color); font-size: .82rem; }
     .score { display: flex; align-items: baseline; gap: 6px; margin-top: 8px; line-height: 1; }
     .number { font-size: clamp(2.6rem, 8vw, 3.5rem); font-weight: 700; letter-spacing: -.05em; }
