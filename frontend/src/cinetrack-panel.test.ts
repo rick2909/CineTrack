@@ -1703,7 +1703,9 @@ describe("CineTrack panel", () => {
     )).toBe(false);
     detail = panel.shadowRoot!.querySelector<CineTrackMediaDetail>("cinetrack-media-detail")!;
     await detail.updateComplete;
-    expect(detail.shadowRoot?.textContent).toContain("Not in your library");
+    expect(detail.shadowRoot?.textContent).toContain("My personal rating");
+    expect(detail.shadowRoot?.textContent).not.toContain("Not in your library");
+    expect(detail.shadowRoot?.textContent).not.toContain("Not on your watchlist");
     expect(detail.shadowRoot?.textContent).toContain("Viewing history");
     expect(detail.shadowRoot?.textContent).not.toContain("No viewings recorded.");
   });

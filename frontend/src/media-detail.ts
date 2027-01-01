@@ -376,10 +376,8 @@ export class CineTrackMediaDetail extends LitElement {
           <p class="muted small">${t("Streaming availability data provided by")} <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>. ${t("Regional listings can be incomplete or change over time.")}</p>
         </section>
         <section>
-          <h2>${t("Your tracking")}</h2>
-          ${!mediaId ? html`<p class="muted">${t("Record a viewing or add this title to your library or watchlist to start tracking it.")}</p>` : nothing}
+          <h2>${t("My personal rating")}</h2>
           ${mediaId ? html`
-            <p class="muted">${t(this.local?.in_library ? "In your library" : "Not in your library")} · ${t(this.local?.in_watchlist ? "On your watchlist" : "Not on your watchlist")}</p>
             <form @submit=${this.setRating}>
               <cinetrack-cine-score .hass=${this.hass} .value=${this.ratingDraft} ?disabled=${this.busy}
                 @rating-change=${(event: CustomEvent<{ value: number | null }>) => { this.ratingDraft = event.detail.value; }}></cinetrack-cine-score>
