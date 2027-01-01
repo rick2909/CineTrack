@@ -3590,7 +3590,7 @@ k(Me, "properties", {
       .nav-button:hover { background: var(--secondary-background-color, var(--card-background-color)); color: var(--primary-text-color); }
       .nav-button[aria-current="page"] { color: var(--primary-color); background: var(--secondary-background-color, var(--card-background-color)); font-weight: 600; }
       ha-icon { --mdc-icon-size: 21px; flex: none; }
-      main { width: 100%; max-width: 1220px; min-width: 0; padding: 36px clamp(20px, 4vw, 56px) 64px; }
+      main { width: 100%; max-width: 1220px; min-width: 0; margin-inline: auto; padding: 36px clamp(20px, 4vw, 56px) 64px; }
       .heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
       h1 { margin: 0; font-family: var(--ha-font-family-heading, var(--paper-font-headline_-_font-family, inherit)); font-size: var(--ha-font-size-2xl, 1.7rem); font-weight: var(--ha-font-weight-heading, 700); line-height: var(--ha-line-height-condensed, 1.2); }
       h2 { margin: 0; font-size: 1.12rem; }

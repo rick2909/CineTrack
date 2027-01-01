@@ -2058,7 +2058,7 @@ describe("CineTrack panel", () => {
     expect(handler.mock.calls[0][0].composed).toBe(true);
   });
 
-  it("keeps wide navigation anchored and Discover labels unwrapped", () => {
+  it("keeps wide navigation anchored, centers main content, and leaves Discover labels unwrapped", () => {
     const rules = CineTrackPanel.styles[1].cssText.split("}");
     const layout = rules.find((rule) => rule.trimStart().startsWith(".layout {"));
     const main = rules.find((rule) => rule.trimStart().startsWith("main {"));
@@ -2067,6 +2067,7 @@ describe("CineTrack panel", () => {
     expect(layout).not.toContain("max-width");
     expect(layout).not.toContain("margin: auto");
     expect(main).toContain("max-width: 1220px");
+    expect(main).toContain("margin-inline: auto");
     expect(mediaButton).toContain("white-space: nowrap");
   });
 
