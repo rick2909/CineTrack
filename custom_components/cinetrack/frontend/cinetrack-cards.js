@@ -25,14 +25,14 @@ let we = class {
     return this.cssText;
   }
 };
-const xe = (n) => new we(typeof n == "string" ? n : n + "", void 0, ne), Ce = (n, ...e) => {
+const Le = (n) => new we(typeof n == "string" ? n : n + "", void 0, ne), Ce = (n, ...e) => {
   const t = n.length === 1 ? n[0] : e.reduce((i, r, a) => i + ((o) => {
     if (o._$cssResult$ === !0) return o.cssText;
     if (typeof o == "number") return o;
     throw Error("Value passed to 'css' function must be a 'css' function result: " + o + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
   })(r) + n[a + 1], n[0]);
   return new we(t, n, ne);
-}, Le = (n, e) => {
+}, xe = (n, e) => {
   if (ie) n.adoptedStyleSheets = e.map((t) => t instanceof CSSStyleSheet ? t : t.styleSheet);
   else for (const t of e) {
     const i = document.createElement("style"), r = W.litNonce;
@@ -41,7 +41,7 @@ const xe = (n) => new we(typeof n == "string" ? n : n + "", void 0, ne), Ce = (n
 }, le = ie ? (n) => n : (n) => n instanceof CSSStyleSheet ? ((e) => {
   let t = "";
   for (const i of e.cssRules) t += i.cssText;
-  return xe(t);
+  return Le(t);
 })(n) : n;
 /**
  * @license
@@ -162,7 +162,7 @@ let R = class extends HTMLElement {
   }
   createRenderRoot() {
     const e = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
-    return Le(e, this.constructor.elementStyles), e;
+    return xe(e, this.constructor.elementStyles), e;
   }
   connectedCallback() {
     var e;
@@ -343,12 +343,12 @@ class O {
     return i.innerHTML = e, i;
   }
 }
-function x(n, e, t = n, i) {
+function L(n, e, t = n, i) {
   var o, l;
   if (e === P) return e;
   let r = i !== void 0 ? (o = t._$Co) == null ? void 0 : o[i] : t._$Cl;
   const a = N(e) ? void 0 : e._$litDirective$;
-  return (r == null ? void 0 : r.constructor) !== a && ((l = r == null ? void 0 : r._$AO) == null || l.call(r, !1), a === void 0 ? r = void 0 : (r = new a(n), r._$AT(n, t, i)), i !== void 0 ? (t._$Co ?? (t._$Co = []))[i] = r : t._$Cl = r), r !== void 0 && (e = x(n, r._$AS(n, e.values), r, i)), e;
+  return (r == null ? void 0 : r.constructor) !== a && ((l = r == null ? void 0 : r._$AO) == null || l.call(r, !1), a === void 0 ? r = void 0 : (r = new a(n), r._$AT(n, t, i)), i !== void 0 ? (t._$Co ?? (t._$Co = []))[i] = r : t._$Cl = r), r !== void 0 && (e = L(n, r._$AS(n, e.values), r, i)), e;
 }
 class Ue {
   constructor(e, t) {
@@ -398,7 +398,7 @@ class H {
     return this._$AB;
   }
   _$AI(e, t = this) {
-    e = x(this, e, t), N(e) ? e === u || e == null || e === "" ? (this._$AH !== u && this._$AR(), this._$AH = u) : e !== this._$AH && e !== P && this._(e) : e._$litType$ !== void 0 ? this.$(e) : e.nodeType !== void 0 ? this.T(e) : Ie(e) ? this.k(e) : this._(e);
+    e = L(this, e, t), N(e) ? e === u || e == null || e === "" ? (this._$AH !== u && this._$AR(), this._$AH = u) : e !== this._$AH && e !== P && this._(e) : e._$litType$ !== void 0 ? this.$(e) : e.nodeType !== void 0 ? this.T(e) : Ie(e) ? this.k(e) : this._(e);
   }
   O(e) {
     return this._$AA.parentNode.insertBefore(e, this._$AB);
@@ -454,11 +454,11 @@ class Y {
   _$AI(e, t = this, i, r) {
     const a = this.strings;
     let o = !1;
-    if (a === void 0) e = x(this, e, t, 0), o = !N(e) || e !== this._$AH && e !== P, o && (this._$AH = e);
+    if (a === void 0) e = L(this, e, t, 0), o = !N(e) || e !== this._$AH && e !== P, o && (this._$AH = e);
     else {
       const l = e;
       let s, c;
-      for (e = a[0], s = 0; s < a.length - 1; s++) c = x(this, l[i + s], t, s), c === P && (c = this._$AH[s]), o || (o = !N(c) || c !== this._$AH[s]), c === u ? e = u : e !== u && (e += (c ?? "") + a[s + 1]), this._$AH[s] = c;
+      for (e = a[0], s = 0; s < a.length - 1; s++) c = L(this, l[i + s], t, s), c === P && (c = this._$AH[s]), o || (o = !N(c) || c !== this._$AH[s]), c === u ? e = u : e !== u && (e += (c ?? "") + a[s + 1]), this._$AH[s] = c;
     }
     o && !r && this.j(e);
   }
@@ -487,7 +487,7 @@ class Ke extends Y {
     super(e, t, i, r, a), this.type = 5;
   }
   _$AI(e, t = this) {
-    if ((e = x(this, e, t, 0) ?? u) === P) return;
+    if ((e = L(this, e, t, 0) ?? u) === P) return;
     const i = this._$AH, r = e === u && i !== u || e.capture !== i.capture || e.once !== i.once || e.passive !== i.passive, a = e !== u && (i === u || r);
     r && this.element.removeEventListener(this.name, this, i), a && this.element.addEventListener(this.name, this, e), this._$AH = e;
   }
@@ -504,7 +504,7 @@ class Fe {
     return this._$AM._$AU;
   }
   _$AI(e) {
-    x(this, e);
+    L(this, e);
   }
 }
 const F = V.litHtmlPolyfillSupport;
@@ -554,7 +554,7 @@ D._$litElement$ = !0, D.finalized = !0, (fe = j.litElementHydrateSupport) == nul
 const Z = j.litElementPolyfillSupport;
 Z == null || Z({ LitElement: D });
 (j.litElementVersions ?? (j.litElementVersions = [])).push("4.2.2");
-const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", nt = "Excellent", rt = "Masterpiece", at = "Overview", ot = "Discover", st = "Watchlist", lt = "History", dt = "Requests", ct = "Settings", ht = "Title", ut = "Movies", gt = "Library", vt = "Movie", mt = "Refresh", bt = "Watched", pt = "Unwatched", yt = "Unstarted", kt = "Type", ft = "All", wt = "Sort", Ct = "Search", Tt = "Previous", $t = "Next", At = "Page", jt = "of", _t = "Releases", St = "Save", Rt = "Cancel", Dt = "Season", Mt = "Episode", Pt = "Logged", xt = "Log", Lt = "Done", Jt = "Skip", qt = "Free", Vt = "Rent", Bt = "Buy", Et = "Declined", Nt = "Available", Ot = "Failed", Ht = "Unknown", It = "Region", zt = "stars", Wt = "Remove", Ut = "Cast", Yt = "Crew", Gt = "Recommended", Kt = "Request", Ft = "Created", Zt = "Availability", Qt = "pending", Xt = "approved", ei = "declined", ti = "available", ii = "failed", ni = "unknown", ri = "library", ai = "watchlist", Se = {
+const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", nt = "Excellent", rt = "Masterpiece", at = "Overview", ot = "Discover", st = "Watchlist", lt = "History", dt = "Requests", ct = "Settings", ht = "Title", ut = "Movies", gt = "Library", vt = "Movie", mt = "Refresh", bt = "Watched", pt = "Unwatched", yt = "Unstarted", kt = "Type", ft = "All", wt = "Sort", Ct = "Search", Tt = "Previous", $t = "Next", At = "Page", jt = "of", _t = "Releases", St = "Save", Rt = "Cancel", Dt = "Season", Mt = "Episode", Pt = "Logged", Lt = "Log", xt = "Done", Jt = "Skip", qt = "Free", Vt = "Rent", Bt = "Buy", Et = "Declined", Nt = "Available", Ot = "Failed", Ht = "Unknown", It = "Region", zt = "stars", Wt = "Remove", Ut = "Cast", Yt = "Crew", Gt = "Recommended", Kt = "Request", Ft = "Created", Zt = "Availability", Qt = "pending", Xt = "approved", ei = "declined", ti = "available", ii = "failed", ni = "unknown", ri = "library", ai = "watchlist", Se = {
   "Not rated": "Not rated",
   Terrible: Qe,
   "Very Poor": "Very Poor",
@@ -686,7 +686,7 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "Edit viewing of": "Edit viewing of",
   "Remove viewing of": "Remove viewing of",
   "Enter both season and episode, or leave both blank.": "Enter both season and episode, or leave both blank.",
-  Log: xt,
+  Log: Lt,
   "Viewing saved": "Viewing saved",
   "Viewing not confirmed": "Viewing not confirmed",
   "Personal rating for this title": "Personal rating for this title",
@@ -697,7 +697,7 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "Save viewing": "Save viewing",
   "Would you also like to log this on Letterboxd? Open it and complete the diary entry there; CineTrack cannot post it for you.": "Would you also like to log this on Letterboxd? Open it and complete the diary entry there; CineTrack cannot post it for you.",
   "Open Letterboxd ↗": "Open Letterboxd ↗",
-  Done: Lt,
+  Done: xt,
   "The file must be at most 1 MB.": "The file must be at most 1 MB.",
   "Could not read the diary CSV. Check the format, dates, ratings and 500-row limit.": "Could not read the diary CSV. Check the format, dates, ratings and 500-row limit.",
   "Choose at least one entry to import.": "Choose at least one entry to import.",
@@ -770,7 +770,7 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "Streaming availability data provided by": "Streaming availability data provided by",
   "Regional listings can be incomplete or change over time.": "Regional listings can be incomplete or change over time.",
   "Your tracking": "Your tracking",
-  "Add this title to your CineTrack library to start tracking it.": "Add this title to your CineTrack library to start tracking it.",
+  "Record a viewing or add this title to your library or watchlist to start tracking it.": "Record a viewing or add this title to your library or watchlist to start tracking it.",
   "Not in your library": "Not in your library",
   "Not on your watchlist": "Not on your watchlist",
   "not rated": "not rated",
@@ -912,7 +912,7 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   watchlist: ai,
   "Checked {checked} of {total} titles. Results may be incomplete. Streaming data provided by JustWatch via TMDB.": "Checked {checked} of {total} titles. Results may be incomplete. Streaming data provided by JustWatch via TMDB.",
   "Checked {checked} of {total} titles; {failures} checks failed or expired. Results may be incomplete. Streaming data provided by JustWatch via TMDB.": "Checked {checked} of {total} titles; {failures} checks failed or expired. Results may be incomplete. Streaming data provided by JustWatch via TMDB."
-}, oi = "Verschrikkelijk", si = "Slecht", li = "Gemiddeld", di = "Goed", ci = "Erg goed", hi = "Uitstekend", ui = "Meesterwerk", gi = "Overzicht", vi = "Ontdekken", mi = "Kijklijst", bi = "Geschiedenis", pi = "Aanvragen", yi = "Instellingen", ki = "Titel", fi = "Films", wi = "Bibliotheek", Ci = "Film", Ti = "Vernieuwen", $i = "Bekeken", Ai = "Niet bekeken", ji = "Niet begonnen", _i = "Type", Si = "Alles", Ri = "Sorteren", Di = "Zoeken", Mi = "Vorige", Pi = "Volgende", xi = "Pagina", Li = "van", Ji = "Verschijnt op", qi = "Opslaan", Vi = "Annuleren", Bi = "Seizoen", Ei = "Aflevering", Ni = "Vastgelegd", Oi = "Vastleggen:", Hi = "Klaar", Ii = "Overslaan", zi = "Gratis", Wi = "Huren", Ui = "Kopen", Yi = "Afgewezen", Gi = "Beschikbaar", Ki = "Mislukt", Fi = "Onbekend", Zi = "Regio", Qi = "sterren", Xi = "Verwijderen", en = "Cast", tn = "Crew", nn = "Aanbevolen", rn = "Aanvraag", an = "Aangemaakt", on = "Beschikbaarheid", sn = "wacht op goedkeuring", ln = "goedgekeurd, nog niet beschikbaar", dn = "afgewezen", cn = "beschikbaar", hn = "mislukt", un = "onbekend", gn = "bibliotheek", vn = "kijklijst", mn = {
+}, oi = "Verschrikkelijk", si = "Slecht", li = "Gemiddeld", di = "Goed", ci = "Erg goed", hi = "Uitstekend", ui = "Meesterwerk", gi = "Overzicht", vi = "Ontdekken", mi = "Kijklijst", bi = "Geschiedenis", pi = "Aanvragen", yi = "Instellingen", ki = "Titel", fi = "Films", wi = "Bibliotheek", Ci = "Film", Ti = "Vernieuwen", $i = "Bekeken", Ai = "Niet bekeken", ji = "Niet begonnen", _i = "Type", Si = "Alles", Ri = "Sorteren", Di = "Zoeken", Mi = "Vorige", Pi = "Volgende", Li = "Pagina", xi = "van", Ji = "Verschijnt op", qi = "Opslaan", Vi = "Annuleren", Bi = "Seizoen", Ei = "Aflevering", Ni = "Vastgelegd", Oi = "Vastleggen:", Hi = "Klaar", Ii = "Overslaan", zi = "Gratis", Wi = "Huren", Ui = "Kopen", Yi = "Afgewezen", Gi = "Beschikbaar", Ki = "Mislukt", Fi = "Onbekend", Zi = "Regio", Qi = "sterren", Xi = "Verwijderen", en = "Cast", tn = "Crew", nn = "Aanbevolen", rn = "Aanvraag", an = "Aangemaakt", on = "Beschikbaarheid", sn = "wacht op goedkeuring", ln = "goedgekeurd, nog niet beschikbaar", dn = "afgewezen", cn = "beschikbaar", hn = "mislukt", un = "onbekend", gn = "bibliotheek", vn = "kijklijst", mn = {
   "Not rated": "Niet beoordeeld",
   Terrible: oi,
   "Very Poor": "Zeer slecht",
@@ -1013,8 +1013,8 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "Recommended TV shows": "Aanbevolen series",
   Previous: Mi,
   Next: Pi,
-  Page: xi,
-  of: Li,
+  Page: Li,
+  of: xi,
   "No results found. Try another title.": "Geen resultaten gevonden. Probeer een andere titel.",
   "No recommendations available. Try again later.": "Geen aanbevelingen beschikbaar. Probeer het later opnieuw.",
   "Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.": "Zoek in TMDB naar een film of serie. Je lokale bibliotheek wordt pas gewijzigd wanneer je een actie bij een titel kiest.",
@@ -1128,7 +1128,7 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "Streaming availability data provided by": "Streaminggegevens aangeboden door",
   "Regional listings can be incomplete or change over time.": "Regionale gegevens kunnen onvolledig zijn of veranderen.",
   "Your tracking": "Jouw gegevens",
-  "Add this title to your CineTrack library to start tracking it.": "Voeg deze titel toe aan je CineTrack-bibliotheek om deze bij te houden.",
+  "Record a viewing or add this title to your library or watchlist to start tracking it.": "Leg een kijkbeurt vast of voeg deze titel toe aan je bibliotheek of kijklijst om deze bij te houden.",
   "Not in your library": "Niet in je bibliotheek",
   "Not on your watchlist": "Niet op je kijklijst",
   "not rated": "niet beoordeeld",
@@ -1348,7 +1348,7 @@ function An(n, e) {
         const m = p[0] === "Y" ? "year" : p[0] === "M" ? "month" : p[0] === "D" ? "day" : void 0;
         if (!m) return p;
         const w = p === "YY" || p === "MM" || p === "DD" ? "2-digit" : "numeric";
-        return new Intl.DateTimeFormat(i, { [m]: w, timeZone: a }).formatToParts(o).find((L) => L.type === m).value;
+        return new Intl.DateTimeFormat(i, { [m]: w, timeZone: a }).formatToParts(o).find((x) => x.type === m).value;
       }).join("");
   }
   let s = l.format(o);
@@ -1521,11 +1521,11 @@ class te extends D {
             const d = v[Math.floor(Math.random() * v.length)];
             g = d ? [{ key: d.id, title: d.title, subtitle: "", subtitleKey: d.media_type === "tv" ? "TV show" : "Movie" }] : [];
           } else {
-            const p = v.filter((w) => w.external_ids.some((L) => L.namespace === "tmdb")).slice(0, 40);
+            const p = v.filter((w) => w.external_ids.some((x) => x.namespace === "tmdb")).slice(0, 40);
             let m = 0;
             for (let w = 0; w < p.length; w += 4) {
               if (t !== this.generation || !this.isConnected) return;
-              const L = await Promise.all(p.slice(w, w + 4).map(async (S) => {
+              const x = await Promise.all(p.slice(w, w + 4).map(async (S) => {
                 const De = S.external_ids.find((I) => I.namespace === "tmdb");
                 try {
                   const I = await $n(i, l, S.media_type, De.value);
@@ -1537,7 +1537,7 @@ class te extends D {
                   return m++, null;
                 }
               }));
-              g.push(...L.filter((S) => S !== null));
+              g.push(...x.filter((S) => S !== null));
             }
             b = { checked: p.length, total: v.length, failures: m };
           }

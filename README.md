@@ -148,7 +148,7 @@ Removing a title from your library or watchlist does not delete its viewing hist
 
 ### Viewing history and ratings
 
-Record viewings whenever you watch a movie or TV show. CineTrack supports multiple viewing sessions for the same title.
+Record viewings whenever you watch a movie or TV show, including titles found through recommendations. You do not need to add a title to your library or watchlist first, and recording a viewing does not add it to either list. CineTrack supports multiple viewing sessions for the same title.
 
 Displayed dates and times follow your Home Assistant language, date format, time format and time-zone preferences. Date and time entry controls use your browser's local settings and time zone.
 

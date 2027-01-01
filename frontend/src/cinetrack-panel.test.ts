@@ -1634,6 +1634,80 @@ describe("CineTrack panel", () => {
     expect(callWS.mock.calls.filter(([message]) => message.type === "cinetrack/v1/media/lookup")).toHaveLength(2);
   });
 
+  it.each(["movie", "tv"] as const)("logs a recommended %s without adding it to a collection", async (mediaType) => {
+    const recommended = {
+      ...metadataSummary,
+      reference: { media_type: mediaType, external_id: { namespace: "tmdb", value: "43" } },
+      title: "Recommended title",
+    };
+    const savedMedia: Media = {
+      id: "recommended-id", media_type: mediaType, title: recommended.title,
+      external_ids: [recommended.reference.external_id],
+    };
+    let created = false;
+    let recorded = false;
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/metadata/search") {
+        return { metadata: { items: [metadataSummary], page: 1, total_pages: 1 } };
+      }
+      if (message.type === "cinetrack/v1/metadata/details") {
+        return { metadata: { ...metadataDetails, recommendations: [recommended] } };
+      }
+      if (message.type === "cinetrack/v1/media/lookup" && message.external_id === "43") {
+        return { revision: created ? 2 : 1, media: created ? savedMedia : null };
+      }
+      if (message.type === "cinetrack/v1/media/create") {
+        created = true;
+        return { revision: 2, changed: true, value: savedMedia };
+      }
+      if (message.type === "cinetrack/v1/viewing/record") {
+        recorded = true;
+        return { revision: 3, changed: true, value: {} };
+      }
+      if (message.type === "cinetrack/v1/details") {
+        return {
+          ...localDetails, media: savedMedia, revision: recorded ? 3 : 2,
+          viewings: recorded ? [{ id: "viewing-id", watched_at: "2026-03-05T20:30:00Z", created_at: "", updated_at: "", season: null, episode: null }] : [],
+        };
+      }
+      return responseFor(message);
+    });
+    const panel = await mount(makeHass(callWS));
+    const result = await searchResult(panel);
+    result.shadowRoot!.querySelector<HTMLButtonElement>(".open-card")!.click();
+    await settled(panel);
+    let detail = panel.shadowRoot!.querySelector<CineTrackMediaDetail>("cinetrack-media-detail")!;
+    await detail.updateComplete;
+    const tile = detail.shadowRoot!.querySelector<CineTrackMediaTile>(".recommendations cinetrack-media-tile")!;
+    await tile.updateComplete;
+    tile.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
+    await settled(panel);
+    detail = panel.shadowRoot!.querySelector<CineTrackMediaDetail>("cinetrack-media-detail")!;
+    await detail.updateComplete;
+    const date = detail.shadowRoot!.querySelector<HTMLInputElement>('input[name="watched_at"]');
+    expect(date).not.toBeNull();
+    date!.value = "2026-03-05T20:30";
+    date!.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await settled(panel);
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/media/create", expected_revision: 1,
+      title: recommended.title, media_type: mediaType, external_ids: [recommended.reference.external_id],
+    }));
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/viewing/record", media_id: "recommended-id", expected_revision: 2,
+      watched_at: new Date("2026-03-05T20:30").toISOString(),
+      ...(mediaType === "tv" ? { season: 1, episode: 1 } : {}),
+    }));
+    expect(callWS.mock.calls.some(([message]) =>
+      message.type === "cinetrack/v1/library/add" || message.type === "cinetrack/v1/watchlist/add",
+    )).toBe(false);
+    detail = panel.shadowRoot!.querySelector<CineTrackMediaDetail>("cinetrack-media-detail")!;
+    await detail.updateComplete;
+    expect(detail.shadowRoot?.textContent).toContain("Not in your library");
+    expect(detail.shadowRoot?.textContent).toContain("Viewing history");
+    expect(detail.shadowRoot?.textContent).not.toContain("No viewings recorded.");
+  });
+
   it("checks availability automatically and shows only matching subscriptions", async () => {
     const film: Media = {
       ...localMedia,

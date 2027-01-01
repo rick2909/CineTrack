@@ -377,7 +377,7 @@ export class CineTrackMediaDetail extends LitElement {
         </section>
         <section>
           <h2>${t("Your tracking")}</h2>
-          ${!mediaId ? html`<p class="muted">${t("Add this title to your CineTrack library to start tracking it.")}</p>` : nothing}
+          ${!mediaId ? html`<p class="muted">${t("Record a viewing or add this title to your library or watchlist to start tracking it.")}</p>` : nothing}
           ${mediaId ? html`
             <p class="muted">${t(this.local?.in_library ? "In your library" : "Not in your library")} · ${t(this.local?.in_watchlist ? "On your watchlist" : "Not on your watchlist")}</p>
             <form @submit=${this.setRating}>
@@ -403,19 +403,19 @@ export class CineTrackMediaDetail extends LitElement {
             </form>
             <p class="muted small">${t("Completed and paused states are not supported by the tracking model.")}</p>
           </section>` : nothing}
+        <section>
+          <h2>${t("Record a viewing")}</h2>
+          <form @submit=${this.recordViewing}>
+            <div class="fields">
+              <label>${t("Watched at")}<input name="watched_at" type="datetime-local" required .value=${dateTimeLocal(new Date().toISOString())}></label>
+              ${this.media.media_type === "tv" ? html`
+                <label>${t("Season")}<input name="season" type="number" min="0" max="10000" .value=${String(suggestedEpisode.season)}></label>
+                <label>${t("Episode")}<input name="episode" type="number" min="1" max="10000" .value=${String(suggestedEpisode.episode)}></label>` : nothing}
+              <button class="action primary" ?disabled=${this.busy} type="submit">${t("Record viewing")}</button>
+            </div>
+          </form>
+        </section>
         ${mediaId ? html`
-          <section>
-            <h2>${t("Record a viewing")}</h2>
-            <form @submit=${this.recordViewing}>
-              <div class="fields">
-                <label>${t("Watched at")}<input name="watched_at" type="datetime-local" required .value=${dateTimeLocal(new Date().toISOString())}></label>
-                ${this.media.media_type === "tv" ? html`
-                  <label>${t("Season")}<input name="season" type="number" min="0" max="10000" .value=${String(suggestedEpisode.season)}></label>
-                  <label>${t("Episode")}<input name="episode" type="number" min="1" max="10000" .value=${String(suggestedEpisode.episode)}></label>` : nothing}
-                <button class="action primary" ?disabled=${this.busy} type="submit">${t("Record viewing")}</button>
-              </div>
-            </form>
-          </section>
           <section>
             <h2>${t("Viewing history")}</h2>
             ${this.local?.viewings.length ? html`<div class="history">${this.local.viewings.map((viewing) => html`<div class="viewing"><span class="small">${viewing.diary_date ? `${t("Letterboxd diary date")} ${formatHassDate(this.hass, viewing.diary_date)}${viewing.updated_at !== viewing.created_at ? ` · ${t("Updated viewing")}: ${formatHassDateTime(this.hass, viewing.watched_at)}` : ""}` : formatHassDateTime(this.hass, viewing.watched_at)}${viewing.diary_rating != null ? ` · ${t("Diary rating")} ${viewing.diary_rating / 2} / 5` : ""}${viewing.season !== null ? ` · S${viewing.season} E${viewing.episode}` : ""}</span><button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "remove-viewing", viewingId: viewing.id })}>${t("Remove")}</button></div>`)}</div>` : html`<p class="muted">${t("No viewings recorded.")}</p>`}

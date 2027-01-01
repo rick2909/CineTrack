@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Allow recording viewings from recommended titles without adding them to a library or watchlist.
 - Highlight Discover posters with a subtle theme-aware glow: purple for watched
   titles, green for library, blue for confirmed requests, and amber for
   watchlist, in that priority order.
