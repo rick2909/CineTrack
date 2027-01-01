@@ -1,12 +1,12 @@
-var De = Object.defineProperty;
-var Le = (r, e, t) => e in r ? De(r, e, { enumerable: !0, configurable: !0, writable: !0, value: t }) : r[e] = t;
-var m = (r, e, t) => Le(r, typeof e != "symbol" ? e + "" : e, t);
+var Me = Object.defineProperty;
+var Pe = (n, e, t) => e in n ? Me(n, e, { enumerable: !0, configurable: !0, writable: !0, value: t }) : n[e] = t;
+var f = (n, e, t) => Pe(n, typeof e != "symbol" ? e + "" : e, t);
 /**
  * @license
  * Copyright 2019 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const I = globalThis, ie = I.ShadowRoot && (I.ShadyCSS === void 0 || I.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, ne = Symbol(), se = /* @__PURE__ */ new WeakMap();
+const W = globalThis, ie = W.ShadowRoot && (W.ShadyCSS === void 0 || W.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, ne = Symbol(), se = /* @__PURE__ */ new WeakMap();
 let we = class {
   constructor(e, t, i) {
     if (this._$cssResult$ = !0, i !== ne) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
@@ -25,60 +25,60 @@ let we = class {
     return this.cssText;
   }
 };
-const Pe = (r) => new we(typeof r == "string" ? r : r + "", void 0, ne), Ce = (r, ...e) => {
-  const t = r.length === 1 ? r[0] : e.reduce((i, n, a) => i + ((o) => {
+const xe = (n) => new we(typeof n == "string" ? n : n + "", void 0, ne), Ce = (n, ...e) => {
+  const t = n.length === 1 ? n[0] : e.reduce((i, r, a) => i + ((o) => {
     if (o._$cssResult$ === !0) return o.cssText;
     if (typeof o == "number") return o;
     throw Error("Value passed to 'css' function must be a 'css' function result: " + o + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
-  })(n) + r[a + 1], r[0]);
-  return new we(t, r, ne);
-}, xe = (r, e) => {
-  if (ie) r.adoptedStyleSheets = e.map((t) => t instanceof CSSStyleSheet ? t : t.styleSheet);
+  })(r) + n[a + 1], n[0]);
+  return new we(t, n, ne);
+}, Le = (n, e) => {
+  if (ie) n.adoptedStyleSheets = e.map((t) => t instanceof CSSStyleSheet ? t : t.styleSheet);
   else for (const t of e) {
-    const i = document.createElement("style"), n = I.litNonce;
-    n !== void 0 && i.setAttribute("nonce", n), i.textContent = t.cssText, r.appendChild(i);
+    const i = document.createElement("style"), r = W.litNonce;
+    r !== void 0 && i.setAttribute("nonce", r), i.textContent = t.cssText, n.appendChild(i);
   }
-}, le = ie ? (r) => r : (r) => r instanceof CSSStyleSheet ? ((e) => {
+}, le = ie ? (n) => n : (n) => n instanceof CSSStyleSheet ? ((e) => {
   let t = "";
   for (const i of e.cssRules) t += i.cssText;
-  return Pe(t);
-})(r) : r;
+  return xe(t);
+})(n) : n;
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const { is: Je, defineProperty: qe, getOwnPropertyDescriptor: Ve, getOwnPropertyNames: Be, getOwnPropertySymbols: Ee, getPrototypeOf: Ne } = Object, f = globalThis, de = f.trustedTypes, Oe = de ? de.emptyScript : "", K = f.reactiveElementPolyfillSupport, x = (r, e) => r, Q = { toAttribute(r, e) {
+const { is: Je, defineProperty: qe, getOwnPropertyDescriptor: Ve, getOwnPropertyNames: Be, getOwnPropertySymbols: Ee, getPrototypeOf: Ne } = Object, T = globalThis, de = T.trustedTypes, Oe = de ? de.emptyScript : "", G = T.reactiveElementPolyfillSupport, q = (n, e) => n, Q = { toAttribute(n, e) {
   switch (e) {
     case Boolean:
-      r = r ? Oe : null;
+      n = n ? Oe : null;
       break;
     case Object:
     case Array:
-      r = r == null ? r : JSON.stringify(r);
+      n = n == null ? n : JSON.stringify(n);
   }
-  return r;
-}, fromAttribute(r, e) {
-  let t = r;
+  return n;
+}, fromAttribute(n, e) {
+  let t = n;
   switch (e) {
     case Boolean:
-      t = r !== null;
+      t = n !== null;
       break;
     case Number:
-      t = r === null ? null : Number(r);
+      t = n === null ? null : Number(n);
       break;
     case Object:
     case Array:
       try {
-        t = JSON.parse(r);
+        t = JSON.parse(n);
       } catch {
         t = null;
       }
   }
   return t;
-} }, Te = (r, e) => !Je(r, e), ce = { attribute: !0, type: String, converter: Q, reflect: !1, useDefault: !1, hasChanged: Te };
-Symbol.metadata ?? (Symbol.metadata = Symbol("metadata")), f.litPropertyMetadata ?? (f.litPropertyMetadata = /* @__PURE__ */ new WeakMap());
-let _ = class extends HTMLElement {
+} }, Te = (n, e) => !Je(n, e), ce = { attribute: !0, type: String, converter: Q, reflect: !1, useDefault: !1, hasChanged: Te };
+Symbol.metadata ?? (Symbol.metadata = Symbol("metadata")), T.litPropertyMetadata ?? (T.litPropertyMetadata = /* @__PURE__ */ new WeakMap());
+let R = class extends HTMLElement {
   static addInitializer(e) {
     this._$Ei(), (this.l ?? (this.l = [])).push(e);
   }
@@ -87,18 +87,18 @@ let _ = class extends HTMLElement {
   }
   static createProperty(e, t = ce) {
     if (t.state && (t.attribute = !1), this._$Ei(), this.prototype.hasOwnProperty(e) && ((t = Object.create(t)).wrapped = !0), this.elementProperties.set(e, t), !t.noAccessor) {
-      const i = Symbol(), n = this.getPropertyDescriptor(e, i, t);
-      n !== void 0 && qe(this.prototype, e, n);
+      const i = Symbol(), r = this.getPropertyDescriptor(e, i, t);
+      r !== void 0 && qe(this.prototype, e, r);
     }
   }
   static getPropertyDescriptor(e, t, i) {
-    const { get: n, set: a } = Ve(this.prototype, e) ?? { get() {
+    const { get: r, set: a } = Ve(this.prototype, e) ?? { get() {
       return this[t];
     }, set(o) {
       this[t] = o;
     } };
-    return { get: n, set(o) {
-      const l = n == null ? void 0 : n.call(this);
+    return { get: r, set(o) {
+      const l = r == null ? void 0 : r.call(this);
       a == null || a.call(this, o), this.requestUpdate(e, l, i);
     }, configurable: !0, enumerable: !0 };
   }
@@ -106,25 +106,25 @@ let _ = class extends HTMLElement {
     return this.elementProperties.get(e) ?? ce;
   }
   static _$Ei() {
-    if (this.hasOwnProperty(x("elementProperties"))) return;
+    if (this.hasOwnProperty(q("elementProperties"))) return;
     const e = Ne(this);
     e.finalize(), e.l !== void 0 && (this.l = [...e.l]), this.elementProperties = new Map(e.elementProperties);
   }
   static finalize() {
-    if (this.hasOwnProperty(x("finalized"))) return;
-    if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(x("properties"))) {
+    if (this.hasOwnProperty(q("finalized"))) return;
+    if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(q("properties"))) {
       const t = this.properties, i = [...Be(t), ...Ee(t)];
-      for (const n of i) this.createProperty(n, t[n]);
+      for (const r of i) this.createProperty(r, t[r]);
     }
     const e = this[Symbol.metadata];
     if (e !== null) {
       const t = litPropertyMetadata.get(e);
-      if (t !== void 0) for (const [i, n] of t) this.elementProperties.set(i, n);
+      if (t !== void 0) for (const [i, r] of t) this.elementProperties.set(i, r);
     }
     this._$Eh = /* @__PURE__ */ new Map();
     for (const [t, i] of this.elementProperties) {
-      const n = this._$Eu(t, i);
-      n !== void 0 && this._$Eh.set(n, t);
+      const r = this._$Eu(t, i);
+      r !== void 0 && this._$Eh.set(r, t);
     }
     this.elementStyles = this.finalizeStyles(this.styles);
   }
@@ -132,7 +132,7 @@ let _ = class extends HTMLElement {
     const t = [];
     if (Array.isArray(e)) {
       const i = new Set(e.flat(1 / 0).reverse());
-      for (const n of i) t.unshift(le(n));
+      for (const r of i) t.unshift(le(r));
     } else e !== void 0 && t.push(le(e));
     return t;
   }
@@ -162,7 +162,7 @@ let _ = class extends HTMLElement {
   }
   createRenderRoot() {
     const e = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
-    return xe(e, this.constructor.elementStyles), e;
+    return Le(e, this.constructor.elementStyles), e;
   }
   connectedCallback() {
     var e;
@@ -185,33 +185,33 @@ let _ = class extends HTMLElement {
   }
   _$ET(e, t) {
     var a;
-    const i = this.constructor.elementProperties.get(e), n = this.constructor._$Eu(e, i);
-    if (n !== void 0 && i.reflect === !0) {
+    const i = this.constructor.elementProperties.get(e), r = this.constructor._$Eu(e, i);
+    if (r !== void 0 && i.reflect === !0) {
       const o = (((a = i.converter) == null ? void 0 : a.toAttribute) !== void 0 ? i.converter : Q).toAttribute(t, i.type);
-      this._$Em = e, o == null ? this.removeAttribute(n) : this.setAttribute(n, o), this._$Em = null;
+      this._$Em = e, o == null ? this.removeAttribute(r) : this.setAttribute(r, o), this._$Em = null;
     }
   }
   _$AK(e, t) {
     var a, o;
-    const i = this.constructor, n = i._$Eh.get(e);
-    if (n !== void 0 && this._$Em !== n) {
-      const l = i.getPropertyOptions(n), s = typeof l.converter == "function" ? { fromAttribute: l.converter } : ((a = l.converter) == null ? void 0 : a.fromAttribute) !== void 0 ? l.converter : Q;
-      this._$Em = n;
-      const d = s.fromAttribute(t, l.type);
-      this[n] = d ?? ((o = this._$Ej) == null ? void 0 : o.get(n)) ?? d, this._$Em = null;
+    const i = this.constructor, r = i._$Eh.get(e);
+    if (r !== void 0 && this._$Em !== r) {
+      const l = i.getPropertyOptions(r), s = typeof l.converter == "function" ? { fromAttribute: l.converter } : ((a = l.converter) == null ? void 0 : a.fromAttribute) !== void 0 ? l.converter : Q;
+      this._$Em = r;
+      const c = s.fromAttribute(t, l.type);
+      this[r] = c ?? ((o = this._$Ej) == null ? void 0 : o.get(r)) ?? c, this._$Em = null;
     }
   }
-  requestUpdate(e, t, i, n = !1, a) {
+  requestUpdate(e, t, i, r = !1, a) {
     var o;
     if (e !== void 0) {
       const l = this.constructor;
-      if (n === !1 && (a = this[e]), i ?? (i = l.getPropertyOptions(e)), !((i.hasChanged ?? Te)(a, t) || i.useDefault && i.reflect && a === ((o = this._$Ej) == null ? void 0 : o.get(e)) && !this.hasAttribute(l._$Eu(e, i)))) return;
+      if (r === !1 && (a = this[e]), i ?? (i = l.getPropertyOptions(e)), !((i.hasChanged ?? Te)(a, t) || i.useDefault && i.reflect && a === ((o = this._$Ej) == null ? void 0 : o.get(e)) && !this.hasAttribute(l._$Eu(e, i)))) return;
       this.C(e, t, i);
     }
     this.isUpdatePending === !1 && (this._$ES = this._$EP());
   }
-  C(e, t, { useDefault: i, reflect: n, wrapped: a }, o) {
-    i && !(this._$Ej ?? (this._$Ej = /* @__PURE__ */ new Map())).has(e) && (this._$Ej.set(e, o ?? t ?? this[e]), a !== !0 || o !== void 0) || (this._$AL.has(e) || (this.hasUpdated || i || (t = void 0), this._$AL.set(e, t)), n === !0 && this._$Em !== e && (this._$Eq ?? (this._$Eq = /* @__PURE__ */ new Set())).add(e));
+  C(e, t, { useDefault: i, reflect: r, wrapped: a }, o) {
+    i && !(this._$Ej ?? (this._$Ej = /* @__PURE__ */ new Map())).has(e) && (this._$Ej.set(e, o ?? t ?? this[e]), a !== !0 || o !== void 0) || (this._$AL.has(e) || (this.hasUpdated || i || (t = void 0), this._$AL.set(e, t)), r === !0 && this._$Em !== e && (this._$Eq ?? (this._$Eq = /* @__PURE__ */ new Set())).add(e));
   }
   async _$EP() {
     this.isUpdatePending = !0;
@@ -234,8 +234,8 @@ let _ = class extends HTMLElement {
         for (const [a, o] of this._$Ep) this[a] = o;
         this._$Ep = void 0;
       }
-      const n = this.constructor.elementProperties;
-      if (n.size > 0) for (const [a, o] of n) {
+      const r = this.constructor.elementProperties;
+      if (r.size > 0) for (const [a, o] of r) {
         const { wrapped: l } = o, s = this[a];
         l !== !0 || this._$AL.has(a) || s === void 0 || this.C(a, void 0, o, s);
       }
@@ -243,12 +243,12 @@ let _ = class extends HTMLElement {
     let e = !1;
     const t = this._$AL;
     try {
-      e = this.shouldUpdate(t), e ? (this.willUpdate(t), (i = this._$EO) == null || i.forEach((n) => {
+      e = this.shouldUpdate(t), e ? (this.willUpdate(t), (i = this._$EO) == null || i.forEach((r) => {
         var a;
-        return (a = n.hostUpdate) == null ? void 0 : a.call(n);
+        return (a = r.hostUpdate) == null ? void 0 : a.call(r);
       }), this.update(t)) : this._$EM();
-    } catch (n) {
-      throw e = !1, this._$EM(), n;
+    } catch (r) {
+      throw e = !1, this._$EM(), r;
     }
     e && this._$AE(t);
   }
@@ -257,8 +257,8 @@ let _ = class extends HTMLElement {
   _$AE(e) {
     var t;
     (t = this._$EO) == null || t.forEach((i) => {
-      var n;
-      return (n = i.hostUpdated) == null ? void 0 : n.call(i);
+      var r;
+      return (r = i.hostUpdated) == null ? void 0 : r.call(i);
     }), this.hasUpdated || (this.hasUpdated = !0, this.firstUpdated(e)), this.updated(e);
   }
   _$EM() {
@@ -281,74 +281,74 @@ let _ = class extends HTMLElement {
   firstUpdated(e) {
   }
 };
-_.elementStyles = [], _.shadowRootOptions = { mode: "open" }, _[x("elementProperties")] = /* @__PURE__ */ new Map(), _[x("finalized")] = /* @__PURE__ */ new Map(), K == null || K({ ReactiveElement: _ }), (f.reactiveElementVersions ?? (f.reactiveElementVersions = [])).push("2.1.2");
+R.elementStyles = [], R.shadowRootOptions = { mode: "open" }, R[q("elementProperties")] = /* @__PURE__ */ new Map(), R[q("finalized")] = /* @__PURE__ */ new Map(), G == null || G({ ReactiveElement: R }), (T.reactiveElementVersions ?? (T.reactiveElementVersions = [])).push("2.1.2");
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const J = globalThis, he = (r) => r, z = J.trustedTypes, ge = z ? z.createPolicy("lit-html", { createHTML: (r) => r }) : void 0, $e = "$lit$", k = `lit$${Math.random().toFixed(9).slice(2)}$`, Ae = "?" + k, He = `<${Ae}>`, $ = document, V = () => $.createComment(""), B = (r) => r === null || typeof r != "object" && typeof r != "function", re = Array.isArray, Ie = (r) => re(r) || typeof (r == null ? void 0 : r[Symbol.iterator]) == "function", Y = `[ 	
-\f\r]`, P = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ue = /-->/g, ve = />/g, w = RegExp(`>|${Y}(?:([^\\s"'>=/]+)(${Y}*=${Y}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), be = /'/g, pe = /"/g, je = /^(?:script|style|textarea|title)$/i, ze = (r) => (e, ...t) => ({ _$litType$: r, strings: e, values: t }), b = ze(1), D = Symbol.for("lit-noChange"), h = Symbol.for("lit-nothing"), me = /* @__PURE__ */ new WeakMap(), C = $.createTreeWalker($, 129);
-function Se(r, e) {
-  if (!re(r) || !r.hasOwnProperty("raw")) throw Error("invalid template strings array");
-  return ge !== void 0 ? ge.createHTML(e) : e;
+const V = globalThis, he = (n) => n, U = V.trustedTypes, ue = U ? U.createPolicy("lit-html", { createHTML: (n) => n }) : void 0, $e = "$lit$", C = `lit$${Math.random().toFixed(9).slice(2)}$`, Ae = "?" + C, He = `<${Ae}>`, _ = document, E = () => _.createComment(""), N = (n) => n === null || typeof n != "object" && typeof n != "function", re = Array.isArray, Ie = (n) => re(n) || typeof (n == null ? void 0 : n[Symbol.iterator]) == "function", K = `[ 	
+\f\r]`, J = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ge = /-->/g, ve = />/g, $ = RegExp(`>|${K}(?:([^\\s"'>=/]+)(${K}*=${K}*(?:[^ 	
+\f\r"'\`<>=]|("|')|))|$)`, "g"), me = /'/g, be = /"/g, je = /^(?:script|style|textarea|title)$/i, ze = (n) => (e, ...t) => ({ _$litType$: n, strings: e, values: t }), k = ze(1), P = Symbol.for("lit-noChange"), u = Symbol.for("lit-nothing"), pe = /* @__PURE__ */ new WeakMap(), A = _.createTreeWalker(_, 129);
+function _e(n, e) {
+  if (!re(n) || !n.hasOwnProperty("raw")) throw Error("invalid template strings array");
+  return ue !== void 0 ? ue.createHTML(e) : e;
 }
-const We = (r, e) => {
-  const t = r.length - 1, i = [];
-  let n, a = e === 2 ? "<svg>" : e === 3 ? "<math>" : "", o = P;
+const We = (n, e) => {
+  const t = n.length - 1, i = [];
+  let r, a = e === 2 ? "<svg>" : e === 3 ? "<math>" : "", o = J;
   for (let l = 0; l < t; l++) {
-    const s = r[l];
-    let d, u, g = -1, p = 0;
-    for (; p < s.length && (o.lastIndex = p, u = o.exec(s), u !== null); ) p = o.lastIndex, o === P ? u[1] === "!--" ? o = ue : u[1] !== void 0 ? o = ve : u[2] !== void 0 ? (je.test(u[2]) && (n = RegExp("</" + u[2], "g")), o = w) : u[3] !== void 0 && (o = w) : o === w ? u[0] === ">" ? (o = n ?? P, g = -1) : u[1] === void 0 ? g = -2 : (g = o.lastIndex - u[2].length, d = u[1], o = u[3] === void 0 ? w : u[3] === '"' ? pe : be) : o === pe || o === be ? o = w : o === ue || o === ve ? o = P : (o = w, n = void 0);
-    const y = o === w && r[l + 1].startsWith("/>") ? " " : "";
-    a += o === P ? s + He : g >= 0 ? (i.push(d), s.slice(0, g) + $e + s.slice(g) + k + y) : s + k + (g === -2 ? l : y);
+    const s = n[l];
+    let c, g, h = -1, y = 0;
+    for (; y < s.length && (o.lastIndex = y, g = o.exec(s), g !== null); ) y = o.lastIndex, o === J ? g[1] === "!--" ? o = ge : g[1] !== void 0 ? o = ve : g[2] !== void 0 ? (je.test(g[2]) && (r = RegExp("</" + g[2], "g")), o = $) : g[3] !== void 0 && (o = $) : o === $ ? g[0] === ">" ? (o = r ?? J, h = -1) : g[1] === void 0 ? h = -2 : (h = o.lastIndex - g[2].length, c = g[1], o = g[3] === void 0 ? $ : g[3] === '"' ? be : me) : o === be || o === me ? o = $ : o === ge || o === ve ? o = J : (o = $, r = void 0);
+    const b = o === $ && n[l + 1].startsWith("/>") ? " " : "";
+    a += o === J ? s + He : h >= 0 ? (i.push(c), s.slice(0, h) + $e + s.slice(h) + C + b) : s + C + (h === -2 ? l : b);
   }
-  return [Se(r, a + (r[t] || "<?>") + (e === 2 ? "</svg>" : e === 3 ? "</math>" : "")), i];
+  return [_e(n, a + (n[t] || "<?>") + (e === 2 ? "</svg>" : e === 3 ? "</math>" : "")), i];
 };
-class E {
+class O {
   constructor({ strings: e, _$litType$: t }, i) {
-    let n;
+    let r;
     this.parts = [];
     let a = 0, o = 0;
-    const l = e.length - 1, s = this.parts, [d, u] = We(e, t);
-    if (this.el = E.createElement(d, i), C.currentNode = this.el.content, t === 2 || t === 3) {
-      const g = this.el.content.firstChild;
-      g.replaceWith(...g.childNodes);
+    const l = e.length - 1, s = this.parts, [c, g] = We(e, t);
+    if (this.el = O.createElement(c, i), A.currentNode = this.el.content, t === 2 || t === 3) {
+      const h = this.el.content.firstChild;
+      h.replaceWith(...h.childNodes);
     }
-    for (; (n = C.nextNode()) !== null && s.length < l; ) {
-      if (n.nodeType === 1) {
-        if (n.hasAttributes()) for (const g of n.getAttributeNames()) if (g.endsWith($e)) {
-          const p = u[o++], y = n.getAttribute(g).split(k), v = /([.?@])?(.*)/.exec(p);
-          s.push({ type: 1, index: a, name: v[2], strings: y, ctor: v[1] === "." ? Ge : v[1] === "?" ? Ke : v[1] === "@" ? Ye : W }), n.removeAttribute(g);
-        } else g.startsWith(k) && (s.push({ type: 6, index: a }), n.removeAttribute(g));
-        if (je.test(n.tagName)) {
-          const g = n.textContent.split(k), p = g.length - 1;
-          if (p > 0) {
-            n.textContent = z ? z.emptyScript : "";
-            for (let y = 0; y < p; y++) n.append(g[y], V()), C.nextNode(), s.push({ type: 2, index: ++a });
-            n.append(g[p], V());
+    for (; (r = A.nextNode()) !== null && s.length < l; ) {
+      if (r.nodeType === 1) {
+        if (r.hasAttributes()) for (const h of r.getAttributeNames()) if (h.endsWith($e)) {
+          const y = g[o++], b = r.getAttribute(h).split(C), v = /([.?@])?(.*)/.exec(y);
+          s.push({ type: 1, index: a, name: v[2], strings: b, ctor: v[1] === "." ? Ye : v[1] === "?" ? Ge : v[1] === "@" ? Ke : Y }), r.removeAttribute(h);
+        } else h.startsWith(C) && (s.push({ type: 6, index: a }), r.removeAttribute(h));
+        if (je.test(r.tagName)) {
+          const h = r.textContent.split(C), y = h.length - 1;
+          if (y > 0) {
+            r.textContent = U ? U.emptyScript : "";
+            for (let b = 0; b < y; b++) r.append(h[b], E()), A.nextNode(), s.push({ type: 2, index: ++a });
+            r.append(h[y], E());
           }
         }
-      } else if (n.nodeType === 8) if (n.data === Ae) s.push({ type: 2, index: a });
+      } else if (r.nodeType === 8) if (r.data === Ae) s.push({ type: 2, index: a });
       else {
-        let g = -1;
-        for (; (g = n.data.indexOf(k, g + 1)) !== -1; ) s.push({ type: 7, index: a }), g += k.length - 1;
+        let h = -1;
+        for (; (h = r.data.indexOf(C, h + 1)) !== -1; ) s.push({ type: 7, index: a }), h += C.length - 1;
       }
       a++;
     }
   }
   static createElement(e, t) {
-    const i = $.createElement("template");
+    const i = _.createElement("template");
     return i.innerHTML = e, i;
   }
 }
-function L(r, e, t = r, i) {
+function x(n, e, t = n, i) {
   var o, l;
-  if (e === D) return e;
-  let n = i !== void 0 ? (o = t._$Co) == null ? void 0 : o[i] : t._$Cl;
-  const a = B(e) ? void 0 : e._$litDirective$;
-  return (n == null ? void 0 : n.constructor) !== a && ((l = n == null ? void 0 : n._$AO) == null || l.call(n, !1), a === void 0 ? n = void 0 : (n = new a(r), n._$AT(r, t, i)), i !== void 0 ? (t._$Co ?? (t._$Co = []))[i] = n : t._$Cl = n), n !== void 0 && (e = L(r, n._$AS(r, e.values), n, i)), e;
+  if (e === P) return e;
+  let r = i !== void 0 ? (o = t._$Co) == null ? void 0 : o[i] : t._$Cl;
+  const a = N(e) ? void 0 : e._$litDirective$;
+  return (r == null ? void 0 : r.constructor) !== a && ((l = r == null ? void 0 : r._$AO) == null || l.call(r, !1), a === void 0 ? r = void 0 : (r = new a(n), r._$AT(n, t, i)), i !== void 0 ? (t._$Co ?? (t._$Co = []))[i] = r : t._$Cl = r), r !== void 0 && (e = x(n, r._$AS(n, e.values), r, i)), e;
 }
 class Ue {
   constructor(e, t) {
@@ -361,30 +361,30 @@ class Ue {
     return this._$AM._$AU;
   }
   u(e) {
-    const { el: { content: t }, parts: i } = this._$AD, n = ((e == null ? void 0 : e.creationScope) ?? $).importNode(t, !0);
-    C.currentNode = n;
-    let a = C.nextNode(), o = 0, l = 0, s = i[0];
+    const { el: { content: t }, parts: i } = this._$AD, r = ((e == null ? void 0 : e.creationScope) ?? _).importNode(t, !0);
+    A.currentNode = r;
+    let a = A.nextNode(), o = 0, l = 0, s = i[0];
     for (; s !== void 0; ) {
       if (o === s.index) {
-        let d;
-        s.type === 2 ? d = new N(a, a.nextSibling, this, e) : s.type === 1 ? d = new s.ctor(a, s.name, s.strings, this, e) : s.type === 6 && (d = new Fe(a, this, e)), this._$AV.push(d), s = i[++l];
+        let c;
+        s.type === 2 ? c = new H(a, a.nextSibling, this, e) : s.type === 1 ? c = new s.ctor(a, s.name, s.strings, this, e) : s.type === 6 && (c = new Fe(a, this, e)), this._$AV.push(c), s = i[++l];
       }
-      o !== (s == null ? void 0 : s.index) && (a = C.nextNode(), o++);
+      o !== (s == null ? void 0 : s.index) && (a = A.nextNode(), o++);
     }
-    return C.currentNode = $, n;
+    return A.currentNode = _, r;
   }
   p(e) {
     let t = 0;
     for (const i of this._$AV) i !== void 0 && (i.strings !== void 0 ? (i._$AI(e, i, t), t += i.strings.length - 2) : i._$AI(e[t])), t++;
   }
 }
-class N {
+class H {
   get _$AU() {
     var e;
     return ((e = this._$AM) == null ? void 0 : e._$AU) ?? this._$Cv;
   }
-  constructor(e, t, i, n) {
-    this.type = 2, this._$AH = h, this._$AN = void 0, this._$AA = e, this._$AB = t, this._$AM = i, this.options = n, this._$Cv = (n == null ? void 0 : n.isConnected) ?? !0;
+  constructor(e, t, i, r) {
+    this.type = 2, this._$AH = u, this._$AN = void 0, this._$AA = e, this._$AB = t, this._$AM = i, this.options = r, this._$Cv = (r == null ? void 0 : r.isConnected) ?? !0;
   }
   get parentNode() {
     let e = this._$AA.parentNode;
@@ -398,7 +398,7 @@ class N {
     return this._$AB;
   }
   _$AI(e, t = this) {
-    e = L(this, e, t), B(e) ? e === h || e == null || e === "" ? (this._$AH !== h && this._$AR(), this._$AH = h) : e !== this._$AH && e !== D && this._(e) : e._$litType$ !== void 0 ? this.$(e) : e.nodeType !== void 0 ? this.T(e) : Ie(e) ? this.k(e) : this._(e);
+    e = x(this, e, t), N(e) ? e === u || e == null || e === "" ? (this._$AH !== u && this._$AR(), this._$AH = u) : e !== this._$AH && e !== P && this._(e) : e._$litType$ !== void 0 ? this.$(e) : e.nodeType !== void 0 ? this.T(e) : Ie(e) ? this.k(e) : this._(e);
   }
   O(e) {
     return this._$AA.parentNode.insertBefore(e, this._$AB);
@@ -407,33 +407,33 @@ class N {
     this._$AH !== e && (this._$AR(), this._$AH = this.O(e));
   }
   _(e) {
-    this._$AH !== h && B(this._$AH) ? this._$AA.nextSibling.data = e : this.T($.createTextNode(e)), this._$AH = e;
+    this._$AH !== u && N(this._$AH) ? this._$AA.nextSibling.data = e : this.T(_.createTextNode(e)), this._$AH = e;
   }
   $(e) {
     var a;
-    const { values: t, _$litType$: i } = e, n = typeof i == "number" ? this._$AC(e) : (i.el === void 0 && (i.el = E.createElement(Se(i.h, i.h[0]), this.options)), i);
-    if (((a = this._$AH) == null ? void 0 : a._$AD) === n) this._$AH.p(t);
+    const { values: t, _$litType$: i } = e, r = typeof i == "number" ? this._$AC(e) : (i.el === void 0 && (i.el = O.createElement(_e(i.h, i.h[0]), this.options)), i);
+    if (((a = this._$AH) == null ? void 0 : a._$AD) === r) this._$AH.p(t);
     else {
-      const o = new Ue(n, this), l = o.u(this.options);
+      const o = new Ue(r, this), l = o.u(this.options);
       o.p(t), this.T(l), this._$AH = o;
     }
   }
   _$AC(e) {
-    let t = me.get(e.strings);
-    return t === void 0 && me.set(e.strings, t = new E(e)), t;
+    let t = pe.get(e.strings);
+    return t === void 0 && pe.set(e.strings, t = new O(e)), t;
   }
   k(e) {
     re(this._$AH) || (this._$AH = [], this._$AR());
     const t = this._$AH;
-    let i, n = 0;
-    for (const a of e) n === t.length ? t.push(i = new N(this.O(V()), this.O(V()), this, this.options)) : i = t[n], i._$AI(a), n++;
-    n < t.length && (this._$AR(i && i._$AB.nextSibling, n), t.length = n);
+    let i, r = 0;
+    for (const a of e) r === t.length ? t.push(i = new H(this.O(E()), this.O(E()), this, this.options)) : i = t[r], i._$AI(a), r++;
+    r < t.length && (this._$AR(i && i._$AB.nextSibling, r), t.length = r);
   }
   _$AR(e = this._$AA.nextSibling, t) {
     var i;
     for ((i = this._$AP) == null ? void 0 : i.call(this, !1, !0, t); e !== this._$AB; ) {
-      const n = he(e).nextSibling;
-      he(e).remove(), e = n;
+      const r = he(e).nextSibling;
+      he(e).remove(), e = r;
     }
   }
   setConnected(e) {
@@ -441,55 +441,55 @@ class N {
     this._$AM === void 0 && (this._$Cv = e, (t = this._$AP) == null || t.call(this, e));
   }
 }
-class W {
+class Y {
   get tagName() {
     return this.element.tagName;
   }
   get _$AU() {
     return this._$AM._$AU;
   }
-  constructor(e, t, i, n, a) {
-    this.type = 1, this._$AH = h, this._$AN = void 0, this.element = e, this.name = t, this._$AM = n, this.options = a, i.length > 2 || i[0] !== "" || i[1] !== "" ? (this._$AH = Array(i.length - 1).fill(new String()), this.strings = i) : this._$AH = h;
+  constructor(e, t, i, r, a) {
+    this.type = 1, this._$AH = u, this._$AN = void 0, this.element = e, this.name = t, this._$AM = r, this.options = a, i.length > 2 || i[0] !== "" || i[1] !== "" ? (this._$AH = Array(i.length - 1).fill(new String()), this.strings = i) : this._$AH = u;
   }
-  _$AI(e, t = this, i, n) {
+  _$AI(e, t = this, i, r) {
     const a = this.strings;
     let o = !1;
-    if (a === void 0) e = L(this, e, t, 0), o = !B(e) || e !== this._$AH && e !== D, o && (this._$AH = e);
+    if (a === void 0) e = x(this, e, t, 0), o = !N(e) || e !== this._$AH && e !== P, o && (this._$AH = e);
     else {
       const l = e;
-      let s, d;
-      for (e = a[0], s = 0; s < a.length - 1; s++) d = L(this, l[i + s], t, s), d === D && (d = this._$AH[s]), o || (o = !B(d) || d !== this._$AH[s]), d === h ? e = h : e !== h && (e += (d ?? "") + a[s + 1]), this._$AH[s] = d;
+      let s, c;
+      for (e = a[0], s = 0; s < a.length - 1; s++) c = x(this, l[i + s], t, s), c === P && (c = this._$AH[s]), o || (o = !N(c) || c !== this._$AH[s]), c === u ? e = u : e !== u && (e += (c ?? "") + a[s + 1]), this._$AH[s] = c;
     }
-    o && !n && this.j(e);
+    o && !r && this.j(e);
   }
   j(e) {
-    e === h ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
+    e === u ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
   }
 }
-class Ge extends W {
+class Ye extends Y {
   constructor() {
     super(...arguments), this.type = 3;
   }
   j(e) {
-    this.element[this.name] = e === h ? void 0 : e;
+    this.element[this.name] = e === u ? void 0 : e;
   }
 }
-class Ke extends W {
+class Ge extends Y {
   constructor() {
     super(...arguments), this.type = 4;
   }
   j(e) {
-    this.element.toggleAttribute(this.name, !!e && e !== h);
+    this.element.toggleAttribute(this.name, !!e && e !== u);
   }
 }
-class Ye extends W {
-  constructor(e, t, i, n, a) {
-    super(e, t, i, n, a), this.type = 5;
+class Ke extends Y {
+  constructor(e, t, i, r, a) {
+    super(e, t, i, r, a), this.type = 5;
   }
   _$AI(e, t = this) {
-    if ((e = L(this, e, t, 0) ?? h) === D) return;
-    const i = this._$AH, n = e === h && i !== h || e.capture !== i.capture || e.once !== i.once || e.passive !== i.passive, a = e !== h && (i === h || n);
-    n && this.element.removeEventListener(this.name, this, i), a && this.element.addEventListener(this.name, this, e), this._$AH = e;
+    if ((e = x(this, e, t, 0) ?? u) === P) return;
+    const i = this._$AH, r = e === u && i !== u || e.capture !== i.capture || e.once !== i.once || e.passive !== i.passive, a = e !== u && (i === u || r);
+    r && this.element.removeEventListener(this.name, this, i), a && this.element.addEventListener(this.name, this, e), this._$AH = e;
   }
   handleEvent(e) {
     var t;
@@ -504,27 +504,27 @@ class Fe {
     return this._$AM._$AU;
   }
   _$AI(e) {
-    L(this, e);
+    x(this, e);
   }
 }
-const F = J.litHtmlPolyfillSupport;
-F == null || F(E, N), (J.litHtmlVersions ?? (J.litHtmlVersions = [])).push("3.3.3");
-const Ze = (r, e, t) => {
+const F = V.litHtmlPolyfillSupport;
+F == null || F(O, H), (V.litHtmlVersions ?? (V.litHtmlVersions = [])).push("3.3.3");
+const Ze = (n, e, t) => {
   const i = (t == null ? void 0 : t.renderBefore) ?? e;
-  let n = i._$litPart$;
-  if (n === void 0) {
+  let r = i._$litPart$;
+  if (r === void 0) {
     const a = (t == null ? void 0 : t.renderBefore) ?? null;
-    i._$litPart$ = n = new N(e.insertBefore(V(), a), a, void 0, t ?? {});
+    i._$litPart$ = r = new H(e.insertBefore(E(), a), a, void 0, t ?? {});
   }
-  return n._$AI(r), n;
+  return r._$AI(n), r;
 };
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const T = globalThis;
-class R extends _ {
+const j = globalThis;
+class D extends R {
   constructor() {
     super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
   }
@@ -546,15 +546,15 @@ class R extends _ {
     super.disconnectedCallback(), (e = this._$Do) == null || e.setConnected(!1);
   }
   render() {
-    return D;
+    return P;
   }
 }
 var fe;
-R._$litElement$ = !0, R.finalized = !0, (fe = T.litElementHydrateSupport) == null || fe.call(T, { LitElement: R });
-const Z = T.litElementPolyfillSupport;
-Z == null || Z({ LitElement: R });
-(T.litElementVersions ?? (T.litElementVersions = [])).push("4.2.2");
-const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", nt = "Excellent", rt = "Masterpiece", at = "Overview", ot = "Discover", st = "Watchlist", lt = "History", dt = "Requests", ct = "Settings", ht = "Title", gt = "Movies", ut = "Library", vt = "Movie", bt = "Refresh", pt = "Watched", mt = "Unwatched", yt = "Unstarted", kt = "Type", ft = "All", wt = "Sort", Ct = "Search", Tt = "Previous", $t = "Next", At = "Page", jt = "of", St = "Releases", _t = "Save", Rt = "Cancel", Mt = "Season", Dt = "Episode", Lt = "Logged", Pt = "Log", xt = "Done", Jt = "Skip", qt = "Free", Vt = "Rent", Bt = "Buy", Et = "Declined", Nt = "Available", Ot = "Failed", Ht = "Unknown", It = "Region", zt = "stars", Wt = "Remove", Ut = "Cast", Gt = "Crew", Kt = "Recommended", Yt = "Request", Ft = "Created", Zt = "Availability", Qt = "pending", Xt = "approved", ei = "declined", ti = "available", ii = "failed", ni = "unknown", ri = "library", ai = "watchlist", _e = {
+D._$litElement$ = !0, D.finalized = !0, (fe = j.litElementHydrateSupport) == null || fe.call(j, { LitElement: D });
+const Z = j.litElementPolyfillSupport;
+Z == null || Z({ LitElement: D });
+(j.litElementVersions ?? (j.litElementVersions = [])).push("4.2.2");
+const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", nt = "Excellent", rt = "Masterpiece", at = "Overview", ot = "Discover", st = "Watchlist", lt = "History", dt = "Requests", ct = "Settings", ht = "Title", ut = "Movies", gt = "Library", vt = "Movie", mt = "Refresh", bt = "Watched", pt = "Unwatched", yt = "Unstarted", kt = "Type", ft = "All", wt = "Sort", Ct = "Search", Tt = "Previous", $t = "Next", At = "Page", jt = "of", _t = "Releases", St = "Save", Rt = "Cancel", Dt = "Season", Mt = "Episode", Pt = "Logged", xt = "Log", Lt = "Done", Jt = "Skip", qt = "Free", Vt = "Rent", Bt = "Buy", Et = "Declined", Nt = "Available", Ot = "Failed", Ht = "Unknown", It = "Region", zt = "stars", Wt = "Remove", Ut = "Cast", Yt = "Crew", Gt = "Recommended", Kt = "Request", Ft = "Created", Zt = "Availability", Qt = "pending", Xt = "approved", ei = "declined", ti = "available", ii = "failed", ni = "unknown", ri = "library", ai = "watchlist", Se = {
   "Not rated": "Not rated",
   Terrible: Qe,
   "Very Poor": "Very Poor",
@@ -606,11 +606,11 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "Maximum items": "Maximum items",
   "Media type": "Media type",
   "Movies and TV shows": "Movies and TV shows",
-  Movies: gt,
+  Movies: ut,
   "TV shows": "TV shows",
   "Choose from": "Choose from",
   "Library and watchlist": "Library and watchlist",
-  Library: ut,
+  Library: gt,
   Movie: vt,
   "TV show": "TV show",
   "Pending approval": "Pending approval",
@@ -624,11 +624,11 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "No matching titles to show.": "No matching titles to show.",
   "Open CineTrack": "Open CineTrack",
   "Choose again": "Choose again",
-  Refresh: bt,
+  Refresh: mt,
   "This product uses the TMDB API but is not endorsed or certified by TMDB.": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
   "Powered by": "Powered by",
-  Watched: pt,
-  Unwatched: mt,
+  Watched: bt,
+  Unwatched: pt,
   "Episode logged": "Episode logged",
   Unstarted: yt,
   "Search this collection": "Search this collection",
@@ -664,20 +664,20 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.": "No viewings yet. Record each watch session on a title's detail page; rewatches are saved as separate sessions.",
   "View details for": "View details for",
   "Poster for": "Poster for",
-  Releases: St,
+  Releases: _t,
   "Remove from watchlist": "Remove from watchlist",
   "Add to watchlist": "Add to watchlist",
   "Request on Jellyseerr": "Request on Jellyseerr",
   "Log viewing": "Log viewing",
   "Watched at": "Watched at",
-  Save: _t,
+  Save: St,
   Cancel: Rt,
-  Season: Mt,
-  Episode: Dt,
+  Season: Dt,
+  Episode: Mt,
   "Diary rating": "Diary rating",
   "Personal rating": "Personal rating",
   "Last logged": "Last logged",
-  Logged: Lt,
+  Logged: Pt,
   "Letterboxd diary date": "Letterboxd diary date",
   "Updated viewing": "Updated viewing",
   "Open Letterboxd to log manually": "Open Letterboxd to log manually",
@@ -686,7 +686,7 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "Edit viewing of": "Edit viewing of",
   "Remove viewing of": "Remove viewing of",
   "Enter both season and episode, or leave both blank.": "Enter both season and episode, or leave both blank.",
-  Log: Pt,
+  Log: xt,
   "Viewing saved": "Viewing saved",
   "Viewing not confirmed": "Viewing not confirmed",
   "Personal rating for this title": "Personal rating for this title",
@@ -697,7 +697,7 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "Save viewing": "Save viewing",
   "Would you also like to log this on Letterboxd? Open it and complete the diary entry there; CineTrack cannot post it for you.": "Would you also like to log this on Letterboxd? Open it and complete the diary entry there; CineTrack cannot post it for you.",
   "Open Letterboxd ↗": "Open Letterboxd ↗",
-  Done: xt,
+  Done: Lt,
   "The file must be at most 1 MB.": "The file must be at most 1 MB.",
   "Could not read the diary CSV. Check the format, dates, ratings and 500-row limit.": "Could not read the diary CSV. Check the format, dates, ratings and 500-row limit.",
   "Choose at least one entry to import.": "Choose at least one entry to import.",
@@ -789,9 +789,9 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "No viewings recorded.": "No viewings recorded.",
   "Cast and crew": "Cast and crew",
   Cast: Ut,
-  Crew: Gt,
+  Crew: Yt,
   "No cast information available.": "No cast information available.",
-  Recommended: Kt,
+  Recommended: Gt,
   "Artwork is loaded from TMDB and may disclose your IP address to its image host.": "Artwork is loaded from TMDB and may disclose your IP address to its image host.",
   "Search Jellyseerr": "Search Jellyseerr",
   "Search Jellyseerr's catalog and see whether a title is already in your media server library.": "Search Jellyseerr's catalog and see whether a title is already in your media server library.",
@@ -800,7 +800,7 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "Approved · not yet available": "Approved · not yet available",
   "Available in library": "Available in library",
   "Not in library": "Not in library",
-  Request: Yt,
+  Request: Kt,
   "No Jellyseerr results found.": "No Jellyseerr results found.",
   "Your requests": "Your requests",
   Created: Ft,
@@ -912,7 +912,7 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   watchlist: ai,
   "Checked {checked} of {total} titles. Results may be incomplete. Streaming data provided by JustWatch via TMDB.": "Checked {checked} of {total} titles. Results may be incomplete. Streaming data provided by JustWatch via TMDB.",
   "Checked {checked} of {total} titles; {failures} checks failed or expired. Results may be incomplete. Streaming data provided by JustWatch via TMDB.": "Checked {checked} of {total} titles; {failures} checks failed or expired. Results may be incomplete. Streaming data provided by JustWatch via TMDB."
-}, oi = "Verschrikkelijk", si = "Slecht", li = "Gemiddeld", di = "Goed", ci = "Erg goed", hi = "Uitstekend", gi = "Meesterwerk", ui = "Overzicht", vi = "Ontdekken", bi = "Kijklijst", pi = "Geschiedenis", mi = "Aanvragen", yi = "Instellingen", ki = "Titel", fi = "Films", wi = "Bibliotheek", Ci = "Film", Ti = "Vernieuwen", $i = "Bekeken", Ai = "Niet bekeken", ji = "Niet begonnen", Si = "Type", _i = "Alles", Ri = "Sorteren", Mi = "Zoeken", Di = "Vorige", Li = "Volgende", Pi = "Pagina", xi = "van", Ji = "Verschijnt op", qi = "Opslaan", Vi = "Annuleren", Bi = "Seizoen", Ei = "Aflevering", Ni = "Vastgelegd", Oi = "Vastleggen:", Hi = "Klaar", Ii = "Overslaan", zi = "Gratis", Wi = "Huren", Ui = "Kopen", Gi = "Afgewezen", Ki = "Beschikbaar", Yi = "Mislukt", Fi = "Onbekend", Zi = "Regio", Qi = "sterren", Xi = "Verwijderen", en = "Cast", tn = "Crew", nn = "Aanbevolen", rn = "Aanvraag", an = "Aangemaakt", on = "Beschikbaarheid", sn = "wacht op goedkeuring", ln = "goedgekeurd, nog niet beschikbaar", dn = "afgewezen", cn = "beschikbaar", hn = "mislukt", gn = "onbekend", un = "bibliotheek", vn = "kijklijst", bn = {
+}, oi = "Verschrikkelijk", si = "Slecht", li = "Gemiddeld", di = "Goed", ci = "Erg goed", hi = "Uitstekend", ui = "Meesterwerk", gi = "Overzicht", vi = "Ontdekken", mi = "Kijklijst", bi = "Geschiedenis", pi = "Aanvragen", yi = "Instellingen", ki = "Titel", fi = "Films", wi = "Bibliotheek", Ci = "Film", Ti = "Vernieuwen", $i = "Bekeken", Ai = "Niet bekeken", ji = "Niet begonnen", _i = "Type", Si = "Alles", Ri = "Sorteren", Di = "Zoeken", Mi = "Vorige", Pi = "Volgende", xi = "Pagina", Li = "van", Ji = "Verschijnt op", qi = "Opslaan", Vi = "Annuleren", Bi = "Seizoen", Ei = "Aflevering", Ni = "Vastgelegd", Oi = "Vastleggen:", Hi = "Klaar", Ii = "Overslaan", zi = "Gratis", Wi = "Huren", Ui = "Kopen", Yi = "Afgewezen", Gi = "Beschikbaar", Ki = "Mislukt", Fi = "Onbekend", Zi = "Regio", Qi = "sterren", Xi = "Verwijderen", en = "Cast", tn = "Crew", nn = "Aanbevolen", rn = "Aanvraag", an = "Aangemaakt", on = "Beschikbaarheid", sn = "wacht op goedkeuring", ln = "goedgekeurd, nog niet beschikbaar", dn = "afgewezen", cn = "beschikbaar", hn = "mislukt", un = "onbekend", gn = "bibliotheek", vn = "kijklijst", mn = {
   "Not rated": "Niet beoordeeld",
   Terrible: oi,
   "Very Poor": "Zeer slecht",
@@ -922,14 +922,14 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   Good: di,
   Great: ci,
   Excellent: hi,
-  Masterpiece: gi,
-  Overview: ui,
+  Masterpiece: ui,
+  Overview: gi,
   Discover: vi,
   "My Library": "Mijn bibliotheek",
-  Watchlist: bi,
-  History: pi,
+  Watchlist: mi,
+  History: bi,
   "Where to Watch": "Waar te kijken",
-  Requests: mi,
+  Requests: pi,
   Settings: yi,
   "About & credits": "Over & credits",
   "Your cinema": "Jouw bioscoop",
@@ -994,16 +994,16 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "Clear search": "Zoekopdracht wissen",
   "Search collection": "Verzameling doorzoeken",
   "Refresh collection": "Verzameling vernieuwen",
-  Type: Si,
+  Type: _i,
   "All titles": "Alle titels",
   "Viewing status": "Kijkstatus",
-  All: _i,
+  All: Si,
   Sort: Ri,
   "No titles match these filters.": "Geen titels voldoen aan deze filters.",
   "Your library is empty. Find a movie or show in Discover.": "Je bibliotheek is leeg. Zoek een film of serie bij Ontdekken.",
   "Your watchlist is empty. Find a movie or show in Discover.": "Je kijklijst is leeg. Zoek een film of serie bij Ontdekken.",
   "Search movies and shows": "Zoek films en series",
-  Search: Mi,
+  Search: Di,
   "Refresh search and library": "Zoekresultaten en bibliotheek vernieuwen",
   "Searching TMDB": "TMDB doorzoeken",
   "Loading recommendations": "Aanbevelingen laden",
@@ -1011,10 +1011,10 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   "Looking for matching titles.": "Zoeken naar overeenkomende titels.",
   "Recommended movies": "Aanbevolen films",
   "Recommended TV shows": "Aanbevolen series",
-  Previous: Di,
-  Next: Li,
-  Page: Pi,
-  of: xi,
+  Previous: Mi,
+  Next: Pi,
+  Page: xi,
+  of: Li,
   "No results found. Try another title.": "Geen resultaten gevonden. Probeer een andere titel.",
   "No recommendations available. Try again later.": "Geen aanbevelingen beschikbaar. Probeer het later opnieuw.",
   "Search TMDB to find a movie or TV show. Your local library is not changed until you choose an action on a title.": "Zoek in TMDB naar een film of serie. Je lokale bibliotheek wordt pas gewijzigd wanneer je een actie bij een titel kiest.",
@@ -1081,9 +1081,9 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   Rent: Wi,
   Buy: Ui,
   "Approved, not yet available": "Goedgekeurd, nog niet beschikbaar",
-  Declined: Gi,
-  Available: Ki,
-  Failed: Yi,
+  Declined: Yi,
+  Available: Gi,
+  Failed: Ki,
   "No overview is available for this title.": "Er is geen beschrijving beschikbaar voor deze titel.",
   "Remove from library": "Uit bibliotheek verwijderen",
   "Add to library": "Aan bibliotheek toevoegen",
@@ -1262,76 +1262,108 @@ const Qe = "Terrible", Xe = "Poor", et = "Average", tt = "Good", it = "Great", n
   declined: dn,
   available: cn,
   failed: hn,
-  unknown: gn,
+  unknown: un,
   "partially available": "gedeeltelijk beschikbaar",
   "being added": "wordt toegevoegd",
   "pending in media server": "in afwachting op de mediaserver",
-  library: un,
+  library: gn,
   watchlist: vn,
   "Checked {checked} of {total} titles. Results may be incomplete. Streaming data provided by JustWatch via TMDB.": "{checked} van {total} titels gecontroleerd. Resultaten kunnen onvolledig zijn. Streaminggegevens van JustWatch via TMDB.",
   "Checked {checked} of {total} titles; {failures} checks failed or expired. Results may be incomplete. Streaming data provided by JustWatch via TMDB.": "{checked} van {total} titels gecontroleerd; {failures} controles mislukt of verlopen. Resultaten kunnen onvolledig zijn. Streaminggegevens van JustWatch via TMDB."
 }, ye = /* @__PURE__ */ Object.assign({
-  "./translations/en.json": _e,
-  "./translations/nl.json": bn
+  "./translations/en.json": Se,
+  "./translations/nl.json": mn
 });
-function pn(r) {
+function bn(n) {
   var e;
-  return ((r == null ? void 0 : r.language) ?? ((e = r == null ? void 0 : r.locale) == null ? void 0 : e.language) ?? "en").toLowerCase().split(/[-_]/)[0];
+  return ((n == null ? void 0 : n.language) ?? ((e = n == null ? void 0 : n.locale) == null ? void 0 : e.language) ?? "en").toLowerCase().split(/[-_]/)[0];
 }
-function ae(r, e) {
-  var i, n, a;
-  const t = ((r == null ? void 0 : r.language) ?? ((i = r == null ? void 0 : r.locale) == null ? void 0 : i.language) ?? "en").toLowerCase().replace(/_/g, "-");
-  return ((n = ye[`./translations/${t}.json`]) == null ? void 0 : n[e]) ?? ((a = ye[`./translations/${pn(r)}.json`]) == null ? void 0 : a[e]) ?? _e[e];
+function ae(n, e) {
+  var i, r, a;
+  const t = ((n == null ? void 0 : n.language) ?? ((i = n == null ? void 0 : n.locale) == null ? void 0 : i.language) ?? "en").toLowerCase().replace(/_/g, "-");
+  return ((r = ye[`./translations/${t}.json`]) == null ? void 0 : r[e]) ?? ((a = ye[`./translations/${bn(n)}.json`]) == null ? void 0 : a[e]) ?? Se[e];
 }
-function mn(r, e, t) {
-  return ae(r, e).replace(/\{(\w+)\}/g, (i, n) => n in t ? String(t[n]) : i);
+function pn(n, e, t) {
+  return ae(n, e).replace(/\{(\w+)\}/g, (i, r) => r in t ? String(t[r]) : i);
 }
-function yn(r, e, t, i) {
-  return mn(r, i ? "Checked {checked} of {total} titles; {failures} checks failed or expired. Results may be incomplete. Streaming data provided by JustWatch via TMDB." : "Checked {checked} of {total} titles. Results may be incomplete. Streaming data provided by JustWatch via TMDB.", { checked: e, total: t, failures: i });
+function yn(n, e, t, i) {
+  return pn(n, i ? "Checked {checked} of {total} titles; {failures} checks failed or expired. Results may be incomplete. Streaming data provided by JustWatch via TMDB." : "Checked {checked} of {total} titles. Results may be incomplete. Streaming data provided by JustWatch via TMDB.", { checked: e, total: t, failures: i });
 }
-function kn(r, e = Date.now()) {
-  const t = Date.parse(r.fetched_at);
+function kn(n, e = Date.now()) {
+  const t = Date.parse(n.fetched_at);
   return !Number.isFinite(t) || e - t >= 720 * 60 * 1e3;
 }
-function fn(r, e) {
-  return r.callWS({ type: "cinetrack/v1/overview", config_entry_id: e });
+function fn(n, e) {
+  return n.callWS({ type: "cinetrack/v1/overview", config_entry_id: e });
 }
-async function wn(r, e, t) {
-  return (await Re(r, "requests", e, t)).items;
+async function wn(n, e, t) {
+  return (await Re(n, "requests", e, t)).items;
 }
-async function ke(r, e, t, i) {
-  return (await r.callWS({
+async function ke(n, e, t, i) {
+  return (await n.callWS({
     type: `cinetrack/v1/${i}`,
     config_entry_id: e,
     profile_id: t
   })).items;
 }
-async function Cn(r, e, t) {
-  return (await Re(r, "history/detailed", e, t)).items;
+async function Cn(n, e, t) {
+  return (await Re(n, "history/detailed", e, t)).items;
 }
-async function Tn(r, e, t, i) {
-  return (await r.callWS({
+async function Tn(n, e, t, i) {
+  return (await n.callWS({
     type: "cinetrack/v1/collection/recent",
     config_entry_id: e,
     profile_id: t,
     kind: i
   })).items;
 }
-async function $n(r, e, t, i, n = !1) {
-  return (await r.callWS({
+async function $n(n, e, t, i, r = !1) {
+  return (await n.callWS({
     type: "cinetrack/v1/metadata/availability",
     config_entry_id: e,
     media_type: t,
     external_id: i,
-    refresh: n
+    refresh: r
   })).availability;
 }
-async function Re(r, e, t, i) {
-  return r.callWS({
+async function Re(n, e, t, i) {
+  return n.callWS({
     type: `cinetrack/v1/${e}`,
     config_entry_id: t,
     profile_id: i
   });
+}
+function An(n, e) {
+  var c, g, h, y;
+  const t = n == null ? void 0 : n.locale, i = (t == null ? void 0 : t.date_format) === "system" ? void 0 : (t == null ? void 0 : t.language) ?? (n == null ? void 0 : n.language), r = /^\d{4}-\d{2}-\d{2}$/.test(e), a = r ? "UTC" : (t == null ? void 0 : t.time_zone) === "server" ? (c = n == null ? void 0 : n.config) == null ? void 0 : c.time_zone : void 0, o = new Date(r ? `${e}T00:00:00Z` : e), l = new Intl.DateTimeFormat(i, {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    timeZone: a
+  });
+  if ((t == null ? void 0 : t.date_format) === "custom" && t.date_format_custom) {
+    const b = t.date_format_custom, v = b.match(/YYYY|YY|MM|M|DD|D|[-/. ]/g), d = v == null ? void 0 : v.filter((p) => /^[YMD]/.test(p)).map((p) => p[0]);
+    if ((v == null ? void 0 : v.join("")) === b && (d == null ? void 0 : d.length) === 3 && new Set(d).size === 3)
+      return v.map((p) => {
+        const m = p[0] === "Y" ? "year" : p[0] === "M" ? "month" : p[0] === "D" ? "day" : void 0;
+        if (!m) return p;
+        const w = p === "YY" || p === "MM" || p === "DD" ? "2-digit" : "numeric";
+        return new Intl.DateTimeFormat(i, { [m]: w, timeZone: a }).formatToParts(o).find((L) => L.type === m).value;
+      }).join("");
+  }
+  let s = l.format(o);
+  if ((t == null ? void 0 : t.date_format) === "DMY" || (t == null ? void 0 : t.date_format) === "MDY" || (t == null ? void 0 : t.date_format) === "YMD") {
+    const b = l.formatToParts(o), v = {
+      D: (g = b.find((m) => m.type === "day")) == null ? void 0 : g.value,
+      M: (h = b.find((m) => m.type === "month")) == null ? void 0 : h.value,
+      Y: (y = b.find((m) => m.type === "year")) == null ? void 0 : y.value
+    }, d = t.date_format.split("").map((m) => v[m]);
+    let p = 0;
+    s = b.map(
+      (m) => m.type === "day" || m.type === "month" || m.type === "year" ? d[p++] : m.value
+    ).join("");
+  }
+  return s;
 }
 const M = {
   watchlist: { tag: "cinetrack-watchlist-card", name: "CineTrack Watchlist", description: "Recently added watchlist titles." },
@@ -1339,20 +1371,20 @@ const M = {
   available: { tag: "cinetrack-subscriptions-card", name: "CineTrack Subscriptions", description: "Titles available through configured subscriptions." },
   random: { tag: "cinetrack-random-card", name: "CineTrack Random Recommendation", description: "Choose a random title from your library or watchlist." },
   requests: { tag: "cinetrack-requests-card", name: "CineTrack Pending Requests", description: "Local Jellyseerr request observations." }
-}, An = new URL("data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20xmlns:xlink='http://www.w3.org/1999/xlink'%20viewBox='0%200%20423.04%2035.4'%3e%3cdefs%3e%3cstyle%3e.cls-1{fill:url(%23linear-gradient);}%3c/style%3e%3clinearGradient%20id='linear-gradient'%20y1='17.7'%20x2='423.04'%20y2='17.7'%20gradientUnits='userSpaceOnUse'%3e%3cstop%20offset='0'%20stop-color='%2390cea1'/%3e%3cstop%20offset='0.56'%20stop-color='%233cbec9'/%3e%3cstop%20offset='1'%20stop-color='%2300b3e5'/%3e%3c/linearGradient%3e%3c/defs%3e%3ctitle%3eAsset%201%3c/title%3e%3cg%20id='Layer_2'%20data-name='Layer%202'%3e%3cg%20id='Layer_1-2'%20data-name='Layer%201'%3e%3cpath%20class='cls-1'%20d='M227.5,0h8.9l8.75,23.2h.1L254.15,0h8.35L247.9,35.4h-6.25Zm46.6,0h7.8V35.4h-7.8Zm22.2,0h24.05V7.2H304.1v6.6h15.35V21H304.1v7.2h17.15v7.2H296.3Zm55,0H363a33.54,33.54,0,0,1,8.07,1A18.55,18.55,0,0,1,377.75,4a15.1,15.1,0,0,1,4.52,5.53A18.5,18.5,0,0,1,384,17.8a16.91,16.91,0,0,1-1.63,7.58,16.37,16.37,0,0,1-4.37,5.5,19.52,19.52,0,0,1-6.35,3.37A24.59,24.59,0,0,1,364,35.4H351.29Zm7.81,28.2h4a21.57,21.57,0,0,0,5-.55,10.87,10.87,0,0,0,4-1.83,8.69,8.69,0,0,0,2.67-3.34,11.92,11.92,0,0,0,1-5.08,9.87,9.87,0,0,0-1-4.52,9,9,0,0,0-2.62-3.18,11.68,11.68,0,0,0-3.88-1.88,17.43,17.43,0,0,0-4.67-.62h-4.6ZM395.24,0h13.2a34.42,34.42,0,0,1,4.63.32,12.9,12.9,0,0,1,4.17,1.3,7.88,7.88,0,0,1,3,2.73A8.34,8.34,0,0,1,421.39,9a7.42,7.42,0,0,1-1.67,5,9.28,9.28,0,0,1-4.43,2.82v.1a10,10,0,0,1,3.18,1,8.38,8.38,0,0,1,2.45,1.85,7.79,7.79,0,0,1,1.57,2.62,9.16,9.16,0,0,1,.55,3.2,8.52,8.52,0,0,1-1.2,4.68,9.42,9.42,0,0,1-3.1,3,13.38,13.38,0,0,1-4.27,1.65,23.11,23.11,0,0,1-4.73.5h-14.5ZM403,14.15h5.65a8.16,8.16,0,0,0,1.78-.2A4.78,4.78,0,0,0,412,13.3a3.34,3.34,0,0,0,1.13-1.2,3.63,3.63,0,0,0,.42-1.8,3.22,3.22,0,0,0-.47-1.82,3.33,3.33,0,0,0-1.23-1.13,5.77,5.77,0,0,0-1.7-.58,10.79,10.79,0,0,0-1.85-.17H403Zm0,14.65h7a8.91,8.91,0,0,0,1.83-.2,4.78,4.78,0,0,0,1.67-.7,4,4,0,0,0,1.23-1.3,3.71,3.71,0,0,0,.47-2,3.13,3.13,0,0,0-.62-2A4,4,0,0,0,413,21.45,7.83,7.83,0,0,0,411,20.9a15.12,15.12,0,0,0-2.05-.15H403Zm-199,6.53H205a17.66,17.66,0,0,0,17.66-17.66h0A17.67,17.67,0,0,0,205,0h-.91A17.67,17.67,0,0,0,186.4,17.67h0A17.66,17.66,0,0,0,204.06,35.33ZM10.1,6.9H0V0H28V6.9H17.9V35.4H10.1ZM39,0h7.8V13.2H61.9V0h7.8V35.4H61.9V20.1H46.75V35.4H39ZM80.2,0h24V7.2H88v6.6h15.35V21H88v7.2h17.15v7.2h-25Zm55,0H147l8.15,23.1h.1L163.45,0H175.2V35.4h-7.8V8.25h-.1L158,35.4h-5.95l-9-27.15H143V35.4h-7.8Z'/%3e%3c/g%3e%3c/g%3e%3c/svg%3e", import.meta.url).href;
-function X(r) {
-  if (!r || typeof r != "object" || typeof r.type != "string" || !Object.values(M).some((e) => r.type === `custom:${e.tag}`))
+}, jn = new URL("data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20xmlns:xlink='http://www.w3.org/1999/xlink'%20viewBox='0%200%20423.04%2035.4'%3e%3cdefs%3e%3cstyle%3e.cls-1{fill:url(%23linear-gradient);}%3c/style%3e%3clinearGradient%20id='linear-gradient'%20y1='17.7'%20x2='423.04'%20y2='17.7'%20gradientUnits='userSpaceOnUse'%3e%3cstop%20offset='0'%20stop-color='%2390cea1'/%3e%3cstop%20offset='0.56'%20stop-color='%233cbec9'/%3e%3cstop%20offset='1'%20stop-color='%2300b3e5'/%3e%3c/linearGradient%3e%3c/defs%3e%3ctitle%3eAsset%201%3c/title%3e%3cg%20id='Layer_2'%20data-name='Layer%202'%3e%3cg%20id='Layer_1-2'%20data-name='Layer%201'%3e%3cpath%20class='cls-1'%20d='M227.5,0h8.9l8.75,23.2h.1L254.15,0h8.35L247.9,35.4h-6.25Zm46.6,0h7.8V35.4h-7.8Zm22.2,0h24.05V7.2H304.1v6.6h15.35V21H304.1v7.2h17.15v7.2H296.3Zm55,0H363a33.54,33.54,0,0,1,8.07,1A18.55,18.55,0,0,1,377.75,4a15.1,15.1,0,0,1,4.52,5.53A18.5,18.5,0,0,1,384,17.8a16.91,16.91,0,0,1-1.63,7.58,16.37,16.37,0,0,1-4.37,5.5,19.52,19.52,0,0,1-6.35,3.37A24.59,24.59,0,0,1,364,35.4H351.29Zm7.81,28.2h4a21.57,21.57,0,0,0,5-.55,10.87,10.87,0,0,0,4-1.83,8.69,8.69,0,0,0,2.67-3.34,11.92,11.92,0,0,0,1-5.08,9.87,9.87,0,0,0-1-4.52,9,9,0,0,0-2.62-3.18,11.68,11.68,0,0,0-3.88-1.88,17.43,17.43,0,0,0-4.67-.62h-4.6ZM395.24,0h13.2a34.42,34.42,0,0,1,4.63.32,12.9,12.9,0,0,1,4.17,1.3,7.88,7.88,0,0,1,3,2.73A8.34,8.34,0,0,1,421.39,9a7.42,7.42,0,0,1-1.67,5,9.28,9.28,0,0,1-4.43,2.82v.1a10,10,0,0,1,3.18,1,8.38,8.38,0,0,1,2.45,1.85,7.79,7.79,0,0,1,1.57,2.62,9.16,9.16,0,0,1,.55,3.2,8.52,8.52,0,0,1-1.2,4.68,9.42,9.42,0,0,1-3.1,3,13.38,13.38,0,0,1-4.27,1.65,23.11,23.11,0,0,1-4.73.5h-14.5ZM403,14.15h5.65a8.16,8.16,0,0,0,1.78-.2A4.78,4.78,0,0,0,412,13.3a3.34,3.34,0,0,0,1.13-1.2,3.63,3.63,0,0,0,.42-1.8,3.22,3.22,0,0,0-.47-1.82,3.33,3.33,0,0,0-1.23-1.13,5.77,5.77,0,0,0-1.7-.58,10.79,10.79,0,0,0-1.85-.17H403Zm0,14.65h7a8.91,8.91,0,0,0,1.83-.2,4.78,4.78,0,0,0,1.67-.7,4,4,0,0,0,1.23-1.3,3.71,3.71,0,0,0,.47-2,3.13,3.13,0,0,0-.62-2A4,4,0,0,0,413,21.45,7.83,7.83,0,0,0,411,20.9a15.12,15.12,0,0,0-2.05-.15H403Zm-199,6.53H205a17.66,17.66,0,0,0,17.66-17.66h0A17.67,17.67,0,0,0,205,0h-.91A17.67,17.67,0,0,0,186.4,17.67h0A17.66,17.66,0,0,0,204.06,35.33ZM10.1,6.9H0V0H28V6.9H17.9V35.4H10.1ZM39,0h7.8V13.2H61.9V0h7.8V35.4H61.9V20.1H46.75V35.4H39ZM80.2,0h24V7.2H88v6.6h15.35V21H88v7.2h17.15v7.2h-25Zm55,0H147l8.15,23.1h.1L163.45,0H175.2V35.4h-7.8V8.25h-.1L158,35.4h-5.95l-9-27.15H143V35.4h-7.8Z'/%3e%3c/g%3e%3c/g%3e%3c/svg%3e", import.meta.url).href;
+function X(n) {
+  if (!n || typeof n != "object" || typeof n.type != "string" || !Object.values(M).some((e) => n.type === `custom:${e.tag}`))
     throw new Error("Invalid CineTrack card type");
-  if (r.title !== void 0 && (typeof r.title != "string" || r.title.length > 100))
+  if (n.title !== void 0 && (typeof n.title != "string" || n.title.length > 100))
     throw new Error("Title must be text of at most 100 characters");
-  if (r.limit !== void 0 && (!Number.isInteger(r.limit) || r.limit < 1 || r.limit > 20))
+  if (n.limit !== void 0 && (!Number.isInteger(n.limit) || n.limit < 1 || n.limit > 20))
     throw new Error("Limit must be an integer from 1 to 20");
-  if (r.media_type !== void 0 && !["all", "movie", "tv"].includes(r.media_type))
+  if (n.media_type !== void 0 && !["all", "movie", "tv"].includes(n.media_type))
     throw new Error("Invalid media type");
-  if (r.source !== void 0 && !["both", "library", "watchlist"].includes(r.source))
+  if (n.source !== void 0 && !["both", "library", "watchlist"].includes(n.source))
     throw new Error("Invalid title source");
 }
-class ee extends R {
+class ee extends D {
   setConfig(e) {
     X(e), this.config = { ...e };
   }
@@ -1371,38 +1403,38 @@ class ee extends R {
     }));
   }
   render() {
-    if (!this.config) return h;
+    if (!this.config) return u;
     const e = this.config.type === `custom:${M.random.tag}`, t = (i) => ae(this.hass, i);
-    return b`
+    return k`
       <label>${t("Title")}<input .value=${this.config.title ?? ""} maxlength="100"
         @change=${(i) => this.updateField("title", i.target.value)}></label>
-      ${e ? h : b`<label>${t("Maximum items")}<input type="number" min="1" max="20" .value=${String(this.config.limit ?? 5)}
+      ${e ? u : k`<label>${t("Maximum items")}<input type="number" min="1" max="20" .value=${String(this.config.limit ?? 5)}
         @change=${(i) => this.updateField("limit", i.target.value)}></label>`}
       <label>${t("Media type")}<select .value=${this.config.media_type ?? "all"}
         @change=${(i) => this.updateField("media_type", i.target.value)}>
         <option value="all">${t("Movies and TV shows")}</option><option value="movie">${t("Movies")}</option><option value="tv">${t("TV shows")}</option>
       </select></label>
-      ${e ? b`<label>${t("Choose from")}<select .value=${this.config.source ?? "both"}
+      ${e ? k`<label>${t("Choose from")}<select .value=${this.config.source ?? "both"}
         @change=${(i) => this.updateField("source", i.target.value)}>
         <option value="both">${t("Library and watchlist")}</option><option value="library">${t("Library")}</option><option value="watchlist">${t("Watchlist")}</option>
-      </select></label>` : h}
+      </select></label>` : u}
     `;
   }
 }
-m(ee, "properties", { config: { state: !0 }, hass: { attribute: !1 } }), m(ee, "styles", Ce`
+f(ee, "properties", { config: { state: !0 }, hass: { attribute: !1 } }), f(ee, "styles", Ce`
     label { display: grid; gap: 5px; margin: 12px 0; color: var(--secondary-text-color); }
     input, select { font: inherit; color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 6px; padding: 8px; }
   `);
-class te extends R {
+class te extends D {
   constructor() {
     super();
-    m(this, "connection");
-    m(this, "connected");
-    m(this, "userId");
-    m(this, "messageKey");
-    m(this, "messageSummary");
-    m(this, "generation", 0);
-    m(this, "configChanged", !1);
+    f(this, "connection");
+    f(this, "connected");
+    f(this, "userId");
+    f(this, "messageKey");
+    f(this, "messageSummary");
+    f(this, "generation", 0);
+    f(this, "configChanged", !1);
     this.state = "loading", this.rows = [], this.message = "";
   }
   static getConfigElement() {
@@ -1427,8 +1459,8 @@ class te extends R {
     this.generation++, super.disconnectedCallback();
   }
   updated() {
-    var t, i, n, a, o, l, s, d;
-    (this.configChanged || this.connection !== ((t = this.hass) == null ? void 0 : t.connection) || this.connected !== ((i = this.hass) == null ? void 0 : i.connected) || this.userId !== ((a = (n = this.hass) == null ? void 0 : n.user) == null ? void 0 : a.id)) && (this.configChanged = !1, this.connection = (o = this.hass) == null ? void 0 : o.connection, this.connected = (l = this.hass) == null ? void 0 : l.connected, this.userId = (d = (s = this.hass) == null ? void 0 : s.user) == null ? void 0 : d.id, this.load());
+    var t, i, r, a, o, l, s, c;
+    (this.configChanged || this.connection !== ((t = this.hass) == null ? void 0 : t.connection) || this.connected !== ((i = this.hass) == null ? void 0 : i.connected) || this.userId !== ((a = (r = this.hass) == null ? void 0 : r.user) == null ? void 0 : a.id)) && (this.configChanged = !1, this.connection = (o = this.hass) == null ? void 0 : o.connection, this.connected = (l = this.hass) == null ? void 0 : l.connected, this.userId = (c = (s = this.hass) == null ? void 0 : s.user) == null ? void 0 : c.id, this.load());
   }
   get kind() {
     return Object.keys(M).find((t) => {
@@ -1440,16 +1472,16 @@ class te extends R {
     var i;
     return !((i = this.config) != null && i.media_type) || this.config.media_type === "all" || this.config.media_type === t.media_type;
   }
-  async collections(t, i, n, a) {
+  async collections(t, i, r, a) {
     const [o, l] = await Promise.all([
-      a !== "watchlist" ? ke(t, i, n, "library") : Promise.resolve([]),
-      a !== "library" ? ke(t, i, n, "watchlist") : Promise.resolve([])
+      a !== "watchlist" ? ke(t, i, r, "library") : Promise.resolve([]),
+      a !== "library" ? ke(t, i, r, "watchlist") : Promise.resolve([])
     ]);
     return [...new Map([...o, ...l].filter((s) => this.matchesFilter(s)).map((s) => [s.id, s])).values()];
   }
   async load() {
-    const t = ++this.generation, i = this.hass, n = this.config;
-    if (!(!i || !n || !this.isConnected)) {
+    const t = ++this.generation, i = this.hass, r = this.config;
+    if (!(!i || !r || !this.isConnected)) {
       if (this.rows = [], this.message = "", this.messageKey = void 0, this.messageSummary = void 0, !i.connected) {
         this.state = "offline";
         return;
@@ -1460,60 +1492,58 @@ class te extends R {
         if (o.length !== 1) throw new Error("CineTrack is not loaded");
         const l = o[0].entry_id, s = await fn(i, l);
         if (t !== this.generation || !this.isConnected) return;
-        const d = s.profile.id;
-        let u = [], g = "", p, y;
+        const c = s.profile.id;
+        let g = [], h = "", y, b;
         if (this.kind === "watchlist")
-          u = (await Tn(i, l, d, "watchlist")).filter((c) => this.matchesFilter(c.media)).map((c) => ({
-            key: c.media.id,
-            title: c.media.title,
+          g = (await Tn(i, l, c, "watchlist")).filter((d) => this.matchesFilter(d.media)).map((d) => ({
+            key: d.media.id,
+            title: d.media.title,
             subtitle: "",
-            subtitleKey: c.media.media_type === "tv" ? "TV show" : "Movie"
+            subtitleKey: d.media.media_type === "tv" ? "TV show" : "Movie"
           }));
         else if (this.kind === "recent")
-          u = (await Cn(i, l, d)).filter((c) => this.matchesFilter(c.media)).map((c) => {
-            var A;
-            return {
-              key: c.viewing.id,
-              title: c.media.title,
-              subtitle: `${c.viewing.diary_date ?? new Date(c.viewing.watched_at).toLocaleDateString(((A = i.locale) == null ? void 0 : A.language) ?? i.language)}${c.viewing.season !== null ? ` · S${c.viewing.season} E${c.viewing.episode}` : ""}`
-            };
-          });
+          g = (await Cn(i, l, c)).filter((d) => this.matchesFilter(d.media)).map((d) => ({
+            key: d.viewing.id,
+            title: d.media.title,
+            subtitleDate: d.viewing.diary_date ?? d.viewing.watched_at,
+            subtitle: d.viewing.season !== null ? ` · S${d.viewing.season} E${d.viewing.episode}` : ""
+          }));
         else if (this.kind === "requests")
-          u = (await wn(i, l, d)).filter((c) => this.matchesFilter(c.media) && ["pending", "approved", "unknown"].includes(c.request.status)).map((c) => ({
-            key: c.request.id,
-            title: c.media.title,
+          g = (await wn(i, l, c)).filter((d) => this.matchesFilter(d.media) && ["pending", "approved", "unknown"].includes(d.request.status)).map((d) => ({
+            key: d.request.id,
+            title: d.media.title,
             subtitle: "",
-            subtitleKey: { pending: "Pending approval", approved: "Approved · availability not confirmed", unknown: "Outcome not confirmed" }[c.request.status]
-          })), p = "Last known local request status. Refresh in CineTrack to reconcile with Jellyseerr.";
+            subtitleKey: { pending: "Pending approval", approved: "Approved · availability not confirmed", unknown: "Outcome not confirmed" }[d.request.status]
+          })), y = "Last known local request status. Refresh in CineTrack to reconcile with Jellyseerr.";
         else {
-          const v = await this.collections(i, l, d, this.kind === "random" ? n.source ?? "both" : "both");
+          const v = await this.collections(i, l, c, this.kind === "random" ? r.source ?? "both" : "both");
           if (this.kind === "random") {
-            const c = v[Math.floor(Math.random() * v.length)];
-            u = c ? [{ key: c.id, title: c.title, subtitle: "", subtitleKey: c.media_type === "tv" ? "TV show" : "Movie" }] : [];
+            const d = v[Math.floor(Math.random() * v.length)];
+            g = d ? [{ key: d.id, title: d.title, subtitle: "", subtitleKey: d.media_type === "tv" ? "TV show" : "Movie" }] : [];
           } else {
-            const A = v.filter((j) => j.external_ids.some((G) => G.namespace === "tmdb")).slice(0, 40);
-            let U = 0;
-            for (let j = 0; j < A.length; j += 4) {
+            const p = v.filter((w) => w.external_ids.some((L) => L.namespace === "tmdb")).slice(0, 40);
+            let m = 0;
+            for (let w = 0; w < p.length; w += 4) {
               if (t !== this.generation || !this.isConnected) return;
-              const G = await Promise.all(A.slice(j, j + 4).map(async (S) => {
-                const Me = S.external_ids.find((O) => O.namespace === "tmdb");
+              const L = await Promise.all(p.slice(w, w + 4).map(async (S) => {
+                const De = S.external_ids.find((I) => I.namespace === "tmdb");
                 try {
-                  const O = await $n(i, l, S.media_type, Me.value);
-                  if (kn(O))
-                    return U++, null;
-                  const oe = O.providers.filter((H) => H.included_in_subscription && H.categories.includes("subscription"));
-                  return oe.length ? { key: S.id, title: S.title, subtitle: oe.map((H) => H.name).join(", ") } : null;
+                  const I = await $n(i, l, S.media_type, De.value);
+                  if (kn(I))
+                    return m++, null;
+                  const oe = I.providers.filter((z) => z.included_in_subscription && z.categories.includes("subscription"));
+                  return oe.length ? { key: S.id, title: S.title, subtitle: oe.map((z) => z.name).join(", ") } : null;
                 } catch {
-                  return U++, null;
+                  return m++, null;
                 }
               }));
-              u.push(...G.filter((S) => S !== null));
+              g.push(...L.filter((S) => S !== null));
             }
-            y = { checked: A.length, total: v.length, failures: U };
+            b = { checked: p.length, total: v.length, failures: m };
           }
         }
         if (t !== this.generation || !this.isConnected) return;
-        this.rows = u.slice(0, n.limit ?? 5), this.messageKey = p, this.messageSummary = y, this.message = g, this.state = "ready";
+        this.rows = g.slice(0, r.limit ?? 5), this.messageKey = y, this.messageSummary = b, this.message = h, this.state = "ready";
       } catch {
         if (t !== this.generation || !this.isConnected) return;
         this.state = "error", this.messageKey = "CineTrack could not be loaded. Check the integration and administrator access.", this.message = this.messageKey;
@@ -1521,23 +1551,23 @@ class te extends R {
     }
   }
   render() {
-    if (!this.config) return h;
-    const t = (a) => ae(this.hass, a), i = this.config.title || t(M[this.kind].name), n = this.messageKey ? t(this.messageKey) : this.messageSummary ? yn(this.hass, this.messageSummary.checked, this.messageSummary.total, this.messageSummary.failures) : this.message;
-    return b`<ha-card>
+    if (!this.config) return u;
+    const t = (a) => ae(this.hass, a), i = this.config.title || t(M[this.kind].name), r = this.messageKey ? t(this.messageKey) : this.messageSummary ? yn(this.hass, this.messageSummary.checked, this.messageSummary.total, this.messageSummary.failures) : this.message;
+    return k`<ha-card>
       <h2>${i}</h2>
-      ${this.state === "loading" ? b`<p role="status">${t("Loading CineTrack…")}</p>` : h}
-      ${this.state === "offline" ? b`<p role="status">${t("Home Assistant is disconnected.")}</p>` : h}
-      ${this.state === "error" ? b`<p role="alert">${n}</p>` : h}
-      ${this.state === "ready" ? b`
-        ${this.rows.length ? b`<ul>${this.rows.map((a) => b`<li><strong>${a.title}</strong><span class="subtitle">${a.subtitleKey ? t(a.subtitleKey) : a.subtitle}</span></li>`)}</ul>` : b`<p>${t(this.kind === "available" ? "No confirmed subscription matches to show." : "No matching titles to show.")}</p>`}
-        ${n ? b`<p>${n}</p>` : h}
-        ${this.kind === "available" ? b`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${An} alt="The Movie Database"></a> · ${t("This product uses the TMDB API but is not endorsed or certified by TMDB.")} ${t("Powered by")} <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.</p>` : h}
-      ` : h}
+      ${this.state === "loading" ? k`<p role="status">${t("Loading CineTrack…")}</p>` : u}
+      ${this.state === "offline" ? k`<p role="status">${t("Home Assistant is disconnected.")}</p>` : u}
+      ${this.state === "error" ? k`<p role="alert">${r}</p>` : u}
+      ${this.state === "ready" ? k`
+        ${this.rows.length ? k`<ul>${this.rows.map((a) => k`<li><strong>${a.title}</strong><span class="subtitle">${a.subtitleDate ? An(this.hass, a.subtitleDate) : ""}${a.subtitleKey ? t(a.subtitleKey) : a.subtitle}</span></li>`)}</ul>` : k`<p>${t(this.kind === "available" ? "No confirmed subscription matches to show." : "No matching titles to show.")}</p>`}
+        ${r ? k`<p>${r}</p>` : u}
+        ${this.kind === "available" ? k`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${jn} alt="The Movie Database"></a> · ${t("This product uses the TMDB API but is not endorsed or certified by TMDB.")} ${t("Powered by")} <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.</p>` : u}
+      ` : u}
       <div class="actions"><a href="/cinetrack">${t("Open CineTrack")}</a><button type="button" @click=${this.load}>${t(this.kind === "random" ? "Choose again" : "Refresh")}</button></div>
     </ha-card>`;
   }
 }
-m(te, "properties", { hass: { attribute: !1 }, config: { state: !0 }, state: { state: !0 }, rows: { state: !0 }, message: { state: !0 } }), m(te, "styles", Ce`
+f(te, "properties", { hass: { attribute: !1 }, config: { state: !0 }, state: { state: !0 }, rows: { state: !0 }, message: { state: !0 } }), f(te, "styles", Ce`
     :host { display: block; color: var(--primary-text-color); font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif); }
     ha-card { padding: 16px; }
     h2 { font-size: 1.1rem; margin: 0 0 12px; }
@@ -1551,8 +1581,8 @@ m(te, "properties", { hass: { attribute: !1 }, config: { state: !0 }, state: { s
     :focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
   `);
 customElements.get("cinetrack-card-editor") || customElements.define("cinetrack-card-editor", ee);
-const q = window;
-q.customCards ?? (q.customCards = []);
-for (const r of Object.values(M))
-  customElements.get(r.tag) || customElements.define(r.tag, class extends te {
-  }), q.customCards.some((e) => e.type === r.tag) || q.customCards.push({ type: r.tag, name: r.name, description: r.description, preview: !1 });
+const B = window;
+B.customCards ?? (B.customCards = []);
+for (const n of Object.values(M))
+  customElements.get(n.tag) || customElements.define(n.tag, class extends te {
+  }), B.customCards.some((e) => e.type === n.tag) || B.customCards.push({ type: n.tag, name: n.name, description: n.description, preview: !1 });

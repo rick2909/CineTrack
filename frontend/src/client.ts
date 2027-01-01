@@ -5,7 +5,8 @@ export interface Hass {
   language?: string;
   locale?: {
     language: string;
-    date_format: "language" | "system" | "DMY" | "MDY" | "YMD";
+    date_format: "language" | "system" | "DMY" | "MDY" | "YMD" | "custom";
+    date_format_custom?: string;
     time_format: "language" | "system" | "12" | "24";
     time_zone: "local" | "server";
   };
@@ -471,14 +472,29 @@ export function dateTimeLocal(value: string): string {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
 
-export function formatHassDateTime(hass: Hass | undefined, value: string, dateOnly = false): string {
+export function formatHassDate(hass: Hass | undefined, value: string): string {
   const locale = hass?.locale;
-  const language = locale?.date_format === "system" ? undefined : locale?.language;
+  const language = locale?.date_format === "system" ? undefined : locale?.language ?? hass?.language;
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
   const timeZone = dateOnly ? "UTC" : locale?.time_zone === "server" ? hass?.config?.time_zone : undefined;
   const date = new Date(dateOnly ? `${value}T00:00:00Z` : value);
   const formatter = new Intl.DateTimeFormat(language, {
     year: "numeric", month: "numeric", day: "numeric", timeZone,
   });
+  if (locale?.date_format === "custom" && locale.date_format_custom) {
+    const pattern = locale.date_format_custom;
+    const tokens = pattern.match(/YYYY|YY|MM|M|DD|D|[-/. ]/g);
+    const fields = tokens?.filter((token) => /^[YMD]/.test(token)).map((token) => token[0]);
+    if (tokens?.join("") === pattern && fields?.length === 3 && new Set(fields).size === 3) {
+      return tokens.map((token) => {
+        const field = token[0] === "Y" ? "year" : token[0] === "M" ? "month" : token[0] === "D" ? "day" : undefined;
+        if (!field) return token;
+        const width = token === "YY" || token === "MM" || token === "DD" ? "2-digit" : "numeric";
+        return new Intl.DateTimeFormat(language, { [field]: width, timeZone })
+          .formatToParts(date).find((part) => part.type === field)!.value;
+      }).join("");
+    }
+  }
   let dateText = formatter.format(date);
   if (locale?.date_format === "DMY" || locale?.date_format === "MDY" || locale?.date_format === "YMD") {
     const parts = formatter.formatToParts(date);
@@ -495,14 +511,22 @@ export function formatHassDateTime(hass: Hass | undefined, value: string, dateOn
         : part.value,
     ).join("");
   }
+  return dateText;
+}
+
+export function formatHassDateTime(hass: Hass | undefined, value: string, dateOnly = false): string {
+  const dateText = formatHassDate(hass, value);
   if (dateOnly) return dateText;
-  const timeLanguage = locale?.time_format === "system" ? undefined : locale?.language;
+  const locale = hass?.locale;
+  const timeLanguage = locale?.language ?? hass?.language;
+  const hourLanguage = locale?.time_format === "system" ? undefined : timeLanguage;
   const hour12 = locale?.time_format === "12" ? true
     : locale?.time_format === "24" ? false
-    : new Intl.DateTimeFormat(timeLanguage, { hour: "numeric" }).resolvedOptions().hour12;
+    : new Intl.DateTimeFormat(hourLanguage, { hour: "numeric" }).resolvedOptions().hour12;
+  const timeZone = locale?.time_zone === "server" ? hass?.config?.time_zone : undefined;
   const time = new Intl.DateTimeFormat(timeLanguage, {
     hour: "numeric", minute: "2-digit", hourCycle: hour12 ? "h12" : "h23", timeZone,
-  }).format(date);
+  }).format(new Date(value));
   return `${dateText}, ${time}`;
 }
 

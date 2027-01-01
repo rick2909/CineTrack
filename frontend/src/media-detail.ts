@@ -5,6 +5,8 @@ import {
   availabilityIsStale,
   artworkUrl,
   dateTimeLocal,
+  formatHassDate,
+  formatHassDateTime,
   letterboxdLink,
   metadataMediaCard,
   nextEpisode,
@@ -345,7 +347,7 @@ export class CineTrackMediaDetail extends LitElement {
           ${this.availabilityState === "error" ? html`<p class="muted" role="alert">${this.availabilityError ?? t("Availability could not be checked. Try again.")}</p>` : nothing}
           ${this.availabilityState === "idle" && !tmdbId ? html`<p class="muted">${t("This title has no TMDB reference, so availability has not been checked.")}</p>` : nothing}
           ${this.availabilityState === "ready" && availabilityStale
-            ? html`<p class="muted availability-status" role="status">${t("Last checked")} ${new Date(this.availability!.fetched_at).toLocaleString()}. ${t("This availability data may be out of date.")}</p>`
+            ? html`<p class="muted availability-status" role="status">${t("Last checked")} ${Number.isNaN(Date.parse(this.availability!.fetched_at)) ? t("Unknown") : formatHassDateTime(this.hass, this.availability!.fetched_at)}. ${t("This availability data may be out of date.")}</p>`
             : nothing}
           ${this.availabilityState === "ready" && this.availability?.providers.length
             ? html`
@@ -416,7 +418,7 @@ export class CineTrackMediaDetail extends LitElement {
           </section>
           <section>
             <h2>${t("Viewing history")}</h2>
-            ${this.local?.viewings.length ? html`<div class="history">${this.local.viewings.map((viewing) => html`<div class="viewing"><span class="small">${viewing.diary_date ? `${t("Letterboxd diary date")} ${viewing.diary_date}${viewing.updated_at !== viewing.created_at ? ` · ${t("Updated viewing")}: ${new Date(viewing.watched_at).toLocaleString()}` : ""}` : new Date(viewing.watched_at).toLocaleString()}${viewing.diary_rating != null ? ` · ${t("Diary rating")} ${viewing.diary_rating / 2} / 5` : ""}${viewing.season !== null ? ` · S${viewing.season} E${viewing.episode}` : ""}</span><button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "remove-viewing", viewingId: viewing.id })}>${t("Remove")}</button></div>`)}</div>` : html`<p class="muted">${t("No viewings recorded.")}</p>`}
+            ${this.local?.viewings.length ? html`<div class="history">${this.local.viewings.map((viewing) => html`<div class="viewing"><span class="small">${viewing.diary_date ? `${t("Letterboxd diary date")} ${formatHassDate(this.hass, viewing.diary_date)}${viewing.updated_at !== viewing.created_at ? ` · ${t("Updated viewing")}: ${formatHassDateTime(this.hass, viewing.watched_at)}` : ""}` : formatHassDateTime(this.hass, viewing.watched_at)}${viewing.diary_rating != null ? ` · ${t("Diary rating")} ${viewing.diary_rating / 2} / 5` : ""}${viewing.season !== null ? ` · S${viewing.season} E${viewing.episode}` : ""}</span><button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "remove-viewing", viewingId: viewing.id })}>${t("Remove")}</button></div>`)}</div>` : html`<p class="muted">${t("No viewings recorded.")}</p>`}
           </section>` : nothing}
       </div>
       ${this.metadata ? html`<section class="credits" aria-label=${t("Cast and crew")}>

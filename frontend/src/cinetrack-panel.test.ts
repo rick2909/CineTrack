@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CineTrackPanel } from "./cinetrack-panel";
-import { availabilityIsStale, dateTimeLocal, formatHassDateTime, getMetadata, searchMetadata } from "./client";
+import { availabilityIsStale, dateTimeLocal, formatHassDate, formatHassDateTime, getMetadata, searchMetadata } from "./client";
 import type { AvailabilityDetails, Hass, Media, MetadataDetails, ViewingHistoryItem } from "./client";
 import { CineTrackLetterboxdImport } from "./letterboxd-import";
 import { CineTrackMediaDetail } from "./media-detail";
@@ -391,8 +391,13 @@ describe("CineTrack panel", () => {
     expect(formatHassDateTime(hass, "2025-01-02T15:04:00Z")).toBe("2/1/2025, 10:04");
     expect(formatHassDateTime(hass, "2025-01-02T05:04:00Z")).toBe("2/1/2025, 00:04");
     expect(formatHassDateTime(hass, "2025-01-02", true)).toBe("2/1/2025");
+    expect(formatHassDate(hass, "2025-01-02T01:00:00Z")).toBe("1/1/2025");
     hass.locale = { ...hass.locale!, date_format: "YMD", time_format: "12" };
     expect(formatHassDateTime(hass, "2025-01-02T15:04:00Z")).toBe("2025/1/2, 10:04 AM");
+    hass.locale = { ...hass.locale!, date_format: "custom", date_format_custom: "YYYY-MM-DD" };
+    expect(formatHassDate(hass, "2025-01-02")).toBe("2025-01-02");
+    hass.locale.date_format_custom = "invalid";
+    expect(formatHassDate(hass, "2025-01-02")).toBe("1/2/2025");
   });
 
   it("shows posters, date labels and accessible icon actions on the three list pages", async () => {
@@ -533,14 +538,19 @@ describe("CineTrack panel", () => {
       }
       return responseFor(message);
     });
-    const panel = await mount(makeHass(callWS));
+    const hass: Hass = {
+      ...makeHass(callWS),
+      locale: { language: "en-US", date_format: "DMY", time_format: "24", time_zone: "server" },
+      config: { time_zone: "America/New_York" },
+    };
+    const panel = await mount(hass);
     const tiles = Array.from(panel.shadowRoot!.querySelectorAll<CineTrackMediaTile>(".rail cinetrack-media-tile"));
     expect(tiles).toHaveLength(3);
     await Promise.all(tiles.map((tile) => tile.updateComplete));
     expect(tiles.map((tile) => tile.status)).toEqual([
-      "2025-02-01",
-      new Date(watchlistDate).toLocaleDateString(),
-      new Date(libraryDate).toLocaleDateString(),
+      "1/2/2025",
+      "4/3/2025",
+      "5/4/2025",
     ]);
     expect(tiles.every((tile) => tile.posterOnly)).toBe(true);
     expect(tiles[0].media?.poster_path).toBe("/film.jpg");
@@ -559,7 +569,7 @@ describe("CineTrack panel", () => {
     refreshed.shadowRoot?.querySelector("img")?.dispatchEvent(new Event("error"));
     await refreshed.updateComplete;
     expect(refreshed.shadowRoot?.querySelector(".fallback-title")?.textContent).toBe("A series");
-    expect(refreshed.shadowRoot?.querySelector(".status")?.textContent).toBe(new Date(libraryDate).toLocaleDateString());
+    expect(refreshed.shadowRoot?.querySelector(".status")?.textContent).toBe("5/4/2025");
   });
 
   it("loads TMDB posters for collection tiles and falls back to the title and media-type icon", async () => {
@@ -1468,6 +1478,54 @@ describe("CineTrack panel", () => {
     image?.dispatchEvent(new Event("load"));
     expect(image?.hidden).toBe(false);
     expect(image?.nextElementSibling?.hasAttribute("hidden")).toBe(true);
+  });
+
+  it("uses Home Assistant preferences for detail timestamps and diary dates", async () => {
+    const detail = document.createElement("cinetrack-media-detail") as CineTrackMediaDetail;
+    const hass: Hass = {
+      ...makeHass(),
+      locale: { language: "en-US", date_format: "DMY", time_format: "24", time_zone: "server" },
+      config: { time_zone: "America/New_York" },
+    };
+    const watched = {
+      id: "v1", profile_id: "profile", media_id: "local-id",
+      watched_at: "2025-01-02T01:04:00Z", created_at: "2025-01-01T00:00:00Z",
+      updated_at: "2025-01-02T01:04:00Z", notes: null, season: null, episode: null,
+    };
+    detail.hass = hass;
+    detail.media = { media_type: "movie", title: "Film" };
+    detail.local = { ...localDetails, revision: 1, viewings: [watched, { ...watched, id: "v2", diary_date: "2025-01-02" }] };
+    detail.availabilityState = "ready";
+    detail.availability = { region: "NL", fetched_at: "2025-01-02T01:04:00Z", link: null, providers: [] };
+    document.body.append(detail);
+    await detail.updateComplete;
+    expect(detail.shadowRoot?.querySelector(".availability-status[role=status]")?.textContent).toContain("1/1/2025, 20:04");
+    const viewings = detail.shadowRoot!.querySelectorAll(".viewing");
+    expect(viewings[0].textContent).toContain("1/1/2025, 20:04");
+    expect(viewings[1].textContent).toContain("Letterboxd diary date 2/1/2025 · Updated viewing: 1/1/2025, 20:04");
+    detail.hass = { ...hass, locale: { ...hass.locale!, date_format: "YMD", time_format: "12" } };
+    await detail.updateComplete;
+    expect(detail.shadowRoot?.querySelector(".availability-status[role=status]")?.textContent).toContain("2025/1/1, 8:04 PM");
+    detail.availability = { ...detail.availability, fetched_at: "invalid" };
+    await detail.updateComplete;
+    expect(detail.shadowRoot?.querySelector(".availability-status[role=status]")?.textContent).toContain("Last checked Unknown");
+    detail.remove();
+  });
+
+  it("formats upcoming release dates using Home Assistant preferences", async () => {
+    const tile = document.createElement("cinetrack-media-tile") as CineTrackMediaTile;
+    tile.hass = {
+      ...makeHass(),
+      locale: { language: "en-US", date_format: "DMY", time_format: "24", time_zone: "server" },
+      config: { time_zone: "America/New_York" },
+    };
+    tile.media = { media_type: "movie", title: "Future", release_date: "2099-12-03" };
+    tile.quickActions = true;
+    tile.upcoming = true;
+    document.body.append(tile);
+    await tile.updateComplete;
+    expect(tile.shadowRoot?.querySelector(".overlay")?.textContent).toContain("Releases 3/12/2099");
+    tile.remove();
   });
 
   it("explains unmatched and stale subscription offers without implying unavailability", async () => {

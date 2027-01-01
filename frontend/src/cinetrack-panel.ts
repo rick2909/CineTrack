@@ -8,6 +8,7 @@ import {
   dateTimeLocal,
   discoverMetadata,
   findLocalMedia,
+  formatHassDate,
   formatHassDateTime,
   getAvailability,
   getCollection,
@@ -1662,11 +1663,11 @@ export class CineTrackPanel extends LitElement {
     return html`
       <div class="summary">${stats.map((stat) => html`<div class="stat"><ha-icon icon=${stat.icon}></ha-icon><strong>${stat.value}</strong><span>${stat.label}</span></div>`)}</div>
       <div class="subhead"><h2>${t("Recently watched")}</h2><button @click=${() => this.navigate("history")}>${t("All history")}</button></div>
-      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${entry.viewing.diary_date ?? new Date(entry.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your viewing history will show up here after your first viewing.")}</div>`}
+      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${formatHassDate(this.hass, entry.viewing.diary_date ?? entry.viewing.watched_at)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your viewing history will show up here after your first viewing.")}</div>`}
       <div class="subhead"><h2>${t("Watchlist highlights")}</h2><button @click=${() => this.navigate("watchlist")}>${t("View watchlist")}</button></div>
-      ${this.recentWatchlist.length ? html`<div class="rail">${this.recentWatchlist.slice(0, 5).map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your watchlist is empty. Search for a title in Discover to add one.")}</div>`}
+      ${this.recentWatchlist.length ? html`<div class="rail">${this.recentWatchlist.slice(0, 5).map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${formatHassDate(this.hass, entry.added_at)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your watchlist is empty. Search for a title in Discover to add one.")}</div>`}
       <div class="subhead"><h2>${t("Recently added")}</h2><button @click=${() => this.navigate("library")}>${t("Open library")}</button></div>
-      ${this.recentLibrary.length ? html`<div class="rail">${this.recentLibrary.slice(0, 5).map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your library is empty. Add a title from Discover to get started.")}</div>`}
+      ${this.recentLibrary.length ? html`<div class="rail">${this.recentLibrary.slice(0, 5).map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${formatHassDate(this.hass, entry.added_at)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your library is empty. Add a title from Discover to get started.")}</div>`}
       ${this.suggestions.length ? html`<div class="subhead"><h2>${t("Suggested for you")}</h2></div><div class="rail">${this.suggestions.slice(0, 6).map((summary) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.cardFromSummary(summary)} .posterOnly=${true} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : nothing}
       ${this.suggestions.length || this.overviewMedia().some((media) => media.external_ids.some((id) => id.namespace === "tmdb")) ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${t(tmdbNotice)} ${t("Poster images load from TMDB's image host and may disclose your IP address to it.")}</p>` : nothing}
     `;

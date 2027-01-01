@@ -150,6 +150,8 @@ Removing a title from your library or watchlist does not delete its viewing hist
 
 Record viewings whenever you watch a movie or TV show. CineTrack supports multiple viewing sessions for the same title.
 
+Displayed dates and times follow your Home Assistant language, date format, time format and time-zone preferences. Date and time entry controls use your browser's local settings and time zone.
+
 Viewing history, watched indicators, episode logs, TV progress and ratings belong
 to the signed-in Home Assistant account. The media catalog, library, watchlist
 and Jellyseerr requests are shared with the household.
