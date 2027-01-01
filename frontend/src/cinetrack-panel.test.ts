@@ -7,6 +7,7 @@ import { CineTrackLetterboxdImport } from "./letterboxd-import";
 import { CineTrackMediaDetail } from "./media-detail";
 import { CineTrackMediaTile } from "./media-tile";
 import { CineTrackQuickLog } from "./quick-log";
+import { CineTrackCineScore } from "./cine-score";
 import { CineTrackRowPoster } from "./row-poster";
 import { CineTrackViewingRow } from "./viewing-row";
 import { themeStyles } from "./theme";
@@ -1229,7 +1230,7 @@ describe("CineTrack panel", () => {
     await dialog.updateComplete;
     const date = dialog.shadowRoot!.querySelector<HTMLInputElement>('[name="watched_at"]')!;
     date.value = "2026-03-05T20:30";
-    dialog.shadowRoot!.querySelector<HTMLSelectElement>('[name="rating"]')!.value = "8";
+    dialog.shadowRoot!.querySelector<CineTrackCineScore>("cinetrack-cine-score")!.value = 8.5;
     dialog.shadowRoot!.querySelector<HTMLFormElement>("form")!.dispatchEvent(
       new Event("submit", { bubbles: true, cancelable: true }),
     );
@@ -1240,7 +1241,7 @@ describe("CineTrack panel", () => {
       watched_at: new Date("2026-03-05T20:30").toISOString(),
     }));
     expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
-      type: "cinetrack/v1/rating/update", media_id: "local-id", expected_revision: 3, value: 8,
+      type: "cinetrack/v1/rating/update", media_id: "local-id", expected_revision: 3, value: 8.5,
     }));
     expect(dialog.shadowRoot?.textContent).toContain("Viewing and personal rating saved");
     expect(dialog.shadowRoot?.textContent).toContain("complete the diary entry there");
@@ -1278,7 +1279,7 @@ describe("CineTrack panel", () => {
     await panel.updateComplete;
     dialog = panel.shadowRoot!.querySelector<CineTrackQuickLog>("cinetrack-quick-log")!;
     await dialog.updateComplete;
-    dialog.shadowRoot!.querySelector<HTMLSelectElement>('[name="rating"]')!.value = "8";
+    dialog.shadowRoot!.querySelector<CineTrackCineScore>("cinetrack-cine-score")!.value = 8;
     dialog.shadowRoot!.querySelector<HTMLFormElement>("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await settled(panel);
     await dialog.updateComplete;
@@ -1697,13 +1698,47 @@ describe("CineTrack panel", () => {
     const detail = panel.shadowRoot?.querySelector<CineTrackMediaDetail>("cinetrack-media-detail");
     await detail?.updateComplete;
     const ratingForm = detail?.shadowRoot?.querySelector<HTMLFormElement>("form");
+    const score = ratingForm!.querySelector<CineTrackCineScore>("cinetrack-cine-score")!;
+    score.dispatchEvent(new CustomEvent("rating-change", { detail: { value: 8.5 } }));
     ratingForm?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await settled(panel);
     expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
       type: "cinetrack/v1/rating/set",
       expected_revision: 1,
       media_id: "local-id",
-      value: 10,
+      value: 8.5,
+    }));
+  });
+
+  it("keeps rating actions together and confirms removal", async () => {
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/details") {
+        return { ...localDetails, revision: 1, rating: { profile_id: "profile", media_id: "local-id", value: 8.5, updated_at: "" } };
+      }
+      return responseFor(message);
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const panel = await mount(makeHass(callWS));
+    click(panel, "My Library");
+    await settled(panel);
+    const tile = panel.shadowRoot!.querySelector<CineTrackMediaTile>("cinetrack-media-tile")!;
+    await tile.updateComplete;
+    tile.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
+    await settled(panel);
+    const detail = panel.shadowRoot!.querySelector<CineTrackMediaDetail>("cinetrack-media-detail")!;
+    await detail.updateComplete;
+    const buttons = detail.shadowRoot!.querySelectorAll<HTMLButtonElement>(".rating-actions button");
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].textContent).toContain("Update rating");
+    expect(buttons[1].textContent).toContain("Remove rating");
+    buttons[1].click();
+    expect(confirm).toHaveBeenCalledWith("Remove your personal rating?");
+    expect(callWS).not.toHaveBeenCalledWith(expect.objectContaining({ type: "cinetrack/v1/rating/remove" }));
+    confirm.mockReturnValue(true);
+    buttons[1].click();
+    await settled(panel);
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
+      type: "cinetrack/v1/rating/remove", media_id: "local-id",
     }));
   });
 
@@ -1792,6 +1827,7 @@ describe("CineTrack panel", () => {
       expect(rows).toHaveLength(2);
       const row = rows![0];
       await row.updateComplete;
+      expect(row.shadowRoot?.textContent).toContain("Personal rating 8.0 / 10");
       row.shadowRoot?.querySelector<HTMLButtonElement>(".action")?.click();
       await row.updateComplete;
       const form = row.shadowRoot?.querySelector<HTMLFormElement>("form");

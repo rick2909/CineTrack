@@ -2,6 +2,8 @@ import { LitElement, css, html, nothing } from "lit";
 import { cardSurfaceStyles } from "./theme";
 import { dateTimeLocal, letterboxdLink, type Hass, type MediaCard } from "./client";
 import { localize, type TranslationKey } from "./localize";
+import "./cine-score";
+import type { CineTrackCineScore } from "./cine-score";
 
 export class CineTrackQuickLog extends LitElement {
   static properties = {
@@ -74,11 +76,11 @@ export class CineTrackQuickLog extends LitElement {
       form.querySelector<HTMLInputElement>('[name="watched_at"]')?.reportValidity();
       return;
     }
-    const rating = String(values.get("rating") ?? "");
+    const rating = form.querySelector<CineTrackCineScore>("cinetrack-cine-score")?.value;
     this.dispatchEvent(new CustomEvent("quick-log-save", {
       detail: {
         watchedAt: date.toISOString(),
-        ...(rating ? { rating: Number(rating) } : {}),
+        ...(rating != null ? { rating } : {}),
         ...(season !== "" ? { season: Number(season), episode: Number(episode) } : {}),
       },
       bubbles: true, composed: true,
@@ -92,12 +94,7 @@ export class CineTrackQuickLog extends LitElement {
       ${this.message ? html`<p role="status">${this.message}</p>` : nothing}
       ${this.result === "form" ? html`<form @submit=${this.submit}>
         <label>${t("Watched at")}<input name="watched_at" type="datetime-local" required .value=${this.now} ?disabled=${this.busy}></label>
-        <label>${t("Personal rating for this title")}
-          <select name="rating" ?disabled=${this.busy}>
-            <option value="">${t("Leave rating unchanged")}</option>
-            ${Array.from({ length: 10 }, (_, index) => index + 1).map((value) => html`<option value=${value}>${value / 2} / 5</option>`)}
-          </select>
-        </label>
+        <cinetrack-cine-score .hass=${this.hass} ?disabled=${this.busy} allowClear></cinetrack-cine-score>
         <p>${t("Choosing a rating replaces any existing personal rating for this title.")}</p>
         ${this.media.media_type === "tv" ? html`<div class="episodes">
           <label>${t("Season")}<input name="season" type="number" min="0" max="10000" .value=${String(this.suggestedEpisode?.season ?? 1)} ?disabled=${this.busy}></label>

@@ -249,6 +249,7 @@ def _encode(library: Library) -> dict[str, Any]:
 
 type SchemaVersion = tuple[int, int]
 _CURRENT_SCHEMA: SchemaVersion = (STORAGE_VERSION, STORAGE_MINOR_VERSION)
+_PREVIOUS_SCHEMA: SchemaVersion = (3, 1)
 
 
 def _check_file(path: str) -> tuple[SchemaVersion | None, Library | None]:
@@ -265,7 +266,7 @@ def _check_file(path: str) -> tuple[SchemaVersion | None, Library | None]:
             "or restore a backup"
         )
     version = (major, minor)
-    if version != _CURRENT_SCHEMA:
+    if version not in (_CURRENT_SCHEMA, _PREVIOUS_SCHEMA):
         raise StorageError(
             "Unsupported CineTrack storage version; use a compatible version "
             "or restore a backup"
@@ -276,7 +277,12 @@ def _check_file(path: str) -> tuple[SchemaVersion | None, Library | None]:
         or ("key" in envelope and envelope["key"] != STORAGE_KEY)
     ):
         raise StorageError("Invalid CineTrack storage file; restore a backup")
-    return version, _decode(envelope["data"])
+    library = _decode(envelope["data"])
+    if version == _PREVIOUS_SCHEMA and any(
+        type(rating.value) is not int for rating in library.ratings
+    ):
+        raise StorageError("Invalid CineTrack storage data; restore a backup")
+    return version, library
 
 
 class _LibraryStore(Store[dict[str, Any]]):
@@ -309,23 +315,28 @@ class LibraryRepository:
         self._healthy = True
         self._closed = False
 
-    def _new_store(self) -> Store[dict[str, Any]]:
+    def _new_store(
+        self, version: SchemaVersion = _CURRENT_SCHEMA
+    ) -> Store[dict[str, Any]]:
         return _LibraryStore(
             self._hass,
-            STORAGE_VERSION,
+            version[0],
             STORAGE_KEY,
             private=True,
             atomic_writes=True,
-            minor_version=STORAGE_MINOR_VERSION,
+            minor_version=version[1],
         )
 
-    async def _read(self, store: Store[dict[str, Any]]) -> Library | None:
+    async def _read(
+        self, store: Store[dict[str, Any]], *, migrate: bool = True
+    ) -> Library | None:
         version, disk_library = await self._hass.async_add_executor_job(
             _check_file, store.path
         )
-        if version is not None and version != _CURRENT_SCHEMA:
+        if version == _PREVIOUS_SCHEMA and not migrate:
             raise StorageError("CineTrack storage migration could not be verified")
-        data = await store.async_load()
+        read_store = self._new_store(version) if version == _PREVIOUS_SCHEMA else store
+        data = await read_store.async_load()
         if version is not None and data is None:
             raise StorageError(
                 "CineTrack storage could not be loaded; restore a backup"
@@ -333,6 +344,8 @@ class LibraryRepository:
         library = None if data is None else _decode(data)
         if version is not None and library != disk_library:
             raise StorageError("CineTrack storage cache does not match disk; reload")
+        if version == _PREVIOUS_SCHEMA and library is not None:
+            await self._persist(library)
         return library
 
     async def _persist(self, library: Library) -> None:
@@ -343,7 +356,7 @@ class LibraryRepository:
         self._healthy = False
         try:
             await self._store.async_save(_encode(library))
-            if await self._read(self._new_store()) != library:
+            if await self._read(self._new_store(), migrate=False) != library:
                 raise StorageError("CineTrack data could not be verified after saving")
             self._library = library
             self._healthy = True

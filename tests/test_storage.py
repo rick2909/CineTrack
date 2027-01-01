@@ -174,6 +174,68 @@ async def test_old_schema_is_rejected_without_overwriting_data(
     assert path.read_text(encoding="utf-8") == original
 
 
+async def test_migrates_personal_ratings_without_changing_viewings(
+    real_hass: HomeAssistant, tmp_path: Path
+) -> None:
+    repository = LibraryRepository(real_hass)
+    profile = (await repository.async_load()).profiles[0].id
+    service = TrackingService(repository)
+    media = (
+        await service.async_create_media(MediaType.MOVIE, "Film", expected_revision=0)
+    ).value
+    await service.async_record_viewing(
+        profile, media.id, datetime(2025, 1, 2, tzinfo=UTC), expected_revision=1
+    )
+    await service.async_set_rating(profile, media.id, 8, expected_revision=2)
+    path = tmp_path / ".storage" / STORAGE_KEY
+    envelope = json.loads(path.read_text(encoding="utf-8"))
+    envelope["minor_version"] = 1
+    envelope["data"]["viewings"][0]["diary_rating"] = 7
+    original = json.dumps(envelope)
+    path.write_text(original, encoding="utf-8")
+
+    with patch(
+        "homeassistant.helpers.storage.write_utf8_file_atomic",
+        side_effect=WriteError("disk failure"),
+    ):
+        with pytest.raises(StorageError, match="migration could not be verified"):
+            await LibraryRepository(real_hass).async_load()
+    assert path.read_text(encoding="utf-8") == original
+
+    migrated = LibraryRepository(real_hass)
+    library = await migrated.async_load()
+    assert library.revision == 3
+    assert library.ratings[0].value == 8
+    assert library.viewings[0].diary_rating == 7
+    assert json.loads(path.read_text(encoding="utf-8"))["minor_version"] == 2
+    await TrackingService(migrated).async_update_rating(
+        profile, media.id, 8.5, expected_revision=3
+    )
+    reloaded = await LibraryRepository(real_hass).async_load()
+    assert reloaded.ratings[0].value == 8.5
+    assert reloaded.viewings[0].diary_rating == 7
+
+
+async def test_invalid_legacy_rating_is_not_migrated(
+    real_hass: HomeAssistant, tmp_path: Path
+) -> None:
+    repository = LibraryRepository(real_hass)
+    profile = (await repository.async_load()).profiles[0].id
+    service = TrackingService(repository)
+    media = (
+        await service.async_create_media(MediaType.MOVIE, "Film", expected_revision=0)
+    ).value
+    await service.async_set_rating(profile, media.id, 8.5, expected_revision=1)
+    path = tmp_path / ".storage" / STORAGE_KEY
+    envelope = json.loads(path.read_text(encoding="utf-8"))
+    envelope["minor_version"] = 1
+    original = json.dumps(envelope)
+    path.write_text(original, encoding="utf-8")
+    with pytest.raises(StorageError, match="Invalid CineTrack storage"):
+        await LibraryRepository(real_hass).async_load()
+    assert path.read_text(encoding="utf-8") == original
+
+
 async def test_store_cache_mismatch_does_not_replace_disk_data(
     real_hass: HomeAssistant, tmp_path: Path
 ) -> None:

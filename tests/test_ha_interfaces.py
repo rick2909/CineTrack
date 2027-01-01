@@ -100,6 +100,56 @@ async def test_letterboxd_preview_and_import_websocket(hass, hass_ws_client, ent
     assert duplicate["error"]["code"] == "invalid_format"
 
 
+async def test_personal_rating_websocket_half_points(
+    hass, hass_ws_client, hass_admin_user, entry
+):
+    ws = await hass_ws_client()
+    overview = (await send(ws, "overview", config_entry_id=entry.entry_id))["result"]
+    common = {
+        "config_entry_id": entry.entry_id,
+        "profile_id": overview["profile"]["id"],
+    }
+    media = await send(
+        ws,
+        "media/create",
+        **common,
+        expected_revision=0,
+        title="Film",
+        media_type="movie",
+    )
+    media_id = media["result"]["value"]["id"]
+    for invalid in [True, None, 0.5, 8.25, 10.5, "8.5"]:
+        result = await send(
+            ws,
+            "rating/set",
+            **common,
+            media_id=media_id,
+            expected_revision=1,
+            value=invalid,
+        )
+        assert not result["success"]
+    result = await send(
+        ws, "rating/set", **common, media_id=media_id, expected_revision=1, value=8.5
+    )
+    assert result["success"]
+    details = await send(ws, "details", **common, media_id=media_id)
+    assert details["result"]["rating"]["value"] == 8.5
+    await hass.services.async_call(
+        DOMAIN,
+        "update_rating",
+        {**common, "media_id": media_id, "expected_revision": 2, "value": 9.5},
+        context=Context(user_id=hass_admin_user.id),
+        blocking=True,
+    )
+    details = await send(ws, "details", **common, media_id=media_id)
+    assert details["result"]["rating"]["value"] == 9.5
+    await send(ws, "rating/remove", **common, media_id=media_id, expected_revision=3)
+    details = await send(ws, "details", **common, media_id=media_id)
+    assert details["result"]["rating"] is None
+    await ws.close()
+    await hass.async_block_till_done()
+
+
 async def test_metadata_interfaces_keep_personal_data_separate(
     hass, hass_ws_client, hass_admin_user, entry
 ) -> None:

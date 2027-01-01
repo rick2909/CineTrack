@@ -207,6 +207,13 @@ The import supports UTF-8 CSV files containing `Name`, `Year` and `Watched Date`
 
 Diary dates and half-star ratings are retained on the imported viewing sessions. The import does not apply those ratings to your separate current personal rating. Letterboxd reviews, tags, logged dates and rewatch flags are not imported.
 
+Personal CineScore ratings use 1.0–10.0 in half-point increments. Existing
+personal rating numbers are retained unchanged when upgrading (for example, 8
+becomes 8.0 / 10); imported diary ratings remain on their separate five-star
+scale. CineTrack upgrades its storage on first load. Back up Home Assistant
+before upgrading: older CineTrack releases cannot read the upgraded storage,
+and returning to them requires restoring a pre-upgrade backup.
+
 CineTrack checks for possible duplicate viewings. If the same movie already has a viewing on the selected date, the import will reject that selection. This is intentionally conservative to help prevent accidental duplicates.
 
 After recording a viewing in CineTrack, you can use the Letterboxd link to open the corresponding film or a public title search and complete the diary entry yourself.

@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { cardBorderStyles, cardSurfaceStyles } from "./theme";
 import { localize, localizeFormat, type TranslationKey } from "./localize";
 import {
@@ -17,6 +17,7 @@ import {
   type MetadataDetails,
 } from "./client";
 import "./media-tile";
+import "./cine-score";
 
 const tmdbLogoUrl = new URL("./tmdb-logo.svg", import.meta.url).href;
 type DetailAction =
@@ -43,6 +44,7 @@ export class CineTrackMediaDetail extends LitElement {
     jellyseerrState: { type: String },
     jellyseerrError: { type: String },
     busy: { type: Boolean },
+    ratingDraft: { state: true },
   };
 
   declare media?: MediaCard;
@@ -56,10 +58,21 @@ export class CineTrackMediaDetail extends LitElement {
   declare jellyseerrState: "idle" | "loading" | "ready" | "unconfigured" | "error";
   declare jellyseerrError?: string;
   declare busy: boolean;
+  declare private ratingDraft: number | null;
 
   constructor() {
     super();
     this.busy = false;
+    this.ratingDraft = null;
+  }
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("local")) {
+      const previous = changed.get("local");
+      if (previous?.media.id !== this.local?.media.id || previous?.rating?.value !== this.local?.rating?.value) {
+        this.ratingDraft = this.local?.rating?.value ?? null;
+      }
+    }
   }
 
   static styles = css`
@@ -93,6 +106,11 @@ export class CineTrackMediaDetail extends LitElement {
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .action { border: 1px solid var(--divider-color); border-radius: 8px; background: var(--card-background-color); padding: 8px 12px; }
     .action.primary { border-color: var(--primary-color); background: var(--primary-color); color: var(--text-primary-color, var(--primary-text-color)); }
+    .rating-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .rating-actions .action { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; }
+    .rating-actions ha-icon { --mdc-icon-size: 18px; }
+    .rating-actions .destructive { color: var(--error-color, var(--error-state-color, var(--primary-text-color))); }
+    .rating-actions .action:disabled { opacity: .55; cursor: default; }
     .fields { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin: 12px 0; }
     label { display: grid; gap: 5px; font-size: .82rem; color: var(--secondary-text-color); }
     input, select { border: 1px solid var(--input-idle-line-color, var(--divider-color)); border-radius: 7px; background: var(--card-background-color); min-height: 38px; padding: 7px 9px; }
@@ -134,8 +152,7 @@ export class CineTrackMediaDetail extends LitElement {
 
   private async setRating(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    const form = event.currentTarget as HTMLFormElement;
-    this.emit({ action: "rating", value: Number(new FormData(form).get("rating")) });
+    if (this.ratingDraft != null && !this.busy) this.emit({ action: "rating", value: this.ratingDraft });
   }
 
   private async recordViewing(event: SubmitEvent): Promise<void> {
@@ -362,16 +379,13 @@ export class CineTrackMediaDetail extends LitElement {
           ${mediaId ? html`
             <p class="muted">${t(this.local?.in_library ? "In your library" : "Not in your library")} · ${t(this.local?.in_watchlist ? "On your watchlist" : "Not on your watchlist")}</p>
             <form @submit=${this.setRating}>
-              <div class="fields">
-                <label>${t("Personal rating")} · ${this.local?.rating ? `${this.local.rating.value / 2} / 5 ${t("stars")}` : t("not rated")}
-                  <select name="rating" ?disabled=${this.busy}>
-                    ${Array.from({ length: 10 }, (_, index) => index + 1).map((value) => html`<option value=${value} ?selected=${value === (this.local?.rating?.value ?? 10)}>${value / 2} / 5</option>`)}
-                  </select>
-                </label>
-                <button class="action" ?disabled=${this.busy} type="submit">${t(this.local?.rating ? "Update rating" : "Set rating")}</button>
+              <cinetrack-cine-score .hass=${this.hass} .value=${this.ratingDraft} ?disabled=${this.busy}
+                @rating-change=${(event: CustomEvent<{ value: number | null }>) => { this.ratingDraft = event.detail.value; }}></cinetrack-cine-score>
+              <div class="rating-actions">
+                <button class="action primary" ?disabled=${this.busy || this.ratingDraft === null} type="submit"><ha-icon icon="mdi:content-save-outline" aria-hidden="true"></ha-icon>${t(this.local?.rating ? "Update rating" : "Set rating")}</button>
+                ${this.local?.rating ? html`<button class="action destructive" type="button" ?disabled=${this.busy} @click=${() => this.emit({ action: "rating", value: 0 })}><ha-icon icon="mdi:delete-outline" aria-hidden="true"></ha-icon>${t("Remove rating")}</button>` : nothing}
               </div>
             </form>
-            ${this.local?.rating ? html`<button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "rating", value: 0 })}>${t("Remove rating")}</button>` : nothing}
           ` : nothing}
         </section>
         ${this.media.media_type === "tv" && mediaId ? html`
