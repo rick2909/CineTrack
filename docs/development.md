@@ -143,7 +143,7 @@ available. It requires successful push runs of both CI and HACS validation on
 the exact selected `main` commit; pull request checks alone do not satisfy this
 requirement. It publishes immediately, tagging the selected commit with the
 exact manifest version and using that version's changelog section as notes.
-Versions with a prerelease suffix, such as `1.0.0-rc-1`, are marked as
+Versions with a prerelease suffix, such as `1.0.0-rc-2`, are marked as
 prereleases. The workflow checks that the manifest, frontend package and
 lockfile versions match, and refuses an existing tag. It verifies existing
 CI/HACS runs but does not run the checks itself.
