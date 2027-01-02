@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import manifest from "../../custom_components/cinetrack/manifest.json";
 import { localize, localizeFormat, type TranslationKey } from "./localize";
 import { cardSurfaceStyles, themeStyles } from "./theme";
 import {
@@ -356,6 +357,10 @@ export class CineTrackPanel extends LitElement {
       .credit-card { display: grid; justify-items: start; gap: 12px; padding: 20px; ${cardSurfaceStyles} border-radius: var(--ha-card-border-radius, 12px); background: var(--card-background-color); }
       .credit-card h2, .credit-card p { margin: 0; }
       .credit-card p { color: var(--secondary-text-color); line-height: 1.5; }
+      .credit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .credit-actions a { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 42px; color: var(--primary-text-color); text-decoration: none; }
+      .credit-actions a:hover { color: var(--primary-color); border-color: var(--primary-color); }
+      .credit-version { justify-self: end; color: var(--secondary-text-color); font-size: .8rem; }
       .credit-logo { display: block; width: 180px; max-width: 100%; }
       .credit-logo img { display: block; width: 100%; height: auto; }
       .availability-list, .history-list { display: grid; gap: 12px; }
@@ -2015,8 +2020,12 @@ export class CineTrackPanel extends LitElement {
           <h2>CineTrack on GitHub</h2>
           <p>Explore the project, report issues, or suggest improvements.</p>
           <p>I'm primarily a C# developer, not a Python or TypeScript developer. I use AI to help set up and maintain CineTrack.</p>
-          <a href="https://github.com/rick2909/CineTrack" target="_blank" rel="noopener noreferrer">CineTrack repository</a>
-          <a href="https://github.com/rick2909/CineTrack/issues" target="_blank" rel="noopener noreferrer">Report an issue or request a feature</a>
+          <div class="credit-actions">
+            <a class="action" href="https://github.com/rick2909/CineTrack" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:github" aria-hidden="true"></ha-icon>${t("CineTrack repository")}</a>
+            <a class="action" href="https://github.com/rick2909/CineTrack/issues" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:alert-circle-outline" aria-hidden="true"></ha-icon>${t("Report an issue or request a feature")}</a>
+            <a class="action" href="https://github.com/rick2909/CineTrack/discussions" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:forum-outline" aria-hidden="true"></ha-icon>${t("Join the discussion")}</a>
+          </div>
+          <span class="credit-version">${t("Version")} ${manifest.version}</span>
         </article>
         <article class="credit-card">
           <h2>${t("Movie and TV data")}</h2>

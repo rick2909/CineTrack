@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import manifest from "../../custom_components/cinetrack/manifest.json";
 import { CineTrackPanel } from "./cinetrack-panel";
 import { availabilityIsStale, dateTimeLocal, formatHassDate, formatHassDateTime, getMetadata, searchMetadata } from "./client";
 import type { AvailabilityDetails, Hass, Media, MetadataDetails, ViewingHistoryItem } from "./client";
@@ -2306,12 +2307,28 @@ describe("CineTrack panel", () => {
     expect(credits.textContent).toContain("I use AI to help set up and maintain CineTrack.");
     expect(credits.querySelector('a[href="https://www.justwatch.com/"]')?.textContent)
       .toBe("JustWatch");
-    for (const url of ["https://github.com/rick2909/CineTrack", "https://github.com/rick2909/CineTrack/issues"]) {
+    for (const [url, icon] of [
+      ["https://github.com/rick2909/CineTrack", "mdi:github"],
+      ["https://github.com/rick2909/CineTrack/issues", "mdi:alert-circle-outline"],
+      ["https://github.com/rick2909/CineTrack/discussions", "mdi:forum-outline"],
+    ]) {
       const link = credits.querySelector<HTMLAnchorElement>(`a[href="${url}"]`);
       expect(link?.target).toBe("_blank");
       expect(link?.rel).toBe("noopener noreferrer");
+      expect(link?.classList.contains("action")).toBe(true);
+      expect(link?.querySelector("ha-icon")?.getAttribute("icon")).toBe(icon);
     }
+    expect(credits.querySelector(".credit-version")?.textContent).toBe(`Version ${manifest.version}`);
     expect(root.querySelector(".refresh")).toBeNull();
+  });
+
+  it("translates the GitHub actions and version on the credits page", async () => {
+    const panel = await mount({ ...makeHass(), language: "nl" });
+    click(panel, "Over & credits");
+    await settled(panel);
+    const credits = panel.shadowRoot!.querySelector(".credits-page")!;
+    expect(credits.textContent).toContain("Neem deel aan de discussie");
+    expect(credits.querySelector(".credit-version")?.textContent).toBe(`Versie ${manifest.version}`);
   });
 
   it("does not offer a data refresh on the settings page", async () => {
