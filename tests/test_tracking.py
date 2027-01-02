@@ -149,6 +149,31 @@ async def test_rating_independent_of_viewing(tracking) -> None:
     assert await service.async_get_rating(profile, media.id) is None
 
 
+@pytest.mark.parametrize("value", [1, 1.5, 8.5, 10.0])
+async def test_personal_rating_accepts_half_points(tracking, value) -> None:
+    service, _, profile = tracking
+    media = (
+        await service.async_create_media(MediaType.MOVIE, "Film", expected_revision=0)
+    ).value
+    result = await service.async_set_rating(
+        profile, media.id, value, expected_revision=1
+    )
+    assert result.value.value == value
+
+
+@pytest.mark.parametrize(
+    "value", [None, True, 0.5, 10.5, 8.25, "8.5", float("nan"), float("inf")]
+)
+async def test_personal_rating_rejects_invalid_values(tracking, value) -> None:
+    service, _, profile = tracking
+    media = (
+        await service.async_create_media(MediaType.MOVIE, "Film", expected_revision=0)
+    ).value
+    with pytest.raises(ValueError, match="half-point"):
+        await service.async_set_rating(profile, media.id, value, expected_revision=1)
+    assert await service.async_get_rating(profile, media.id) is None
+
+
 async def test_partial_viewing_updates_preserve_and_clear_fields(tracking) -> None:
     service, repository, profile = tracking
     series = (

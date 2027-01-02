@@ -1,12 +1,15 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { cardBorderStyles, cardSurfaceStyles } from "./theme";
 import { localize, localizeFormat, type TranslationKey } from "./localize";
 import {
   availabilityIsStale,
   artworkUrl,
   dateTimeLocal,
+  formatHassDate,
+  formatHassDateTime,
   letterboxdLink,
   metadataMediaCard,
+  nextEpisode,
   type AvailabilityDetails,
   type AvailabilityProvider,
   type LocalDetails,
@@ -16,6 +19,7 @@ import {
   type MetadataDetails,
 } from "./client";
 import "./media-tile";
+import "./cine-score";
 
 const tmdbLogoUrl = new URL("./tmdb-logo.svg", import.meta.url).href;
 type DetailAction =
@@ -42,6 +46,7 @@ export class CineTrackMediaDetail extends LitElement {
     jellyseerrState: { type: String },
     jellyseerrError: { type: String },
     busy: { type: Boolean },
+    ratingDraft: { state: true },
   };
 
   declare media?: MediaCard;
@@ -55,10 +60,21 @@ export class CineTrackMediaDetail extends LitElement {
   declare jellyseerrState: "idle" | "loading" | "ready" | "unconfigured" | "error";
   declare jellyseerrError?: string;
   declare busy: boolean;
+  declare private ratingDraft: number | null;
 
   constructor() {
     super();
     this.busy = false;
+    this.ratingDraft = null;
+  }
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("local")) {
+      const previous = changed.get("local");
+      if (previous?.media.id !== this.local?.media.id || previous?.rating?.value !== this.local?.rating?.value) {
+        this.ratingDraft = this.local?.rating?.value ?? null;
+      }
+    }
   }
 
   static styles = css`
@@ -92,6 +108,11 @@ export class CineTrackMediaDetail extends LitElement {
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .action { border: 1px solid var(--divider-color); border-radius: 8px; background: var(--card-background-color); padding: 8px 12px; }
     .action.primary { border-color: var(--primary-color); background: var(--primary-color); color: var(--text-primary-color, var(--primary-text-color)); }
+    .rating-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .rating-actions .action { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; }
+    .rating-actions ha-icon { --mdc-icon-size: 18px; }
+    .rating-actions .destructive { color: var(--error-color, var(--error-state-color, var(--primary-text-color))); }
+    .rating-actions .action:disabled { opacity: .55; cursor: default; }
     .fields { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin: 12px 0; }
     label { display: grid; gap: 5px; font-size: .82rem; color: var(--secondary-text-color); }
     input, select { border: 1px solid var(--input-idle-line-color, var(--divider-color)); border-radius: 7px; background: var(--card-background-color); min-height: 38px; padding: 7px 9px; }
@@ -133,8 +154,7 @@ export class CineTrackMediaDetail extends LitElement {
 
   private async setRating(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    const form = event.currentTarget as HTMLFormElement;
-    this.emit({ action: "rating", value: Number(new FormData(form).get("rating")) });
+    if (this.ratingDraft != null && !this.busy) this.emit({ action: "rating", value: this.ratingDraft });
   }
 
   private async recordViewing(event: SubmitEvent): Promise<void> {
@@ -190,6 +210,7 @@ export class CineTrackMediaDetail extends LitElement {
           (viewing) => viewing.season === null && viewing.episode === null,
         ));
     const progress = this.local?.progress;
+    const suggestedEpisode = nextEpisode(this.local?.viewings ?? [], this.metadata?.seasons);
     const hasSubscription = this.availability?.providers.some(
       (provider) => provider.categories.includes("subscription"),
     );
@@ -326,7 +347,7 @@ export class CineTrackMediaDetail extends LitElement {
           ${this.availabilityState === "error" ? html`<p class="muted" role="alert">${this.availabilityError ?? t("Availability could not be checked. Try again.")}</p>` : nothing}
           ${this.availabilityState === "idle" && !tmdbId ? html`<p class="muted">${t("This title has no TMDB reference, so availability has not been checked.")}</p>` : nothing}
           ${this.availabilityState === "ready" && availabilityStale
-            ? html`<p class="muted availability-status" role="status">${t("Last checked")} ${new Date(this.availability!.fetched_at).toLocaleString()}. ${t("This availability data may be out of date.")}</p>`
+            ? html`<p class="muted availability-status" role="status">${t("Last checked")} ${Number.isNaN(Date.parse(this.availability!.fetched_at)) ? t("Unknown") : formatHassDateTime(this.hass, this.availability!.fetched_at)}. ${t("This availability data may be out of date.")}</p>`
             : nothing}
           ${this.availabilityState === "ready" && this.availability?.providers.length
             ? html`
@@ -355,21 +376,16 @@ export class CineTrackMediaDetail extends LitElement {
           <p class="muted small">${t("Streaming availability data provided by")} <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>. ${t("Regional listings can be incomplete or change over time.")}</p>
         </section>
         <section>
-          <h2>${t("Your tracking")}</h2>
-          ${!mediaId ? html`<p class="muted">${t("Add this title to your CineTrack library to start tracking it.")}</p>` : nothing}
+          <h2>${t("My personal rating")}</h2>
           ${mediaId ? html`
-            <p class="muted">${t(this.local?.in_library ? "In your library" : "Not in your library")} · ${t(this.local?.in_watchlist ? "On your watchlist" : "Not on your watchlist")}</p>
             <form @submit=${this.setRating}>
-              <div class="fields">
-                <label>${t("Personal rating")} · ${this.local?.rating ? `${this.local.rating.value / 2} / 5 ${t("stars")}` : t("not rated")}
-                  <select name="rating" ?disabled=${this.busy}>
-                    ${Array.from({ length: 10 }, (_, index) => index + 1).map((value) => html`<option value=${value} ?selected=${value === (this.local?.rating?.value ?? 10)}>${value / 2} / 5</option>`)}
-                  </select>
-                </label>
-                <button class="action" ?disabled=${this.busy} type="submit">${t(this.local?.rating ? "Update rating" : "Set rating")}</button>
+              <cinetrack-cine-score .hass=${this.hass} .value=${this.ratingDraft} ?disabled=${this.busy}
+                @rating-change=${(event: CustomEvent<{ value: number | null }>) => { this.ratingDraft = event.detail.value; }}></cinetrack-cine-score>
+              <div class="rating-actions">
+                <button class="action primary" ?disabled=${this.busy || this.ratingDraft === null} type="submit"><ha-icon icon="mdi:content-save-outline" aria-hidden="true"></ha-icon>${t(this.local?.rating ? "Update rating" : "Set rating")}</button>
+                ${this.local?.rating ? html`<button class="action destructive" type="button" ?disabled=${this.busy} @click=${() => this.emit({ action: "rating", value: 0 })}><ha-icon icon="mdi:delete-outline" aria-hidden="true"></ha-icon>${t("Remove rating")}</button>` : nothing}
               </div>
             </form>
-            ${this.local?.rating ? html`<button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "rating", value: 0 })}>${t("Remove rating")}</button>` : nothing}
           ` : nothing}
         </section>
         ${this.media.media_type === "tv" && mediaId ? html`
@@ -385,22 +401,22 @@ export class CineTrackMediaDetail extends LitElement {
             </form>
             <p class="muted small">${t("Completed and paused states are not supported by the tracking model.")}</p>
           </section>` : nothing}
+        <section>
+          <h2>${t("Record a viewing")}</h2>
+          <form @submit=${this.recordViewing}>
+            <div class="fields">
+              <label>${t("Watched at")}<input name="watched_at" type="datetime-local" required .value=${dateTimeLocal(new Date().toISOString())}></label>
+              ${this.media.media_type === "tv" ? html`
+                <label>${t("Season")}<input name="season" type="number" min="0" max="10000" .value=${String(suggestedEpisode.season)}></label>
+                <label>${t("Episode")}<input name="episode" type="number" min="1" max="10000" .value=${String(suggestedEpisode.episode)}></label>` : nothing}
+              <button class="action primary" ?disabled=${this.busy} type="submit">${t("Record viewing")}</button>
+            </div>
+          </form>
+        </section>
         ${mediaId ? html`
           <section>
-            <h2>${t("Record a viewing")}</h2>
-            <form @submit=${this.recordViewing}>
-              <div class="fields">
-                <label>${t("Watched at")}<input name="watched_at" type="datetime-local" required .value=${dateTimeLocal(new Date().toISOString())}></label>
-                ${this.media.media_type === "tv" ? html`
-                  <label>${t("Season")}<input name="season" type="number" min="0" max="10000"></label>
-                  <label>${t("Episode")}<input name="episode" type="number" min="1" max="10000"></label>` : nothing}
-                <button class="action primary" ?disabled=${this.busy} type="submit">${t("Record viewing")}</button>
-              </div>
-            </form>
-          </section>
-          <section>
             <h2>${t("Viewing history")}</h2>
-            ${this.local?.viewings.length ? html`<div class="history">${this.local.viewings.map((viewing) => html`<div class="viewing"><span class="small">${viewing.diary_date ? `${t("Letterboxd diary date")} ${viewing.diary_date}${viewing.updated_at !== viewing.created_at ? ` · ${t("Updated viewing")}: ${new Date(viewing.watched_at).toLocaleString()}` : ""}` : new Date(viewing.watched_at).toLocaleString()}${viewing.diary_rating != null ? ` · ${t("Diary rating")} ${viewing.diary_rating / 2} / 5` : ""}${viewing.season !== null ? ` · S${viewing.season} E${viewing.episode}` : ""}</span><button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "remove-viewing", viewingId: viewing.id })}>${t("Remove")}</button></div>`)}</div>` : html`<p class="muted">${t("No viewings recorded.")}</p>`}
+            ${this.local?.viewings.length ? html`<div class="history">${this.local.viewings.map((viewing) => html`<div class="viewing"><span class="small">${viewing.diary_date ? `${t("Letterboxd diary date")} ${formatHassDate(this.hass, viewing.diary_date)}${viewing.updated_at !== viewing.created_at ? ` · ${t("Updated viewing")}: ${formatHassDateTime(this.hass, viewing.watched_at)}` : ""}` : formatHassDateTime(this.hass, viewing.watched_at)}${viewing.diary_rating != null ? ` · ${t("Diary rating")} ${viewing.diary_rating / 2} / 5` : ""}${viewing.season !== null ? ` · S${viewing.season} E${viewing.episode}` : ""}</span><button class="action small" ?disabled=${this.busy} @click=${() => this.emit({ action: "remove-viewing", viewingId: viewing.id })}>${t("Remove")}</button></div>`)}</div>` : html`<p class="muted">${t("No viewings recorded.")}</p>`}
           </section>` : nothing}
       </div>
       ${this.metadata ? html`<section class="credits" aria-label=${t("Cast and crew")}>

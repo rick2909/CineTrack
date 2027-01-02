@@ -94,7 +94,7 @@ class Rating:
 
     profile_id: str
     media_id: str
-    value: int
+    value: float
     updated_at: datetime
 
 
@@ -138,6 +138,16 @@ class Library:
     tv_progress: tuple[TVProgress, ...] = ()
     requests: tuple[MediaRequest, ...] = ()
     profiles: tuple[Profile, ...] = ()
+
+
+def valid_personal_rating(value: object) -> bool:
+    """Accept numeric CineScores without accepting booleans or off-step values."""
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and 1 <= value <= 10
+        and value * 2 % 1 == 0
+    )
 
 
 def validate_uuid(value: str) -> None:
@@ -285,8 +295,8 @@ def validate_library(library: Library) -> None:
     rating_keys: set[tuple[str, str]] = set()
     for rating in library.ratings:
         check_personal_owner(rating.profile_id, rating.media_id)
-        if type(rating.value) is not int or not 1 <= rating.value <= 10:
-            raise ValueError("Rating must be an integer from 1 to 10")
+        if not valid_personal_rating(rating.value):
+            raise ValueError("Rating must be from 1 to 10 in half-point increments")
         validate_timestamp(rating.updated_at)
         rating_key = (rating.profile_id, rating.media_id)
         if rating_key in rating_keys:

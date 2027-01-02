@@ -159,6 +159,32 @@ describe("CineTrack Lovelace cards", () => {
     expect(requests.shadowRoot?.querySelectorAll("li")).toHaveLength(2);
   });
 
+  it("formats recent dates with current Home Assistant preferences without reloading", async () => {
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "cinetrack/v1/history/detailed") return { items: [
+        { media: film, viewing: { id: "v1", watched_at: "2025-01-02T01:00:00Z", season: null } },
+        { media: show, viewing: { id: "v2", diary_date: "2025-01-02", watched_at: "2025-01-02T01:00:00Z", season: 1, episode: 2 } },
+      ] };
+      return response(message);
+    });
+    const hass: Hass = {
+      ...hassFor(callWS),
+      locale: { language: "en-US", date_format: "DMY", time_format: "24", time_zone: "server" },
+      config: { time_zone: "America/New_York" },
+    };
+    const card = await mount(tags[1], hass);
+    expect(Array.from(card.shadowRoot!.querySelectorAll(".subtitle"), (item) => item.textContent)).toEqual([
+      "1/1/2025", "2/1/2025 · S1 E2",
+    ]);
+    const calls = callWS.mock.calls.length;
+    card.hass = { ...hass, locale: { ...hass.locale!, date_format: "YMD" } };
+    await settled(card);
+    expect(Array.from(card.shadowRoot!.querySelectorAll(".subtitle"), (item) => item.textContent)).toEqual([
+      "2025/1/1", "2025/1/2 · S1 E2",
+    ]);
+    expect(callWS).toHaveBeenCalledTimes(calls);
+  });
+
   it("matches subscriptions, excludes rentals and reports failures", async () => {
     const callWS = vi.fn(async (message: Record<string, unknown>) => {
       if (message.type === "cinetrack/v1/metadata/availability" && message.external_id === "43") throw new Error("offline");

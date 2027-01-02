@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { availabilityCheckSummary, localize, type TranslationKey } from "./localize";
 import {
   availabilityIsStale,
+  formatHassDate,
   getAvailability,
   getCollection,
   getDetailedHistory,
@@ -28,6 +29,7 @@ interface Row {
   title: string;
   subtitle: string;
   subtitleKey?: TranslationKey;
+  subtitleDate?: string;
 }
 interface Entry {
   entry_id: string;
@@ -223,7 +225,8 @@ class CineTrackCard extends LitElement {
         rows = history.filter((item) => this.matchesFilter(item.media)).map((item) => ({
           key: item.viewing.id,
           title: item.media.title,
-          subtitle: `${item.viewing.diary_date ?? new Date(item.viewing.watched_at).toLocaleDateString(hass.locale?.language ?? hass.language)}${item.viewing.season !== null ? ` · S${item.viewing.season} E${item.viewing.episode}` : ""}`,
+          subtitleDate: item.viewing.diary_date ?? item.viewing.watched_at,
+          subtitle: item.viewing.season !== null ? ` · S${item.viewing.season} E${item.viewing.episode}` : "",
         }));
       } else if (this.kind === "requests") {
         const requests = await getRequests(hass, entry, profile);
@@ -302,7 +305,7 @@ class CineTrackCard extends LitElement {
       ${this.state === "offline" ? html`<p role="status">${t("Home Assistant is disconnected.")}</p>` : nothing}
       ${this.state === "error" ? html`<p role="alert">${message}</p>` : nothing}
       ${this.state === "ready" ? html`
-        ${this.rows.length ? html`<ul>${this.rows.map((row) => html`<li><strong>${row.title}</strong><span class="subtitle">${row.subtitleKey ? t(row.subtitleKey) : row.subtitle}</span></li>`)}</ul>` : html`<p>${t(this.kind === "available" ? "No confirmed subscription matches to show." : "No matching titles to show.")}</p>`}
+        ${this.rows.length ? html`<ul>${this.rows.map((row) => html`<li><strong>${row.title}</strong><span class="subtitle">${row.subtitleDate ? formatHassDate(this.hass, row.subtitleDate) : ""}${row.subtitleKey ? t(row.subtitleKey) : row.subtitle}</span></li>`)}</ul>` : html`<p>${t(this.kind === "available" ? "No confirmed subscription matches to show." : "No matching titles to show.")}</p>`}
         ${message ? html`<p>${message}</p>` : nothing}
         ${this.kind === "available" ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database"></a> · ${t("This product uses the TMDB API but is not endorsed or certified by TMDB.")} ${t("Powered by")} <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.</p>` : nothing}
       ` : nothing}

@@ -96,6 +96,14 @@ class MetadataPage:
 
 
 @dataclass(frozen=True, slots=True)
+class Season:
+    """A TV season and its provider-reported episode count."""
+
+    season_number: int
+    episode_count: int
+
+
+@dataclass(frozen=True, slots=True)
 class MetadataDetails:
     """Detailed provider metadata, separate from local personal ratings."""
 
@@ -106,6 +114,7 @@ class MetadataDetails:
     recommendations: tuple[MetadataSummary, ...]
     fetched_at: datetime
     language: str
+    seasons: tuple[Season, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

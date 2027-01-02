@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import manifest from "../../custom_components/cinetrack/manifest.json";
 import { localize, localizeFormat, type TranslationKey } from "./localize";
 import { cardSurfaceStyles, themeStyles } from "./theme";
 import {
@@ -8,6 +9,7 @@ import {
   dateTimeLocal,
   discoverMetadata,
   findLocalMedia,
+  formatHassDate,
   formatHassDateTime,
   getAvailability,
   getCollection,
@@ -21,6 +23,7 @@ import {
   localMediaCard,
   metadataMediaCard,
   mutate,
+  nextEpisode,
   refreshRequest,
   removeRequest,
   searchJellyseerr,
@@ -155,6 +158,7 @@ export class CineTrackPanel extends LitElement {
     quickLogMedia: { state: true },
     quickLogResult: { state: true },
     quickLogMessage: { state: true },
+    quickLogEpisode: { state: true },
     requestChecks: { state: true },
     animatedQuickAction: { state: true },
   };
@@ -211,6 +215,7 @@ export class CineTrackPanel extends LitElement {
   declare private quickLogMedia?: MediaCard;
   declare private quickLogResult: "form" | "saved" | "uncertain";
   declare private quickLogMessage: string;
+  declare private quickLogEpisode?: { season: number; episode: number };
   declare private requestChecks: Record<string, JellyseerrStatus | "loading" | "error">;
   declare private animatedQuickAction?: { key: string; action: "watchlist" | "request" };
 
@@ -297,7 +302,7 @@ export class CineTrackPanel extends LitElement {
       .nav-button:hover { background: var(--secondary-background-color, var(--card-background-color)); color: var(--primary-text-color); }
       .nav-button[aria-current="page"] { color: var(--primary-color); background: var(--secondary-background-color, var(--card-background-color)); font-weight: 600; }
       ha-icon { --mdc-icon-size: 21px; flex: none; }
-      main { width: 100%; max-width: 1220px; min-width: 0; padding: 36px clamp(20px, 4vw, 56px) 64px; }
+      main { width: 100%; max-width: 1220px; min-width: 0; margin-inline: auto; padding: 36px clamp(20px, 4vw, 56px) 64px; }
       .heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
       h1 { margin: 0; font-family: var(--ha-font-family-heading, var(--paper-font-headline_-_font-family, inherit)); font-size: var(--ha-font-size-2xl, 1.7rem); font-weight: var(--ha-font-weight-heading, 700); line-height: var(--ha-line-height-condensed, 1.2); }
       h2 { margin: 0; font-size: 1.12rem; }
@@ -352,6 +357,10 @@ export class CineTrackPanel extends LitElement {
       .credit-card { display: grid; justify-items: start; gap: 12px; padding: 20px; ${cardSurfaceStyles} border-radius: var(--ha-card-border-radius, 12px); background: var(--card-background-color); }
       .credit-card h2, .credit-card p { margin: 0; }
       .credit-card p { color: var(--secondary-text-color); line-height: 1.5; }
+      .credit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .credit-actions a { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 42px; color: var(--primary-text-color); text-decoration: none; }
+      .credit-actions a:hover { color: var(--primary-color); border-color: var(--primary-color); }
+      .credit-version { justify-self: end; color: var(--secondary-text-color); font-size: .8rem; }
       .credit-logo { display: block; width: 180px; max-width: 100%; }
       .credit-logo img { display: block; width: 100%; height: auto; }
       .availability-list, .history-list { display: grid; gap: 12px; }
@@ -964,6 +973,22 @@ export class CineTrackPanel extends LitElement {
       )));
   }
 
+  private isWatched(media: MediaCard): boolean {
+    return this.history.some((entry) => this.matchesMedia(entry.media, media) &&
+      (media.media_type === "movie" || (entry.viewing.season === null && entry.viewing.episode === null)));
+  }
+
+  private latestViewing(media: MediaCard): ViewingHistoryItem | undefined {
+    let latest: ViewingHistoryItem | undefined;
+    for (const entry of this.history) {
+      if (!this.matchesMedia(entry.media, media)) continue;
+      if (!latest || Date.parse(entry.viewing.watched_at) > Date.parse(latest.viewing.watched_at)) {
+        latest = entry;
+      }
+    }
+    return latest;
+  }
+
   private requestStatusLabel(status: string): string {
     const labels: Record<string, TranslationKey> = {
       pending: "pending", approved: "approved", declined: "declined",
@@ -1051,9 +1076,47 @@ export class CineTrackPanel extends LitElement {
     }>).detail;
     if (this.busy || (action !== "watchlist" && this.isUpcoming(media))) return;
     if (action === "log") {
+      let metadataWarning = "";
+      if (media.media_type === "tv") {
+        const hass = this.hass;
+        const entryId = this.panel?.config?.config_entry_id;
+        const profileId = this.profileId;
+        if (!hass?.connected || !entryId || !profileId) {
+          this.notice = localize(this.hass, "Home Assistant is disconnected. Reconnect and try again.");
+          return;
+        }
+        const generation = this.sessionGeneration;
+        this.busy = true;
+        try {
+          let mediaId = media.id;
+          const external = media.external_ids?.find((id) => id.namespace === "tmdb")
+            ?? (media.external_id ? { namespace: "tmdb", value: media.external_id } : undefined);
+          if (!mediaId && external) {
+            const found = await findLocalMedia(hass, entryId, profileId, media.media_type, external);
+            mediaId = found.media?.id;
+          }
+          const local = mediaId ? await getLocalDetails(hass, entryId, profileId, mediaId) : undefined;
+          let metadata: MetadataDetails | undefined;
+          if (external && local?.viewings.some((viewing) => viewing.season !== null)) {
+            try {
+              metadata = await getMetadata(hass, entryId, media.media_type, external.value);
+            } catch {
+              metadataWarning = localize(this.hass, "TMDB details are unavailable. Your local tracking data is still available.");
+            }
+          }
+          if (generation !== this.sessionGeneration) return;
+          this.quickLogEpisode = nextEpisode(local?.viewings ?? [], metadata?.seasons);
+        } catch {
+          if (generation !== this.sessionGeneration) return;
+          this.notice = localize(this.hass, "Could not prepare this title for logging. Check the connection and try again.");
+          return;
+        } finally {
+          if (generation === this.sessionGeneration) this.busy = false;
+        }
+      }
       this.quickLogMedia = media;
       this.quickLogResult = "form";
-      this.quickLogMessage = "";
+      this.quickLogMessage = metadataWarning;
       return;
     }
     const hass = this.hass;
@@ -1550,15 +1613,8 @@ export class CineTrackPanel extends LitElement {
     const items = this.collectionItems().filter((media) => {
       if (this.filterType !== "all" && media.media_type !== this.filterType) return false;
       if (this.filterQuery && !media.title.toLocaleLowerCase().includes(this.filterQuery.toLocaleLowerCase())) return false;
-      const watched = this.history.some((entry) => entry.media.id === media.id);
-      const isWatched = media.media_type === "movie"
-        ? watched
-        : this.history.some(
-            (entry) => entry.media.id === media.id &&
-              entry.viewing.season === null && entry.viewing.episode === null,
-          );
       return this.filterStatus === "all" ||
-        (this.filterStatus === "watched" ? isWatched : !isWatched);
+        (this.filterStatus === "watched" ? this.isWatched(media) : !this.isWatched(media));
     });
     const added = new Map(
       (this.section === "library" ? this.recentLibrary : this.recentWatchlist)
@@ -1572,14 +1628,18 @@ export class CineTrackPanel extends LitElement {
   }
 
   private statusFor(media: Media): string {
-    if (this.section === "watchlist") return localize(this.hass, "Watchlist");
-    if (media.media_type === "tv") {
-      return this.history.some(
-        (entry) => entry.media.id === media.id &&
-          entry.viewing.season === null && entry.viewing.episode === null,
-      ) ? localize(this.hass, "Watched") : localize(this.hass, this.history.some((entry) => entry.media.id === media.id) ? "Episode logged" : "Unstarted");
+    const viewing = this.latestViewing(media)?.viewing;
+    if (media.media_type === "tv" && viewing && viewing.season !== null && viewing.episode !== null) {
+      return `S${viewing.season} E${viewing.episode}`;
     }
-    return localize(this.hass, this.history.some((entry) => entry.media.id === media.id) ? "Watched" : "Unwatched");
+    if (this.section === "watchlist") {
+      if (!viewing) return "";
+      return localize(this.hass, "Watched");
+    }
+    if (media.media_type === "tv") {
+      return this.isWatched(media) ? localize(this.hass, "Watched") : localize(this.hass, this.history.some((entry) => entry.media.id === media.id) ? "Episode logged" : "Unstarted");
+    }
+    return localize(this.hass, this.isWatched(media) ? "Watched" : "Unwatched");
   }
 
   private cardFromSummary(summary: MetadataPage["items"][number]): MediaCard {
@@ -1608,11 +1668,11 @@ export class CineTrackPanel extends LitElement {
     return html`
       <div class="summary">${stats.map((stat) => html`<div class="stat"><ha-icon icon=${stat.icon}></ha-icon><strong>${stat.value}</strong><span>${stat.label}</span></div>`)}</div>
       <div class="subhead"><h2>${t("Recently watched")}</h2><button @click=${() => this.navigate("history")}>${t("All history")}</button></div>
-      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${entry.viewing.diary_date ?? new Date(entry.viewing.watched_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your viewing history will show up here after your first viewing.")}</div>`}
+      ${watched.length ? html`<div class="rail">${watched.map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${formatHassDate(this.hass, entry.viewing.diary_date ?? entry.viewing.watched_at)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your viewing history will show up here after your first viewing.")}</div>`}
       <div class="subhead"><h2>${t("Watchlist highlights")}</h2><button @click=${() => this.navigate("watchlist")}>${t("View watchlist")}</button></div>
-      ${this.recentWatchlist.length ? html`<div class="rail">${this.recentWatchlist.slice(0, 5).map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your watchlist is empty. Search for a title in Discover to add one.")}</div>`}
+      ${this.recentWatchlist.length ? html`<div class="rail">${this.recentWatchlist.slice(0, 5).map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${formatHassDate(this.hass, entry.added_at)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your watchlist is empty. Search for a title in Discover to add one.")}</div>`}
       <div class="subhead"><h2>${t("Recently added")}</h2><button @click=${() => this.navigate("library")}>${t("Open library")}</button></div>
-      ${this.recentLibrary.length ? html`<div class="rail">${this.recentLibrary.slice(0, 5).map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${new Date(entry.added_at).toLocaleDateString()} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your library is empty. Add a title from Discover to get started.")}</div>`}
+      ${this.recentLibrary.length ? html`<div class="rail">${this.recentLibrary.slice(0, 5).map((entry) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.collectionMediaCard(entry.media)} .posterOnly=${true} status=${formatHassDate(this.hass, entry.added_at)} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : html`<div class="empty">${t("Your library is empty. Add a title from Discover to get started.")}</div>`}
       ${this.suggestions.length ? html`<div class="subhead"><h2>${t("Suggested for you")}</h2></div><div class="rail">${this.suggestions.slice(0, 6).map((summary) => html`<cinetrack-media-tile .hass=${this.hass} .media=${this.cardFromSummary(summary)} .posterOnly=${true} @select-media=${this.onSelectMedia}></cinetrack-media-tile>`)}</div>` : nothing}
       ${this.suggestions.length || this.overviewMedia().some((media) => media.external_ids.some((id) => id.namespace === "tmdb")) ? html`<p class="attribution"><a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer"><img src=${tmdbLogoUrl} alt="The Movie Database" loading="lazy"></a> · ${t(tmdbNotice)} ${t("Poster images load from TMDB's image host and may disclose your IP address to it.")}</p>` : nothing}
     `;
@@ -1674,6 +1734,8 @@ export class CineTrackPanel extends LitElement {
             return html`<cinetrack-media-tile .hass=${this.hass} .media=${media} .quickActions=${true}
               .preview=${this.previewKey === this.mediaKey(media)} .busy=${this.busy}
               .inWatchlist=${this.watchlist.some((local) => this.matchesMedia(local, media))}
+              .inLibrary=${this.library.some((local) => this.matchesMedia(local, media))}
+              .seen=${this.isWatched(media)}
               .upcoming=${this.isUpcoming(media)} .requestInfo=${this.requestInfo(media)}
               .animateAction=${this.animatedQuickAction?.key === this.mediaKey(media) ? this.animatedQuickAction.action : undefined}
               @inspect-media=${this.inspectMedia}
@@ -1958,8 +2020,12 @@ export class CineTrackPanel extends LitElement {
           <h2>CineTrack on GitHub</h2>
           <p>Explore the project, report issues, or suggest improvements.</p>
           <p>I'm primarily a C# developer, not a Python or TypeScript developer. I use AI to help set up and maintain CineTrack.</p>
-          <a href="https://github.com/rick2909/CineTrack" target="_blank" rel="noopener noreferrer">CineTrack repository</a>
-          <a href="https://github.com/rick2909/CineTrack/issues" target="_blank" rel="noopener noreferrer">Report an issue or request a feature</a>
+          <div class="credit-actions">
+            <a class="action" href="https://github.com/rick2909/CineTrack" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:github" aria-hidden="true"></ha-icon>${t("Repository")}</a>
+            <a class="action" href="https://github.com/rick2909/CineTrack/issues" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:alert-circle-outline" aria-hidden="true"></ha-icon>${t("Report an issue or request a feature")}</a>
+            <a class="action" href="https://github.com/rick2909/CineTrack/discussions" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:forum-outline" aria-hidden="true"></ha-icon>${t("Join the discussion")}</a>
+          </div>
+          <span class="credit-version">${t("Version")} ${manifest.version}</span>
         </article>
         <article class="credit-card">
           <h2>${t("Movie and TV data")}</h2>
@@ -2017,6 +2083,7 @@ export class CineTrackPanel extends LitElement {
       </div>
       ${this.quickLogMedia ? html`<cinetrack-quick-log
         .hass=${this.hass} .media=${this.quickLogMedia} .busy=${this.busy}
+        .suggestedEpisode=${this.quickLogEpisode}
         .result=${this.quickLogResult} .message=${this.quickLogMessage}
         @quick-log-save=${this.saveQuickLog}
         @quick-close=${() => { this.quickLogMedia = undefined; }}

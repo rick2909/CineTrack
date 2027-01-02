@@ -16,6 +16,7 @@ from .models import (
     Rating,
     TVProgress,
     Viewing,
+    valid_personal_rating,
     validate_position,
     validate_timestamp,
     validate_uuid,
@@ -512,12 +513,12 @@ class TrackingService:
         self,
         profile_id: str,
         media_id: str,
-        value: int,
+        value: float,
         update: bool,
         expected_revision: int,
     ) -> MutationResult[Rating]:
-        if type(value) is not int or not 1 <= value <= 10:
-            raise ValueError("Rating must be an integer from 1 to 10")
+        if not valid_personal_rating(value):
+            raise ValueError("Rating must be from 1 to 10 in half-point increments")
 
         def change(library: Library) -> tuple[Library, Rating]:
             _profile(library, profile_id)
@@ -547,14 +548,14 @@ class TrackingService:
         )
 
     async def async_set_rating(
-        self, profile_id: str, media_id: str, value: int, *, expected_revision: int
+        self, profile_id: str, media_id: str, value: float, *, expected_revision: int
     ) -> MutationResult[Rating]:
         return await self._write_rating(
             profile_id, media_id, value, False, expected_revision
         )
 
     async def async_update_rating(
-        self, profile_id: str, media_id: str, value: int, *, expected_revision: int
+        self, profile_id: str, media_id: str, value: float, *, expected_revision: int
     ) -> MutationResult[Rating]:
         return await self._write_rating(
             profile_id, media_id, value, True, expected_revision

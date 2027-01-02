@@ -148,7 +148,9 @@ Removing a title from your library or watchlist does not delete its viewing hist
 
 ### Viewing history and ratings
 
-Record viewings whenever you watch a movie or TV show. CineTrack supports multiple viewing sessions for the same title.
+Record viewings whenever you watch a movie or TV show, including titles found through recommendations. You do not need to add a title to your library or watchlist first, and recording a viewing does not add it to either list. CineTrack supports multiple viewing sessions for the same title.
+
+Displayed dates and times follow your Home Assistant language, date format, time format and time-zone preferences. Date and time entry controls use your browser's local settings and time zone.
 
 Viewing history, watched indicators, episode logs, TV progress and ratings belong
 to the signed-in Home Assistant account. The media catalog, library, watchlist
@@ -206,6 +208,13 @@ No entries are imported until you confirm.
 The import supports UTF-8 CSV files containing `Name`, `Year` and `Watched Date` columns. `Rating` and `Letterboxd URI` are optional. Files are limited to 1 MB and 500 rows.
 
 Diary dates and half-star ratings are retained on the imported viewing sessions. The import does not apply those ratings to your separate current personal rating. Letterboxd reviews, tags, logged dates and rewatch flags are not imported.
+
+Personal CineScore ratings use 1.0–10.0 in half-point increments. Existing
+personal rating numbers are retained unchanged when upgrading (for example, 8
+becomes 8.0 / 10); imported diary ratings remain on their separate five-star
+scale. CineTrack upgrades its storage on first load. Back up Home Assistant
+before upgrading: older CineTrack releases cannot read the upgraded storage,
+and returning to them requires restoring a pre-upgrade backup.
 
 CineTrack checks for possible duplicate viewings. If the same movie already has a viewing on the selected date, the import will reject that selection. This is intentionally conservative to help prevent accidental duplicates.
 

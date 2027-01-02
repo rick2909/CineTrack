@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { artworkUrl, type Hass, type MediaCard } from "./client";
+import { artworkUrl, formatHassDate, type Hass, type MediaCard } from "./client";
 import { localize, type TranslationKey } from "./localize";
 import { cardSurfaceStyles } from "./theme";
 
@@ -15,6 +15,8 @@ export class CineTrackMediaTile extends LitElement {
     preview: { type: Boolean },
     busy: { type: Boolean },
     inWatchlist: { type: Boolean },
+    inLibrary: { type: Boolean },
+    seen: { type: Boolean },
     upcoming: { type: Boolean },
     requestInfo: { attribute: false },
     animateAction: { type: String },
@@ -29,6 +31,8 @@ export class CineTrackMediaTile extends LitElement {
   declare preview: boolean;
   declare busy: boolean;
   declare inWatchlist: boolean;
+  declare inLibrary: boolean;
+  declare seen: boolean;
   declare upcoming: boolean;
   declare requestInfo?: { label: string; uncertain: boolean };
   declare animateAction?: "watchlist" | "request";
@@ -43,6 +47,8 @@ export class CineTrackMediaTile extends LitElement {
     this.preview = false;
     this.busy = false;
     this.inWatchlist = false;
+    this.inLibrary = false;
+    this.seen = false;
     this.upcoming = false;
   }
 
@@ -50,6 +56,12 @@ export class CineTrackMediaTile extends LitElement {
     :host { display: block; min-width: 0; color: var(--primary-text-color); }
     button { width: 100%; padding: 0; border: 0; text-align: left; background: transparent; color: inherit; font: inherit; cursor: pointer; }
     .poster { position: relative; aspect-ratio: 2 / 3; display: grid; place-items: center; overflow: hidden; border-radius: var(--ha-card-border-radius, 12px); background: var(--secondary-background-color, var(--card-background-color)); color: var(--secondary-text-color); ${cardSurfaceStyles} }
+    .poster.glow-seen { --glow-color: var(--purple-color, var(--accent-color, var(--primary-color))); }
+    .poster.glow-library { --glow-color: var(--green-color, var(--success-color, var(--primary-color))); }
+    .poster.glow-request { --glow-color: var(--blue-color, var(--info-color, var(--primary-color))); }
+    .poster.glow-watchlist { --glow-color: var(--amber-color, var(--warning-color, var(--primary-color))); }
+    .poster.tracked { box-shadow: 0 0 8px 1px color-mix(in srgb, var(--glow-color) 45%, transparent); }
+    .poster.tracked::after { content: ""; position: absolute; inset: 0; z-index: 4; border-radius: inherit; box-shadow: inset 0 0 7px 2px color-mix(in srgb, var(--glow-color) 55%, transparent); pointer-events: none; }
     img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     ha-icon { --mdc-icon-size: 36px; }
     .poster.poster-only { display: block; }
@@ -131,15 +143,16 @@ export class CineTrackMediaTile extends LitElement {
     const typeIcon = this.media.media_type === "movie" ? "mdi:movie-open-outline" : "mdi:television";
     const year = this.media.release_date?.slice(0, 4);
     const t = (text: TranslationKey) => localize(this.hass, text);
+    const glow = this.seen ? "seen" : this.inLibrary ? "library" : this.requestInfo && !this.requestInfo.uncertain ? "request" : this.inWatchlist ? "watchlist" : undefined;
     if (this.quickActions) return html`<div class="search-card ${this.preview ? "active" : ""}" @pointerenter=${this.inspect} @focusin=${this.inspect}>
-      <div class="poster">
+      <div class="poster ${glow ? `tracked glow-${glow}` : ""}">
         <div class="fallback-icon"><ha-icon icon=${typeIcon}></ha-icon></div>
         ${hasPoster ? html`<img src=${poster} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${() => { this.posterFailed = true; }}>` : nothing}
         <button class="open-card" type="button" aria-label="${t("View details for")} ${this.media.title}"
           @pointerdown=${(event: PointerEvent) => { this.touchPointer = event.pointerType === "touch" || event.pointerType === "pen"; }}
           @click=${this.select}></button>
         <div class="overlay ${this.upcoming ? "upcoming" : ""}" aria-hidden="true">
-          ${this.upcoming ? html`<p>${t("Releases")} ${this.media.release_date}</p>` : year ? html`<p>${year}</p>` : nothing}
+          ${this.upcoming && this.media.release_date ? html`<p>${t("Releases")} ${formatHassDate(this.hass, this.media.release_date)}</p>` : year ? html`<p>${year}</p>` : nothing}
           <h3>${this.media.title}</h3>
           ${this.media.overview ? html`<p class="overview">${this.media.overview}</p>` : nothing}
         </div>

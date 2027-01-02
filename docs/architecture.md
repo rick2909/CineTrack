@@ -111,7 +111,7 @@ remain future design work.
 | `Media` | ID, type (`movie` or `tv`), locally supplied title, optional `ExternalIdentifier` values | References are provider-neutral and unique per `(type, namespace, value)`; they are never primary IDs. The provider metadata cache is separate and in-memory. |
 | `CollectionEntry` | ID, profile ID, media ID, kind (`library` or `watchlist`), added time | At most one entry per profile/media/kind; memberships are independent. |
 | `Viewing` | ID, profile ID, media ID, watched/created/updated timestamps, optional notes, TV season/episode, and imported diary date, rating, URI and year | Multiple distinct viewings and rewatches are valid, including on the same date. Imported ratings are source observations, not the profile's current rating. A TV episode requires both season and episode. |
-| `Rating` | profile ID, media ID, value, updated time | At most one per profile/media; integer half-star units 1–10. Absence means unrated. Independent of viewings. |
+| `Rating` | profile ID, media ID, value, updated time | At most one per profile/media; CineScore 1–10 in 0.5 increments. Absence means unrated. Independent of viewings. |
 | `TVProgress` | profile ID, media ID, season, episode, updated time | Latest user-selected position for a show; season is non-negative, episode is positive. It does not create a viewing. |
 | Metadata details | provider reference, metadata, fetched time and language | Replaceable in-memory provider cache, separate from personal records. |
 | Availability snapshot | region, provider IDs, offer categories, TMDB watch link and fetch time | Region-specific, cached provider observation; never a local playback guarantee or personal tracking record. |
@@ -150,6 +150,12 @@ registered local media. A TV viewing with an episode position records that
 episode but does not mark the entire show watched; a title-wide TV viewing
 without an episode position does. The model has no completed, paused, or
 abandoned state, nor episode-count data to infer completion from progress.
+The TV viewing forms suggest the episode after the most recently watched
+episode, or S1 E1 when none is logged. When TMDB season counts are available,
+the suggestion moves to the next season after its last episode if that season
+has episodes. Otherwise it increments within the current season and can be
+corrected manually. Users can clear both fields to log the whole show; the
+independent TV progress position is not changed by logging.
 
 Letterboxd logging is manual: open the exported film URI when available,
 otherwise the public title search, then complete the diary entry on Letterboxd.
@@ -189,16 +195,21 @@ login, scraping, private API, diary write, RSS feed, or export.
 - Version Store data independently of HA ConfigFlow `VERSION` and
   `MINOR_VERSION`, using the HA Store envelope's `version` and
   `minor_version` (an absent minor version means 1). The current schema is
-  3.1. Required data fields are `revision`, `household_profile`, `profiles`, `media`,
+  3.2. Required data fields are `revision`, `household_profile`, `profiles`, `media`,
   `collections`, `viewings`, `ratings`, `tv_progress`, and `requests`.
   Records require their identity, relationship, and timestamp fields;
   `external_ids` on media and `notes`, `season`, `episode`, and diary fields
   on viewings may be omitted and default to empty or null. Unknown fields, invalid
   records, and missing required fields fail closed rather than being
   discarded.
-- Earlier development schemas are not migrated. Back up HA before upgrading;
-  an old Store must be reset explicitly. Older code cannot read schema 3.1.
-  Store does not provide cross-file transactions.
+- Schema 3.1 is validated and atomically rewritten as 3.2 on load, retaining
+  personal rating numbers and all other records unchanged; the write is read
+  back and verified before use. Imported viewing diary ratings remain half-star
+  units and are not converted. Older CineTrack versions cannot read 3.2, even if
+  no half-point score has been saved. Back up HA before upgrading; downgrade
+  requires restoring a pre-upgrade backup and loses later changes. Earlier
+  development schemas are not migrated. Store does not provide cross-file
+  transactions.
 - HA backups are the primary disaster recovery path; document how the config
   and `.storage` are backed up and restored together. A future portable export
   must include stable IDs, relationships, provenance, and version, exclude
@@ -304,7 +315,7 @@ are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 | `viewing/update` | `viewing_id`, `watched_at`, optional `notes`, `season`, `episode` | Mutation result with viewing; omitted fields stay unchanged, null clears |
 | `viewing/remove` | `viewing_id` | Mutation result |
 | `movie/watched` | `media_id`, `watched_at` | Mutation result; idempotent when already watched |
-| `rating/set`, `rating/update` | `media_id`, `value` (integer 1–10) | Mutation result; a different existing rating requires update |
+| `rating/set`, `rating/update` | `media_id`, `value` (number 1–10 in 0.5 increments) | Mutation result; a different existing rating requires update |
 | `rating/remove` | `media_id` | Mutation result |
 | `progress/set` | `media_id`, `season`, `episode` | Mutation result; season >= 0 and episode >= 1 |
 | `jellyseerr/search` | `query` | `{configured, items}`; normalized provider search results, or an empty list when unconfigured |
@@ -317,13 +328,16 @@ are rejected. Timestamps are timezone-aware ISO 8601; IDs are internal UUIDs.
 | `letterboxd/import` | `profile_id`, `expected_revision`, `csv`, `selections` of `{index, media_id}` (`media_id` is a local UUID or `new`) | `{revision, changed, count}`; revalidates the file and commits selected rows atomically |
 
 Metadata commands do not require a profile or revision and return `{metadata: ...}`.
+An unrated title has a null `rating` in responses and no stored rating record;
+use `rating/remove` to clear it. A null `value` is not accepted by set/update.
 Each requires `config_entry_id`, `media_type` (`movie` or `tv`) and optional
 `language` (default `en-US`). `metadata/discover` takes optional `page` (1–500, default 1) and returns popular
 TMDB titles for the selected movie or TV type. `metadata/search` takes `query` and optional
 `page` (1–500, default 1), returning `items`, `page` and `total_pages`.
 `metadata/details` takes a decimal TMDB `external_id` and optional boolean
 `refresh`, returning a summary, genres, cast, crew, recommendations,
-`fetched_at` and language. `metadata/genres` returns a genre list. Summaries
+`fetched_at`, language and TV seasons with their episode counts.
+`metadata/genres` returns a genre list. Summaries
 include a provider reference, title, overview, release date and artwork paths.
 Provider references contain `media_type` and an `external_id` object, not a local
 media UUID.
@@ -540,7 +554,7 @@ Future implementation should also provide:
 | Minimum HA version and supported matrix | Select and verify a release before coding; current documentation and APIs can be newer than the eventual minimum. Do not assume latest config-entry signatures or schema helpers exist in older versions. |
 | Profiles, sharing, and automation authorization | Personal profiles bind to HA users; household records are shared. Review delegated automation principals and more granular permissions in future. |
 | Removal, recovery and purge | Retain and reopen the installation-wide Store on reinstallation; specify any future user-confirmed purge, cache cleanup and backup implications. |
-| Media granularity and rating policy | M1 records optional episode positions, explicit rewatches and half-star ratings; decide future season/episode entities, completion semantics and rating extensions. |
+| Media granularity and rating policy | M1 records optional episode positions and explicit rewatches; decide future season/episode entities and completion semantics. |
 | Identity reconciliation | Specify user-confirmed merge/split, provider ID changes, collision handling, orphan cleanup and how they preserve personal record IDs. |
 | TMDB rights and availability | Watch-provider region, categories, 12-hour cache, TMDB watch link and JustWatch attribution are implemented from the official API contract. Continue reviewing data/image licensing and attribution presentation for release. |
 | Jellyseerr/Seerr compatibility | API v1 routes and basic status mapping follow current Seerr documentation; test a specific Jellyseerr release matrix and reverse-proxy arrangements before release. |
