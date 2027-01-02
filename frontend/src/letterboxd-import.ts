@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { cardSurfaceStyles } from "./theme";
-import type { Hass, Media } from "./client";
+import { formatHassDate, type Hass, type Media } from "./client";
 import { localize, localizeFormat, type TranslationKey } from "./localize";
 
 interface Candidate {
@@ -145,7 +145,7 @@ export class CineTrackLetterboxdImport extends LitElement {
           const candidates = new Map(row.candidates.map((candidate) => [candidate.id, candidate]));
           return html`<div class="row">
             <strong>${row.title}${row.year ? ` (${row.year})` : ""}</strong>
-            <p>${row.watched_date}${row.rating !== null ? ` · ${t("Diary rating")} ${row.rating / 2} / 5` : ""}</p>
+            <p>${formatHassDate(this.hass, row.watched_date)}${row.rating !== null ? ` · ${t("Diary rating")} ${row.rating / 2} / 5` : ""}</p>
             <label>${t("Import as")}<select name=${String(row.index)} ?disabled=${this.busy}>
               <option value="skip">${t("Skip")}</option>
               <option value="new" ?disabled=${row.candidates.length > 0}>${t("Create a new movie")}${row.candidates.length ? ` · ${t("review the possible matches")}` : ""}</option>

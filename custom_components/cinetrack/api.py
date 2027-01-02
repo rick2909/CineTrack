@@ -38,6 +38,7 @@ from .metadata import (
     MetadataReference,
     MetadataSummary,
     ProviderAvailability,
+    Season,
     WatchProvider,
     WatchProviderOption,
     validate_region,
@@ -52,6 +53,7 @@ from .models import (
     Rating,
     TVProgress,
     Viewing,
+    valid_personal_rating,
     validate_uuid,
 )
 from .provider_runtime import get_provider
@@ -92,7 +94,15 @@ def strict_int(value: Any) -> int:
 
 UUID = uuid_value
 REVISION = vol.All(strict_int, vol.Range(min=0))
-RATING = vol.All(strict_int, vol.Range(min=1, max=10))
+
+
+def personal_rating(value: Any) -> float:
+    if not valid_personal_rating(value):
+        raise vol.Invalid("Expected a rating from 1 to 10 in half-point increments")
+    return value
+
+
+RATING = personal_rating
 SEASON = vol.All(strict_int, vol.Range(min=0))
 EPISODE = vol.All(strict_int, vol.Range(min=1))
 TEXT = vol.All(str, vol.Length(min=1, max=500))
@@ -279,6 +289,7 @@ _DTO_FIELDS = {
         "backdrop_path",
     ),
     MetadataPage: ("items", "page", "total_pages"),
+    Season: ("season_number", "episode_count"),
     WatchProviderOption: ("provider_id", "name", "logo_path"),
     WatchProvider: ("provider_id", "name", "logo_path", "categories"),
     ProviderAvailability: ("region", "fetched_at", "link", "providers"),
@@ -298,6 +309,7 @@ _DTO_FIELDS = {
         "recommendations",
         "fetched_at",
         "language",
+        "seasons",
     ),
 }
 

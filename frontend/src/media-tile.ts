@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { artworkUrl, type Hass, type MediaCard } from "./client";
+import { artworkUrl, formatHassDate, type Hass, type MediaCard } from "./client";
 import { localize, type TranslationKey } from "./localize";
 import { cardSurfaceStyles } from "./theme";
 
@@ -152,7 +152,7 @@ export class CineTrackMediaTile extends LitElement {
           @pointerdown=${(event: PointerEvent) => { this.touchPointer = event.pointerType === "touch" || event.pointerType === "pen"; }}
           @click=${this.select}></button>
         <div class="overlay ${this.upcoming ? "upcoming" : ""}" aria-hidden="true">
-          ${this.upcoming ? html`<p>${t("Releases")} ${this.media.release_date}</p>` : year ? html`<p>${year}</p>` : nothing}
+          ${this.upcoming && this.media.release_date ? html`<p>${t("Releases")} ${formatHassDate(this.hass, this.media.release_date)}</p>` : year ? html`<p>${year}</p>` : nothing}
           <h3>${this.media.title}</h3>
           ${this.media.overview ? html`<p class="overview">${this.media.overview}</p>` : nothing}
         </div>

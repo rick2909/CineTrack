@@ -74,6 +74,8 @@ cd ..
 `npm run build` performs strict TypeScript checking, builds the sidebar panel,
 and builds the optional dashboard cards. It writes both production bundles
 to `custom_components/cinetrack/frontend/`.
+The About page's version is embedded from the integration manifest during the
+frontend build, so rebuild the bundles when the manifest version changes.
 
 To run frontend tests without rebuilding:
 

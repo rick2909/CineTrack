@@ -21,6 +21,7 @@ from .metadata import (
     MetadataSummary,
     MetadataUnavailableError,
     ProviderAvailability,
+    Season,
     WatchProvider,
     WatchProviderOption,
     validate_language,
@@ -118,6 +119,18 @@ def _credits(value: Any, role_key: str) -> tuple[Credit, ...]:
         if name is None:
             raise MetadataResponseError("Invalid TMDB credit")
         result.append(Credit(name, _optional_text(item.get(role_key))))
+    return tuple(result)
+
+
+def _seasons(value: Any) -> tuple[Season, ...]:
+    result = []
+    for raw in _list(value):
+        item = _object(raw)
+        season = item.get("season_number")
+        count = item.get("episode_count")
+        if type(season) is not int or season < 0 or type(count) is not int or count < 0:
+            raise MetadataResponseError("Invalid TMDB season")
+        result.append(Season(season, count))
     return tuple(result)
 
 
@@ -261,6 +274,9 @@ class TMDBClient:
             ),
             fetched_at=datetime.now(UTC),
             language=language,
+            seasons=_seasons(data.get("seasons", []))
+            if media_type is MediaType.TV
+            else (),
         )
 
     async def async_genres(
