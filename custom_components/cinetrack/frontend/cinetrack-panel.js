@@ -576,7 +576,7 @@ const ti = "1.0.0-rc-1", ii = {
   Requests: gi,
   Settings: vi,
   "About & credits": "About & credits",
-  "CineTrack repository": "CineTrack repository",
+  "Repository": "Repository",
   "Report an issue or request a feature": "Report an issue or request a feature",
   "Join the discussion": "Join the discussion",
   Version: yi,
@@ -935,7 +935,7 @@ const ti = "1.0.0-rc-1", ii = {
   Requests: xa,
   Settings: Ca,
   "About & credits": "Over & credits",
-  "CineTrack repository": "CineTrack-repository",
+  "Repository": "CineTrack-repository",
   "Report an issue or request a feature": "Meld een probleem of vraag een functie aan",
   "Join the discussion": "Neem deel aan de discussie",
   Version: _a,
@@ -3608,7 +3608,7 @@ class je extends A {
           <p>Explore the project, report issues, or suggest improvements.</p>
           <p>I'm primarily a C# developer, not a Python or TypeScript developer. I use AI to help set up and maintain CineTrack.</p>
           <div class="credit-actions">
-            <a class="action" href="https://github.com/rick2909/CineTrack" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:github" aria-hidden="true"></ha-icon>${e("CineTrack repository")}</a>
+            <a class="action" href="https://github.com/rick2909/CineTrack" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:github" aria-hidden="true"></ha-icon>${e("Repository")}</a>
             <a class="action" href="https://github.com/rick2909/CineTrack/issues" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:alert-circle-outline" aria-hidden="true"></ha-icon>${e("Report an issue or request a feature")}</a>
             <a class="action" href="https://github.com/rick2909/CineTrack/discussions" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:forum-outline" aria-hidden="true"></ha-icon>${e("Join the discussion")}</a>
           </div>
