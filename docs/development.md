@@ -130,6 +130,10 @@ Use `-Distro <name>` for another WSL distribution. Hassfest and HACS validation
 only run in CI. The committed frontend bundles must have no uncommitted build
 differences.
 
+CI and HACS validation run on pull requests and on pushes to `main`. Pushes to
+other branches are checked through their pull requests, not by separate push
+runs. HACS validation also supports manual dispatch.
+
 ## Publishing a release
 
 After the release-readiness checklist and CI/HACS checks pass on the intended
@@ -149,9 +153,10 @@ the tag before recovering the release. The workflow does not overwrite tags.
 
 ## Repository protections
 
-After merging the initial release pull request, create `develop` from `main`.
 Keep `main` as the default branch; use pull requests from `develop` to `main`
-to prepare releases. In GitHub repository settings, protect both branches:
+to prepare releases. GitHub selects the default branch as the base for new
+pull requests, so contributors must select `develop` for ordinary changes.
+In GitHub repository settings, protect both branches:
 
 - Require pull requests and the `frontend`, `python`, `validation`, and `hacs`
   status checks. Configure zero required approvals while there is only one
