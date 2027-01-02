@@ -20,18 +20,19 @@ Use the GitHub issue templates for bugs, feature proposals and translations.
 
 ## Branch and pull request workflow
 
-1. Create a focused branch from `develop` once it exists.
+1. Create a focused branch from `develop`.
 2. Keep application behaviour changes separate from documentation-only work.
 3. Add or update the smallest relevant test set.
 4. Run local validation and verify generated frontend bundles.
 5. Open a pull request using the matching feature, bug-fix or translation
-   template, targeting `develop` once it exists.
+   template, selecting `develop` as the base branch.
 6. Link a related issue when one exists and describe compatibility risks.
 
-Until `develop` is created after the initial release pull request is merged,
-coordinate the target branch with the maintainer. The maintainer promotes
-tested changes from `develop` to `main` for a release. Merging does not itself
-publish a release.
+GitHub initially selects `main` as the pull request base because it is the
+repository's default branch. Select `develop` instead for ordinary contributions.
+The maintainer promotes tested changes from `develop` to `main` for a release;
+those pull requests should target `main`. Merging does not itself publish a
+release.
 
 Do not change integration behaviour, dependencies, versions or release
 metadata merely to satisfy a documentation or contribution task.

@@ -554,7 +554,7 @@ A._$litElement$ = !0, A.finalized = !0, ($t = N.litElementHydrateSupport) == nul
 const fe = N.litElementPolyfillSupport;
 fe == null || fe({ LitElement: A });
 (N.litElementVersions ?? (N.litElementVersions = [])).push("4.2.2");
-const ti = "1.0.0-rc-1", ii = {
+const ti = "1.0.0-rc-2", ii = {
   version: ti
 }, ai = "Terrible", si = "Poor", ri = "Average", oi = "Good", ni = "Great", li = "Excellent", ci = "Masterpiece", di = "Overview", hi = "Discover", ui = "Watchlist", pi = "History", gi = "Requests", vi = "Settings", yi = "Repository", mi = "Version", bi = "Title", fi = "Movies", wi = "Library", ki = "Movie", $i = "Refresh", xi = "Watched", Ci = "Unwatched", _i = "Unstarted", Ti = "Type", Si = "All", qi = "Sort", Ai = "Search", Ri = "Previous", Mi = "Next", Di = "Page", ji = "of", Ii = "Releases", Li = "Save", Pi = "Cancel", Ei = "Season", Vi = "Episode", Bi = "Logged", Ji = "Log", zi = "Done", Ni = "Skip", Wi = "Free", Oi = "Rent", Hi = "Buy", Gi = "Declined", Ui = "Available", Fi = "Failed", Yi = "Unknown", Qi = "Region", Zi = "stars", Ki = "Remove", Xi = "Cast", ea = "Crew", ta = "Recommended", ia = "Request", aa = "Created", sa = "Availability", ra = "pending", oa = "approved", na = "declined", la = "available", ca = "failed", da = "unknown", ha = "library", ua = "watchlist", At = {
   "Not rated": "Not rated",
